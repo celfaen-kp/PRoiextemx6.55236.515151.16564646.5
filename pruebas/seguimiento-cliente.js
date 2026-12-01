@@ -92,4 +92,18 @@ V.bitacora.k11 = [{ tipo: 'sistema', texto: 'Obra creada', at: '2026-11-19T10:00
 igual('cuenta como lo último hablado, por delante de lo que apunta la app sola', ultimaNota({ id: 'k11' }).texto, 'Se le recordó el presupuesto');
 igual('en la ficha se llama Agente', BIT_TIPOS.agente, 'Agente');
 
+// Alta de cliente: el botón de guardar se llama así (Enzo, 1-12-2026: «necesito un botón
+// de guardar cliente… luego que lo contacte le daré o no cita»).
+titulo('alta de cliente: guardar sin cita');
+V.clienteDraft = { id: null, nombre: 'Marga Salom', tipo: 'particular', telefono: '', email: '', nif: '', direccion: '', poblacion: '', origen: null, nota: '' };
+var altaH = vClienteNuevo();
+comprueba('hay un botón «Guardar cliente» que guarda sin pasar por la cita', />Guardar cliente<\/button>/.test(altaH) && /data-a="ag_guardarCliente" >Guardar cliente</.test(altaH));
+comprueba('el otro guarda y pasa a la cita', /data-a="ag_guardarCliente" data-cita="1" >Guardar y dar cita</.test(altaH));
+comprueba('ya no se llaman «Sin cita» ni «Siguiente: la cita»', altaH.indexOf('>Sin cita<') < 0 && altaH.indexOf('Siguiente: la cita') < 0 && altaH.indexOf('Paso 1 de 2') < 0);
+comprueba('la pantalla dice dónde queda y que la cita va después', altaH.indexOf('lo deja en «Nuevos · sin cita»') > -1 && altaH.indexOf('la cita se le da ahora o más adelante') > -1);
+V.clienteDraft = { id: 'k1', nombre: 'Marga Salom', tipo: 'particular', telefono: '', email: '', nif: '', direccion: '', poblacion: '', origen: null, nota: '' };
+var editH = vClienteNuevo();
+comprueba('al editar uno que ya existe sigue habiendo un solo «Guardar»', />Guardar<\/button>/.test(editH) && editH.indexOf('Guardar y dar cita') < 0 && editH.indexOf('Nuevos · sin cita') < 0);
+V.clienteDraft = null;
+
 resultado();

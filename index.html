@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '34.9'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.0'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -14222,7 +14222,7 @@ async function agGuardarCliente(conCita) {
     await A.cargarAgenda();
     V.clienteVerId = g.id;
     if (conCita) return agNuevaCita(g.id, true);
-    toast('Cliente guardado.');
+    toast(d.id ? 'Cliente guardado.' : 'Cliente guardado, sin cita. Queda en «Nuevos · sin cita».');
     V.view = 'clienteVer'; render();
   } catch (e) {
     V.agBusy = false; render();
@@ -15264,7 +15264,7 @@ function vClienteNuevo() {
   return `<div class="hdr-dark">
     <div class="volver" data-a="ag_volver" data-v="${nuevo ? 'agenda' : 'clienteVer'}">‹ ${nuevo ? 'Agenda' : 'Cliente'}</div>
     <div style="font:600 27px/1.1 var(--cond)">${nuevo ? 'Nuevo cliente' : 'Editar cliente'}</div>
-    <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${nuevo ? 'Paso 1 de 2 · Quién es' : esc(d.nombre)}</div>
+    <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${nuevo ? 'Quién es · la cita se le da ahora o más adelante' : esc(d.nombre)}</div>
     ${nuevo ? '<div class="pasos"><i class="on"></i><i></i></div>' : ''}
   </div>
   <div class="scroll pad sin-marca" style="padding-bottom:30px">
@@ -15284,10 +15284,13 @@ function vClienteNuevo() {
     <div class="campo"><div class="lbl">Nota</div>
       <textarea class="inp" id="ag-cli-nota" data-f="ag_cli" data-k="nota" rows="3" placeholder="Lo que contó al llamar, cómo llegar…">${esc(d.nota)}</textarea></div>
     <div class="tiny" style="margin-top:12px">Solo el nombre es obligatorio. El resto se puede completar después.</div>
+    ${nuevo ? '<div class="tiny" style="margin-top:6px"><b>Guardar cliente</b> lo deja en «Nuevos · sin cita» para llamarle; la cita se le da después desde su ficha, si hace falta.</div>' : ''}
   </div>
   <div class="pie">${nuevo
-    ? `<button class="btn btn-gris" data-a="ag_guardarCliente" ${V.agBusy ? 'disabled' : ''}>Sin cita</button>
-       <button class="btn btn-verde" data-a="ag_guardarCliente" data-cita="1" ${V.agBusy ? 'disabled' : ''}>${V.agBusy ? 'Guardando…' : 'Siguiente: la cita'}</button>`
+    // «Guardar cliente» era «Sin cita» (Enzo, 1-12-2026: «necesito un botón de guardar
+    // cliente… luego que lo contacte le daré o no cita»): hacía lo mismo, pero no lo decía.
+    ? `<button class="btn btn-gris" data-a="ag_guardarCliente" ${V.agBusy ? 'disabled' : ''}>Guardar cliente</button>
+       <button class="btn btn-verde" data-a="ag_guardarCliente" data-cita="1" ${V.agBusy ? 'disabled' : ''}>${V.agBusy ? 'Guardando…' : 'Guardar y dar cita'}</button>`
     : `<button class="btn btn-verde" data-a="ag_guardarCliente" ${V.agBusy ? 'disabled' : ''}>${V.agBusy ? 'Guardando…' : 'Guardar'}</button>`}</div>`;
 }
 
