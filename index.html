@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.0'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.1'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -885,6 +885,8 @@ function mapFichajeDeDB(row) {
     obraId: row.obra_id || null,
     entrada: row.entrada,
     salida: row.salida || null,
+    // La salida que puso sola la base a las 18:00 porque nadie la fichó (sql/etapa133).
+    auto: row.salida_lugar === 'automatica' && !!row.salida,
   };
 }
 
@@ -1380,6 +1382,28 @@ function durMin(min) { return Math.floor(min / 60) + ':' + String(min % 60).padS
 function minEntre(a, b) { return Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)); }
 
 const fichajeAbierto = (uid_) => S.fichajes.find((f) => f.userId === uid_ && !f.salida);
+/* La salida automática (Enzo, 1-12-2026: «si no se ficha la salida hasta las 18 hs,
+ * automáticamente se haga la salida a todos, así luego no estén como 24 hs de trabajo»).
+ * La pone la base (sql/etapa133); aquí solo se dice, para que quien salió a otra hora
+ * lo avise y Administración la corrija. */
+const salidaAutoTxt = (f) => (f && f.auto ? ' · salida automática' : '');
+const salidaAutoHoy = (uid_) => S.fichajes.some((f) => f.userId === uid_ && f.auto && fechaLocal(f.entrada) === hoyISO());
+// El último fichaje de esa persona, si se cerró solo y es de estos días: mientras no
+// vuelva a fichar, la pantalla Hoy se lo recuerda.
+const miSalidaAuto = (uid_) => {
+  const ult = S.fichajes.filter((f) => f.userId === uid_).sort((a, b) => b.entrada.localeCompare(a.entrada))[0];
+  if (!ult || !ult.auto) return null;
+  const hace = new Date(); hace.setDate(hace.getDate() - 3);
+  return fechaLocal(ult.entrada) >= fechaLocal(hace) ? ult : null;
+};
+const salidaAutoAvisoHTML = (uid_) => {
+  const f = miSalidaAuto(uid_); if (!f) return '';
+  const hoy = fechaLocal(f.entrada) === hoyISO();
+  return `<div class="card" style="margin-bottom:12px;box-shadow:0 0 0 1.5px var(--ambar),var(--sh)">
+      <div class="row g8"><span class="dot" style="width:8px;height:8px;background:var(--ambar)"></span><span class="lbl" style="color:var(--ambar-o)">Salida puesta sola</span></div>
+      <div class="sub" style="margin-top:8px;font-size:13px">No fichaste la salida ${hoy ? 'de hoy' : 'del ' + fechaCorta(f.entrada)} y la app la puso a las <b>${hhmm(f.salida)}</b>. Si saliste a otra hora, díselo a Administración para que la corrija.</div>
+    </div>`;
+};
 function minutosDia(uid_, dia) {
   return S.fichajes.filter((f) => f.userId === uid_ && fechaLocal(f.entrada) === dia)
     .reduce((t, f) => t + minEntre(f.entrada, f.salida || new Date().toISOString()), 0);
@@ -4726,6 +4750,24 @@ const enFaena = () => /^p[123]$/.test(V.view)
   || !!V.presuSegBusy;
 let actualizacionPendiente = false;
 let cartelActualizarFn = null;
+/* La actualización que no toca a la gente de obra espera a las 18:00 (Enzo, 1-12-2026:
+ * «las actualizaciones que no afecten a los usuarios de jefe de obra y ayudante, que no
+ * les den actualizar hasta última hora del día, a las 18»). version.json dice cuál es la
+ * versión publicada y cuál fue la última que cambió algo para jefes y operarios («obra»).
+ * Si la que tiene puesta el móvil ya es esa o posterior, lo nuevo no le afecta y el cartel
+ * espera; si no se puede saber (sin red, archivo raro), sale como siempre. */
+const HORA_ACTUALIZAR_OBRA = 18;
+const esDeObra = () => ['jefe', 'operario'].includes(rol());
+const cmpVersion = (a, b) => {
+  const pa = String(a || '').split('.').map(Number), pb = String(b || '').split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d < 0 ? -1 : 1; }
+  return 0;
+};
+const versionAfectaObra = (info, tengo) => !info || !info.obra || !/^\d+(\.\d+)*$/.test(String(info.obra)) || cmpVersion(info.obra, tengo) > 0;
+const actualizacionEspera = (info, ahora) => !!V.user && esDeObra() && (ahora || new Date()).getHours() < HORA_ACTUALIZAR_OBRA && !versionAfectaObra(info, APP_VERSION);
+async function leerVersionPublicada() {
+  try { const r = await fetch('version.json', { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (_) { return null; }
+}
 window.addEventListener('pagehide', () => { if (/^p[123]$/.test(V.view) && V.draft) guardarBorradorParte(); });
 const scrollMemo = {};
 // Qué hoja hay pintada y en qué paso, para saber si un repintado es «la misma».
@@ -4865,6 +4907,7 @@ function vHoy() {
       <div class="sub" style="margin-top:6px;font-size:13px">Repásalas y fírmalas: es tu registro de jornada y la empresa tiene que guardarlo.</div>
       <button class="pill pill-verde" data-a="firmarMesPendiente" style="margin-top:12px;padding:11px;width:100%;text-align:center">Ver y firmar</button>
     </div>` : ''}
+    ${salidaAutoAvisoHTML(u.id)}
     ${planHoyHTML()}
     ${sinPlanHoyHTML()}
     ${S.obras.length ? '' : `<div class="card"><div class="h2">Todavía no hay obras</div><div class="sub" style="margin-top:6px">Se pueden crear más adelante: para fichar no hacen falta.</div>
@@ -4885,7 +4928,7 @@ function vHoy() {
       return `<div class="card row" style="padding:12px 14px">
         <span class="dot" style="background:${fx ? 'var(--verde)' : 'rgba(var(--tinta-rgb),.22)'}"></span>
         <div class="grow"><div style="font:500 15px/1.1 var(--sans)">${esc(x.nombre)}</div>
-        <div class="tiny" style="margin-top:4px">${fx ? 'Entrada ' + hhmm(fx.entrada) + ' · ' + durMin(minEntre(fx.entrada, new Date().toISOString())) : (minutosDia(x.id, hoyISO()) ? 'Hoy ' + durMin(minutosDia(x.id, hoyISO())) + ' · fuera' : 'Sin fichar')}</div></div>
+        <div class="tiny" style="margin-top:4px">${fx ? 'Entrada ' + hhmm(fx.entrada) + ' · ' + durMin(minEntre(fx.entrada, new Date().toISOString())) : (minutosDia(x.id, hoyISO()) ? 'Hoy ' + durMin(minutosDia(x.id, hoyISO())) + ' · fuera' + (salidaAutoHoy(x.id) ? ' · salida automática' : '') : 'Sin fichar')}</div></div>
         <button class="pill ${fx ? '' : 'pill-verde'}" data-a="pedirFichaje" data-id="${x.id}">${fx ? 'Salida' : 'Entrada'}</button>
       </div>`; }).join('')}</div>
 
@@ -5415,7 +5458,7 @@ function vHoras() {
     return {
       hoyMin: minutosDia(u.id, hoy), semana: minutosSemana(u.id),
       entrada: fHoy.length ? hhmm(fHoy[0].entrada) : '—',
-      salida: fx ? 'en curso' : (cerrada ? hhmm(cerrada.salida) : '—'),
+      salida: fx ? 'en curso' : (cerrada ? hhmm(cerrada.salida) + (cerrada.auto ? ' (automática)' : '') : '—'),
       pres: presenciaCerradaDia(u.id, hoy), disp, imp,
       sinImp: Math.max(0, disp - imp),
     };
@@ -6026,7 +6069,7 @@ function vEmpleado() {
       ${fichajesRecientes.map((f, i) => `<div class="row" style="padding:11px 13px;${i ? 'border-top:1px solid var(--l1)' : ''}">
         <div class="grow">
           <div style="font:500 14px/1.2 var(--sans)">${fechaCorta(f.entrada)}</div>
-          <div class="tiny" style="margin-top:3px">${hhmm(f.entrada)} → ${f.salida ? hhmm(f.salida) : 'en curso'}</div>
+          <div class="tiny" style="margin-top:3px">${hhmm(f.entrada)} → ${f.salida ? hhmm(f.salida) : 'en curso'}${f.auto ? '<span style="color:var(--ambar-o)">' + salidaAutoTxt(f) + '</span>' : ''}</div>
         </div>
         <div data-a="abrirCorregirFichaje" data-id="${f.id}" style="font:500 12px var(--sans);color:var(--verde-o);cursor:pointer;flex:none">Corregir</div>
       </div>`).join('')}
@@ -6108,8 +6151,10 @@ function planillaMes(userId, mes) {
     const abierto = fs.some((f) => !f.salida);
     if (min > 0) { totalMin += min; diasTrab++; }
     // Un día puede tener las dos cosas: media jornada y luego permiso.
-    const base = abierto ? 'En curso' : 'Trabajado';
-    dias.push({ fecha, dd, estado: au ? base + ' · ' + etiqAusencia(au) : base,
+    // Si alguna salida del día la puso sola la app, el registro lo dice (pantalla, PDF y CSV).
+    const auto = fs.some((f) => f.auto);
+    const base = abierto ? 'En curso' : 'Trabajado' + (auto ? ' · salida automática' : '');
+    dias.push({ fecha, dd, estado: au ? base + ' · ' + etiqAusencia(au) : base, auto,
                 entrada, salida, min: abierto ? null : min, ausencia: au ? au.tipo : null });
   }
   const ausencias = {};
@@ -6175,7 +6220,7 @@ function vPlanilla() {
       ${pl.dias.map((x) => `<div class="row" ${editable ? `data-a="planDia" data-fecha="${x.fecha}"` : ''} style="padding:9px 12px;border-top:1px solid var(--l1)${editable ? ';cursor:pointer' : ''}">
         <div style="width:58px;font:500 13px var(--mono);${finde(x.fecha) ? 'opacity:.5' : ''}">${String(x.dd).padStart(2, '0')} <span style="font:400 11px var(--sans);color:var(--t3)">${diaSemana(x.fecha)}</span></div>
         <div class="grow" style="font:400 13px var(--sans)">${x.min != null || x.estado === 'En curso'
-          ? hhmm(x.entrada) + ' – ' + (x.salida ? hhmm(x.salida) : '—') + (x.ausencia ? ' ' + insignia(x.ausencia) : '')
+          ? hhmm(x.entrada) + ' – ' + (x.salida ? hhmm(x.salida) : '—') + (x.auto ? ' <span style="font-size:11px;color:var(--ambar-o)">automática</span>' : '') + (x.ausencia ? ' ' + insignia(x.ausencia) : '')
           : (x.ausencia ? insignia(x.ausencia, x.estado) : `<span style="color:var(--t3)">${x.estado}</span>`)}</div>
         <div style="width:52px;text-align:right;font:500 13px var(--mono)">${x.min != null ? horasLargas(x.min) : (x.estado === 'En curso' ? '…' : '—')}</div>
         ${editable ? '<div style="width:14px;text-align:right;font:400 15px var(--sans);color:var(--t3)">›</div>' : ''}
@@ -15862,7 +15907,7 @@ function sheet() {
       <div class="col g8" style="margin-top:16px;max-height:210px;overflow-y:auto">
         ${fs.length ? fs.map((f) => `<div class="card row" style="padding:11px 13px">
           <div class="grow"><div style="font:500 15px var(--sans)">${hhmm(f.entrada)} – ${f.salida ? hhmm(f.salida) : '—'}</div>
-          <div class="tiny" style="margin-top:3px">${f.salida ? durMin(minEntre(f.entrada, f.salida)) : 'jornada abierta'}</div></div>
+          <div class="tiny" style="margin-top:3px">${f.salida ? durMin(minEntre(f.entrada, f.salida)) : 'jornada abierta'}${f.auto ? '<span style="color:var(--ambar-o)">' + salidaAutoTxt(f) + '</span>' : ''}</div></div>
           <button class="pill" data-a="abrirCorregirFichaje" data-id="${f.id}">Corregir</button>
           <button class="pill pill-rojo" data-a="borrarFichaje" data-id="${f.id}">Borrar</button>
         </div>`).join('') : '<div class="tiny">No hay ningún fichaje este día.</div>'}
@@ -17584,11 +17629,28 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let regSW = null;
   let esperando = null;      // el service worker nuevo, listo para mandar
   let recargada = false;
+  let publicada;             // lo que dice version.json de la versión que espera (undefined = sin mirar)
+  let mirando = false, relojObra = null;
   const cartelActualizar = () => {
     if (document.getElementById('actualizar')) return;
     // Con un parte, una visita o una hoja a medias, el cartel espera a que se
     // termine o se salga: una recarga en mitad de un parte lo perdía entero.
     if (enFaena()) { actualizacionPendiente = true; return; }
+    // A jefes y operarios, lo que no les cambia nada les espera a las 18:00.
+    if (V.user && esDeObra() && new Date().getHours() < HORA_ACTUALIZAR_OBRA) {
+      if (publicada === undefined) {
+        if (!mirando) { mirando = true; leerVersionPublicada().then((info) => { publicada = info; mirando = false; cartelActualizar(); }); }
+        return;
+      }
+      if (actualizacionEspera(publicada)) {
+        actualizacionPendiente = true;   // cada repintado vuelve a mirar la hora
+        if (!relojObra) {
+          const a18 = new Date(); a18.setHours(HORA_ACTUALIZAR_OBRA, 0, 5, 0);
+          relojObra = setTimeout(() => { relojObra = null; cartelActualizar(); }, Math.max(1000, a18 - new Date()));
+        }
+        return;
+      }
+    }
     const div = document.createElement('div');
     div.id = 'actualizar';
     div.innerHTML = `<div>
@@ -17610,9 +17672,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   cartelActualizarFn = cartelActualizar;
   const vigilar = (sw) => {
     if (!sw) return;
-    if (sw.state === 'installed') { esperando = sw; cartelActualizar(); return; }
+    // Otra versión nueva: lo que se sabía de la anterior ya no vale.
+    if (sw.state === 'installed') { esperando = sw; publicada = undefined; cartelActualizar(); return; }
     sw.addEventListener('statechange', () => {
-      if (sw.state === 'installed') { esperando = sw; cartelActualizar(); }
+      if (sw.state === 'installed') { esperando = sw; publicada = undefined; cartelActualizar(); }
     });
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -17634,7 +17697,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       buscar();
     })
     .catch(() => {}));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { buscar(); refrescarAlVolver(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { buscar(); refrescarAlVolver(); if (esperando) cartelActualizar(); } });
   setInterval(buscar, 30 * 60 * 1000);
 }
 // Al volver a la app (30-10-2026): lo que el servidor ha traído de Teamleader

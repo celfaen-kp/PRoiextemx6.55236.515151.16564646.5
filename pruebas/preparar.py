@@ -85,6 +85,9 @@ if ruta.exists():
 # función que la atiende, para comprobar que van a la par (24-11-2026).
 for origen, destino in (('firmar.html', 'firmar.html'), ('sitio-firma/index.html', 'sitio-firma.html'),
                         ('supabase/functions/presupuesto-cliente/index.ts', 'presupuesto-cliente.ts'),
-                        ('supabase/functions/recordatorio-citas/index.ts', 'recordatorio-citas.ts')):
+                        ('supabase/functions/recordatorio-citas/index.ts', 'recordatorio-citas.ts'),
+                        # La versión publicada y el service worker, para comprobar que van a la par (1-12-2026).
+                        ('version.json', 'version.json'), ('sw.js', 'sw.js'),
+                        ('sql/etapa133_cierre_automatico_fichajes.sql', 'etapa133.sql')):
     if (BASE / origen).exists():
         (FUERA / destino).write_text((BASE / origen).read_text())
