@@ -71,6 +71,15 @@ if ruta.exists():
     (FUERA / 'crear-lead.js').write_text('var LEAD = (function () {\n' + (m.group(1) if m else '')
         + '\nreturn { FUENTES: FUENTES, preparar: preparar, motivoDe: motivoDe };\n})();\n')
 
+# La parte de `teamleader-leads` que decide si un contacto del CRM es una ficha
+# que ya estaba en la app, y qué se manda al CRM para crear un lead.
+ruta = BASE / 'supabase' / 'functions' / 'teamleader-leads' / 'index.ts'
+if ruta.exists():
+    m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
+    (FUERA / 'leads-teamleader.js').write_text('var LEADS_TL = (function () {\n' + (m.group(1) if m else '')
+        + '\nreturn { telClave: telClave, fichaSinAlta: fichaSinAlta, altaCRM: altaCRM, MAX_ALTAS: MAX_ALTAS, DIAS_REINTENTO: DIAS_REINTENTO };\n})();\n')
+    (FUERA / 'teamleader-leads.ts').write_text(ruta.read_text())
+
 # El número del presupuesto (teamleader-presupuesto): del nombre de la oferta en
 # Teamleader o de la referencia de su oportunidad. Se le quitan los tipos.
 ruta = BASE / 'supabase' / 'functions' / 'teamleader-presupuesto' / 'index.ts'

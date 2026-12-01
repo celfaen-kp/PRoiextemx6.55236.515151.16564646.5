@@ -19,6 +19,18 @@
 // está. Y la primera pasada solo mira los últimos 7 días, para no arrastrar
 // todo el histórico del CRM de golpe.
 //
+// Y AL REVÉS (Enzo, 1-12-2026: «hagamos las cosas desde la app antes de
+// Teamleader»): lo que entra directo a la app por `crear-lead` (la web, los
+// agentes) nace sin ficha en el CRM. Cada pasada:
+//   1. Si un contacto nuevo del CRM es una ficha de la app que aún no estaba
+//      allí (mismo teléfono o mismo correo, la regla de `crear_lead`), no se
+//      crea otra ficha: se enlaza la que hay. Así, si un mismo cliente llega
+//      por los dos lados, no sale dos veces.
+//   2. Los que entraron por `crear-lead` y siguen sin estar en el CRM se crean
+//      allí (con la etiqueta `sysefen-app`), unos pocos por pasada. Si falla,
+//      el motivo queda en la ficha (tl_error) y se reintenta durante tres días;
+//      después, con el botón «Crearlo en el CRM» de la ficha.
+//
 // SECRETOS (Supabase → Edge Functions → Secrets):
 //   TEAMLEADER_CLIENT_ID, TEAMLEADER_CLIENT_SECRET
 //   AVISOS_CLAVE   la misma que la tarea de los avisos de citas
@@ -28,7 +40,7 @@
 //
 // USO (POST con JSON):
 //   {}                          trae lo nuevo desde la última pasada
-//   { "solo_ver": true }        dice qué traería, sin guardar nada
+//   { "solo_ver": true }        dice qué traería, enlazaría y subiría, sin guardar nada
 //   { "dias": 30 }              mira 30 días atrás en vez de desde la última vez
 // =============================================================================
 
@@ -52,6 +64,68 @@ const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 const limpio = (s: unknown) => String(s ?? '').trim();
+
+// --- PURO: inicio (pruebas/leads-teamleader.js carga este trozo tal cual) -----
+// Cuántos se crean en el CRM por pasada, y durante cuántos días se reintenta.
+const MAX_ALTAS = 5;
+const DIAS_REINTENTO = 3;
+const ORIGENES = { meta: 'Meta', vaillant: 'Vaillant', saunier: 'Saunier Duval', web: 'la web' };
+
+// La misma regla que `crear_lead` (sql/etapa114): del teléfono, las nueve
+// últimas cifras; del correo, en minúsculas.
+const telClave = (t) => String(t == null ? '' : t).replace(/\D/g, '').slice(-9);
+const correoClave = (c) => String(c == null ? '' : c).trim().toLowerCase();
+
+// ¿Cuál de las fichas de la app que aún no están en el CRM es este contacto?
+// Por teléfono o por correo (cualquiera de los que tenga el contacto). Si hay
+// varias, la que coincide en las dos cosas; si empatan, la primera.
+function fichaSinAlta(fichas, telefonos, correos) {
+  const tels = (telefonos || []).map(telClave).filter((t) => t.length === 9);
+  const mails = (correos || []).map(correoClave).filter(Boolean);
+  let mejor = null, puntos = 0;
+  for (const f of fichas || []) {
+    const t = telClave(f.telefono), m = correoClave(f.email);
+    const p = (t.length === 9 && tels.indexOf(t) >= 0 ? 1 : 0) + (m && mails.indexOf(m) >= 0 ? 1 : 0);
+    if (p > puntos) { mejor = f; puntos = p; }
+  }
+  return mejor;
+}
+
+// Lo que se le manda a Teamleader para crear al cliente que entró por
+// `crear-lead`. Igual que `teamleader-cliente`: particular -> contacto; empresa
+// o comunidad -> empresa. En las observaciones va por dónde entró y qué pidió.
+function altaCRM(cli) {
+  const uno = (s) => String(s == null ? '' : s).trim();
+  const esEmpresa = cli.tipo === 'empresa' || cli.tipo === 'comunidad';
+  const nombre = uno(cli.nombre).replace(/\s+/g, ' ');
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(uno(cli.email)) ? uno(cli.email).toLowerCase() : '';
+  const tel = uno(cli.telefono), direccion = uno(cli.direccion), poblacion = uno(cli.poblacion);
+  const origen = ORIGENES[uno(cli.origen)] || '';
+  const comun = {
+    emails: email ? [{ type: 'primary', email: email }] : undefined,
+    telephones: tel ? [{ type: esEmpresa ? 'phone' : 'mobile', number: tel }] : undefined,
+    addresses: direccion || poblacion
+      ? [{ type: 'primary', address: { line_1: direccion || poblacion, postal_code: null, city: poblacion || null, country: 'ES' } }]
+      : undefined,
+    language: 'es',
+    remarks: ['Alta desde la app de Sysefen' + (origen ? ': entró por ' + origen : '') + '.', uno(cli.motivo_web)]
+      .filter(Boolean).join('\n').slice(0, 3000),
+    tags: ['sysefen-app'],
+  };
+  if (esEmpresa) {
+    return { esEmpresa: true, nombre: nombre, email: email, lista: 'companies.list', metodo: 'companies.add',
+      cuerpo: Object.assign({ name: nombre, vat_number: uno(cli.nif) || undefined }, comun) };
+  }
+  // Teamleader pide apellido; el nombre de pila es opcional.
+  const trozos = nombre.split(' ');
+  return { esEmpresa: false, nombre: nombre, email: email, lista: 'contacts.list', metodo: 'contacts.add',
+    cuerpo: Object.assign({
+      first_name: trozos.length > 1 ? trozos[0] : undefined,
+      last_name: trozos.length > 1 ? trozos.slice(1).join(' ') : nombre,
+      national_identification_number: uno(cli.nif) || undefined,
+    }, comun) };
+}
+// --- PURO: fin ------------------------------------------------------------------
 
 function mismaClave(a: string, b: string) {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
@@ -213,6 +287,26 @@ function señas(x: any) {
   return { direccion: limpio(a.line_1), poblacion: limpio(a.city) };
 }
 
+// Las fichas que entraron por `crear-lead` (lead_entradas, «nuevo») y siguen sin
+// estar en el CRM. Solo las de los últimos días: una que no se pudo subir no se
+// reintenta para siempre (queda el botón de la ficha). Las más antiguas primero.
+// deno-lint-ignore no-explicit-any
+async function leadsPorSubir(sb: any, menos: string[]): Promise<any[]> {
+  try {
+    const desde = new Date(Date.now() - DIAS_REINTENTO * 86400000).toISOString();
+    const { data: ent } = await sb.from('lead_entradas').select('cliente_id')
+      .eq('resultado', 'nuevo').not('cliente_id', 'is', null).gte('at', desde).limit(300);
+    // deno-lint-ignore no-explicit-any
+    const ids = [...new Set((ent || []).map((e: any) => String(e.cliente_id)))].filter((id) => !menos.includes(id as string));
+    if (!ids.length) return [];
+    const { data } = await sb.from('clientes_cache')
+      .select('id, nombre, tipo, nif, telefono, email, direccion, poblacion, origen, motivo_web')
+      .in('id', ids).is('tl_id', null).eq('pendiente_alta', true)
+      .order('created_at', { ascending: true }).limit(MAX_ALTAS);
+    return data || [];
+  } catch (_) { return []; }   // sin la etapa 114 no hay tabla: no hay nada que subir
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
@@ -279,6 +373,16 @@ Deno.serve(async (req) => {
       } catch (_) { /* sin la etapa 111 no hay tabla: se sigue */ }
     }
 
+    // Las fichas de la app que aún no están en el CRM: si uno de los contactos
+    // nuevos es una de ellas (mismo teléfono o correo), se enlaza, no se repite.
+    // deno-lint-ignore no-explicit-any
+    let sinAlta: any[] = [];
+    try {
+      const { data } = await sb.from('clientes_cache').select('id, nombre, telefono, email').is('tl_id', null).limit(500);
+      sinAlta = data || [];
+    } catch (_) { /* sin la lista no se enlaza: se sigue como antes */ }
+    const enlazar: { id: string; nombre: string; tl_id: string; tl_tipo: string }[] = [];
+
     const ahora = new Date().toISOString();
     // deno-lint-ignore no-explicit-any
     const nuevas: any[] = [];
@@ -290,6 +394,13 @@ Deno.serve(async (req) => {
         ? limpio(x.name)
         : [limpio(x.first_name), limpio(x.last_name)].filter(Boolean).join(' ');
       if (!nombre) return;
+      // deno-lint-ignore no-explicit-any
+      const ficha = fichaSinAlta(sinAlta, (x.telephones || []).map((t: any) => t?.number), (x.emails || []).map((e: any) => e?.email));
+      if (ficha) {
+        sinAlta = sinAlta.filter((f) => f.id !== ficha.id);
+        enlazar.push({ id: ficha.id, nombre: ficha.nombre, tl_id: String(x.id), tl_tipo: esEmpresa ? 'company' : 'contact' });
+        return;
+      }
       const { direccion, poblacion } = señas(x);
       nuevas.push({
         nombre,
@@ -329,8 +440,17 @@ Deno.serve(async (req) => {
       const { data: recientes } = await sb.from('clientes_cache')
         .select('id, nombre, tl_id, tl_tipo, motivo_web')
         .not('tl_id', 'is', null).gte('lead_at', hace7).limit(40);
+      // Las que entraron por `crear-lead` ya traen lo que pidió el cliente: no
+      // se les cambia por lo que haya en el CRM (que es lo que puso la app).
+      const deLaApp = new Set<string>();
+      const idsRecientes = (recientes || []).map((c) => c.id);
+      if (idsRecientes.length) {
+        const { data: ent } = await sb.from('lead_entradas').select('cliente_id').eq('resultado', 'nuevo').in('cliente_id', idsRecientes);
+        (ent || []).forEach((e) => deLaApp.add(String(e.cliente_id)));
+      }
       // deno-lint-ignore no-explicit-any
       for (const c of (recientes || []) as any[]) {
+        if (deLaApp.has(String(c.id))) continue;
         if (String(c.motivo_web || '').includes('\n')) continue;   // ya tiene la nota
         if (nuevas.some((n) => n.tl_id === c.tl_id)) continue;      // acaba de entrar: ya hecho
         const motivo = await motivoDe(token, { id: c.tl_id }, c.tl_tipo === 'company');
@@ -349,8 +469,26 @@ Deno.serve(async (req) => {
       .map((x) => x.added_at).filter(Boolean).sort().pop() || desde;
 
     if (soloVer) {
+      const porSubir = await leadsPorSubir(sb, enlazar.map((e) => e.id));
       return json({ ok: true, desde, mirados: contactos.length + empresas.length, traeria: nuevas.length,
-        nombres: nuevas.map((n) => n.nombre + (n.motivo_web ? ' — ' + n.motivo_web : '')) });
+        nombres: nuevas.map((n) => n.nombre + (n.motivo_web ? ' — ' + n.motivo_web : '')),
+        enlazaria: enlazar.map((e) => e.nombre), subiria: porSubir.map((c) => c.nombre) });
+    }
+
+    // Los que ya estaban en la app sin ficha en el CRM: se enlazan.
+    const enlazados: string[] = [];
+    const avisos: string[] = [];
+    for (const e of enlazar) {
+      const { data: hecho, error } = await sb.from('clientes_cache').update({
+        tl_id: e.tl_id, tl_tipo: e.tl_tipo, tl_at: ahora, tl_error: null, pendiente_alta: false, sincronizado_at: ahora,
+      }).eq('id', e.id).is('tl_id', null).select('id');
+      if (error) { avisos.push('No se pudo enlazar a ' + e.nombre + ': ' + error.message); continue; }
+      if (!hecho || !hecho.length) continue;   // alguien lo subió mientras tanto
+      enlazados.push(e.nombre);
+      try {
+        await sb.from('cliente_bitacora').insert({ cliente_id: e.id, tipo: 'sistema', por: null,
+          texto: 'Enlazado con su ficha de Teamleader: también había entrado por allí.' });
+      } catch (_) { /* sin bitácora se sigue */ }
     }
 
     let guardados = 0;
@@ -364,6 +502,50 @@ Deno.serve(async (req) => {
       guardados = nuevas.length;
     }
     await sb.from('ajustes').upsert({ clave: 'tl_leads_desde', valor: masNuevo, updated_at: ahora });
+
+    // Los que entraron por `crear-lead` y siguen sin estar en el CRM: se crean.
+    const subidos: string[] = [];
+    for (const c of await leadsPorSubir(sb, [])) {
+      try {
+        const a = altaCRM(c);
+        if (!a.nombre) throw new Error('No tiene nombre.');
+        let tlId = '';
+        let creado = false;
+        // Si en el CRM ya hay uno con ese correo, se engancha a ése... salvo que
+        // ése ya sea de otra ficha de la app: entonces lo tiene que mirar alguien.
+        if (a.email) {
+          const r = await crm(token, a.lista, { filter: { email: { type: 'primary', email: a.email } }, page: { size: 5, number: 1 } });
+          tlId = String(r?.data?.[0]?.id || '');
+          if (tlId) {
+            const { data: otra } = await sb.from('clientes_cache').select('id').eq('tl_id', tlId).limit(1);
+            let deOtra = !!(otra && otra.length);
+            if (!deOtra) {
+              try {
+                const { data: fus } = await sb.from('clientes_fusionados').select('tl_id').eq('tl_id', tlId).limit(1);
+                deOtra = !!(fus && fus.length);
+              } catch (_) { /* sin la etapa 111 no hay tabla */ }
+            }
+            if (deOtra) throw new Error('En Teamleader ya hay un cliente con ese correo, enlazado a otra ficha de la app. Mira si es el mismo.');
+          }
+        }
+        if (!tlId) {
+          const r = await crm(token, a.metodo, a.cuerpo);
+          tlId = String(r?.data?.id || '');
+          if (!tlId) throw new Error('El CRM no devolvió el id del cliente creado.');
+          creado = true;
+        }
+        const { error } = await sb.from('clientes_cache').update({
+          tl_id: tlId, tl_tipo: a.esEmpresa ? 'company' : 'contact', tl_error: null,
+          tl_at: new Date().toISOString(), pendiente_alta: false, sincronizado_at: new Date().toISOString(),
+        }).eq('id', c.id).is('tl_id', null);
+        if (error) throw new Error((creado ? 'Se creó en el CRM pero no se pudo guardar el enlace: ' : 'No se pudo guardar el enlace: ') + error.message);
+        subidos.push(c.nombre);
+      } catch (e) {
+        const msg = (e as Error).message;
+        avisos.push(c.nombre + ': ' + msg);
+        await sb.from('clientes_cache').update({ tl_error: msg }).eq('id', c.id);
+      }
+    }
 
     // Y a la hoja de clientes de Drive, sin que nadie tenga que darle a nada.
     // Se le pide a `cliente-drive` que apunte a todos los que falten (no solo a
@@ -382,7 +564,8 @@ Deno.serve(async (req) => {
     }
 
     return json({ ok: true, desde, mirados: contactos.length + empresas.length, nuevos: guardados,
-      nombres: nuevas.map((n) => n.nombre), motivos_refrescados: refrescados, hoja });
+      nombres: nuevas.map((n) => n.nombre), motivos_refrescados: refrescados,
+      enlazados, subidos_al_crm: subidos, avisos, hoja });
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }

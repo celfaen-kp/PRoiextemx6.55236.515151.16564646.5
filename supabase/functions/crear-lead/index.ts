@@ -19,9 +19,10 @@
 //   "resultado": "repetido"   esa misma entrada (fuente + ref) ya había llegado:
 //                             no se hace nada.
 //
-// NO TOCA TEAMLEADER. La ficha nace solo en la app (queda «pendiente de alta»;
-// desde la ficha se puede crear en el CRM con su botón). A la hoja de clientes
-// de Drive llega sola con la siguiente pasada de `teamleader-leads`.
+// NO TOCA TEAMLEADER. La ficha nace solo en la app, «pendiente de alta». Desde
+// el 1-12-2026 la crea en el CRM la siguiente pasada de `teamleader-leads`
+// (cada cuarto de hora), que también la apunta en la hoja de clientes de
+// Drive; el botón de la ficha sigue ahí para hacerlo al momento.
 //
 // SECRETO (Supabase → Edge Functions → Secrets):
 //   LEADS_CLAVE   la clave de los agentes. Es SOLO para esta función: no abre
