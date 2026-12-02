@@ -195,7 +195,10 @@ function clasificar(presupuestos: Fila[], lineasPor: Map<string, Fila[]>, produc
         else if (propio && PARTIDA_RE.test(desc) && num(l.precio_coste) <= 0) tipo = 'partida';
         else tipo = 'material';
         const texto = desc || String(prod.nombre || l.producto_ref);
-        const prov = tipo === 'material' ? proveedorPorMarca(texto + ' ' + String(prod.nombre || ''), marcas as { marca: string; proveedor_codigo: string }[], provs) || provTarifa(prod) : null;
+        // Si el producto dice a quién se le compra (atributos.proveedor, de una oferta
+        // concreta: el BMU de BYD es de akuPalma aunque BYD se pida a BayWa), manda eso.
+        const suyo = prod.atributos && typeof prod.atributos === 'object' ? provPorCodigo(String((prod.atributos as Fila).proveedor || '')) : null;
+        const prov = tipo === 'material' ? suyo || proveedorPorMarca(texto + ' ' + String(prod.nombre || ''), marcas as { marca: string; proveedor_codigo: string }[], provs) || provTarifa(prod) : null;
         items.push(item({ articulo: texto, ref: String(l.producto_ref), cantidad: l.cantidad, ud: l.unidad, coste_ud: l.precio_coste, venta_ud: l.precio_venta, proveedor: prov, tipo, presupuesto: p.id, aviso: tipo === 'pendiente' ? 'opcional sin desglose de material: definir qué se pide' : tipo === 'almacen' ? 'sale de almacén' : null }));
         continue;
       }
@@ -443,7 +446,7 @@ async function construir(sb: SB, obra: Fila | null, cliente_id: string | null, e
   const refs = [...new Set((lineas || []).map((l: Fila) => l.producto_ref).filter(Boolean))];
   const productos = new Map<string, Fila>();
   for (let i = 0; i < refs.length; i += 200) {
-    const { data } = await sb.from('productos').select('referencia, nombre, familia, tarifa_id, unidad').in('referencia', refs.slice(i, i + 200));
+    const { data } = await sb.from('productos').select('referencia, nombre, familia, tarifa_id, unidad, atributos').in('referencia', refs.slice(i, i + 200));
     (data || []).forEach((pr: Fila) => productos.set(String(pr.referencia), pr));
   }
   const lineasPor = new Map<string, Fila[]>();

@@ -1,0 +1,27 @@
+-- =============================================================================
+-- Sysefen · etapa 137 · PVP más alto y coste más barato (Enzo, 2-12-2026)
+--
+-- Enzo: «deja el PVP más caro y el descuento más barato del proveedor para el
+-- pedido». Donde hay dos precios para un mismo producto, la venta es el PVP más
+-- alto y el coste, el más barato.
+--
+-- ESTE ARCHIVO NO LLEVA PRECIOS: el repositorio es público. El SQL ejecutado
+-- está en subir-a-supabase/etapa137_pvp_alto_coste_bajo_completo.sql.
+--
+-- QUÉ HIZO (ya ejecutado):
+--   1) Cerbo GX MK2, cable VE.Can, MEGA-fuse de 400 A y BMU IP55 de BYD: la
+--      oferta del 19-11-2026 los daba más baratos que el presupuesto de akuPalma
+--      del 2-12-2026. Vuelven a aquel descuento; el PVP no cambia y se siguen
+--      vendiendo al PVP (recargo = 1 ÷ (1 − descuento)).
+--   2) Módulo BYD LVL 15.4 (FV-BYD-PREMIUM-LVL-15.4): precio de tarifa = el PVP
+--      de akuPalma y descuento de proveedor = el que lleva de ese PVP al coste
+--      de la tienda de BayWa (con dos decimales, queda 17 céntimos por encima).
+--      Se vende al PVP. Es familia «bateria»: sale también en el presupuestador
+--      de conexión a red. Hasta hoy no estaba en ningún presupuesto.
+--   Cada cambio queda en precios_cambios: se deshace desde Ajustes → Precios.
+--
+-- Y EN LA LISTA DE COMPRA (función lista-compra): si el producto dice a quién se
+-- le compra (atributos.proveedor), manda eso antes que la marca. Así el BMU de
+-- BYD se le pide a akuPalma y el módulo BYD, a BayWa.
+-- =============================================================================
+select 1;
