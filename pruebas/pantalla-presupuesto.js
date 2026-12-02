@@ -153,6 +153,78 @@ setTimeout(function () {
   resultado();
 }, 10);
 
+/* «Quitar» en una línea añadida a mano (Enzo, 2-12-2026): «cuando elimino un
+ * ítem, luego agrego otro no aparece hasta que recupero la que saqué antes;
+ * pero si recupero la eliminada luego están las dos y al eliminar una se van
+ * las dos». Lo añadido a mano se quita de la lista de añadidas, no se oculta. */
+titulo('quitar una línea añadida a mano la quita de las añadidas');
+(function () {
+  var antes = V.presu, recalc = A.presuRecalcular, veces = 0;
+  A.presuRecalcular = function () { veces++; };
+  var motor = { origen: 'regla', producto_ref: 'PANEL', descripcion: 'Panel 450 W' };
+  var auto = { origen: 'manual', producto_ref: 'SY-PM', descripcion: 'Pequeño material', origen_inputs: { auto: 'solo_paneles', ref: 'SY-PM' } };
+  var lin = function (ref, d, oi) { return { origen: 'manual', producto_ref: ref, descripcion: d, origen_inputs: oi || { catalogo: 1 } }; };
+  var ex = function (ref, d, c) { return { producto_ref: ref, descripcion: d, cantidad: c || 1, precio_tarifa: 10, precio_catalogo: 10 }; };
+  var monta = function (extra, lineas, quitadas, ajustes) {
+    V.presu = { cat: 'fotovoltaica', cargando: false, datos: { lineas: lineas }, extra: extra, quitadas: quitadas || [], ajustes: ajustes || {}, fusion: {} };
+    return V.presu;
+  };
+
+  var p = monta([ex('INV', 'Inversor'), ex('MPPT', 'Regulador')], [motor, auto, lin('INV', 'Inversor'), lin('MPPT', 'Regulador')]);
+  igual('la del motor no es una añadida', presuExtraDeLinea(p.extra, p.datos.lineas, 0), -1);
+  igual('la automática del servidor tampoco', presuExtraDeLinea(p.extra, p.datos.lineas, 1), -1);
+  igual('la primera añadida', presuExtraDeLinea(p.extra, p.datos.lineas, 2), 0);
+  igual('la segunda añadida', presuExtraDeLinea(p.extra, p.datos.lineas, 3), 1);
+
+  A.presuQuitarCalculada('INV|Inversor', '2');
+  igual('quitar una añadida: sale de las añadidas', p.extra.map(function (x) { return x.producto_ref; }).join(), 'MPPT');
+  igual('y no se apunta como quitada', p.quitadas.length, 0);
+  igual('se recalcula', veces, 1);
+  p.extra.push(ex('INV', 'Inversor'));
+  igual('añadirla otra vez: está una sola vez', p.extra.filter(function (x) { return x.producto_ref === 'INV'; }).length, 1);
+  igual('y nada la oculta', presuSanearQuitadas(p), false);
+
+  p = monta([ex('INV', 'Inversor')], [motor, lin('INV', 'Inversor')]);
+  A.presuQuitarCalculada('PANEL|Panel 450 W', '0');
+  igual('quitar una del motor: se apunta como quitada', p.quitadas.join(), 'PANEL|Panel 450 W');
+  igual('y las añadidas siguen', p.extra.length, 1);
+
+  p = monta([ex('INV', 'Inversor', 2), ex('INV', 'Inversor', 5)], [motor, lin('INV', 'Inversor'), lin('INV', 'Inversor')]);
+  A.presuQuitarCalculada('INV|Inversor', '2');
+  igual('el mismo producto dos veces: se va solo la que se toca', p.extra.length, 1);
+  igual('y queda la otra', p.extra[0].cantidad, 2);
+
+  p = monta([ex('INV', 'Inversor')], [motor, lin('INV', 'Inversor híbrido 10 kW', { catalogo: 1, ajustada: ['descripcion'] })], [], { 'INV|Inversor': { clave: 'INV|Inversor', descripcion: 'Inversor híbrido 10 kW' } });
+  A.presuQuitarCalculada('INV|Inversor híbrido 10 kW', '1');
+  igual('con la descripción retocada también se quita', p.extra.length, 0);
+  igual('y su retoque no se queda para la siguiente', Object.keys(p.ajustes).length, 0);
+
+  p = monta([ex('', 'Trabajo suelto')], [motor, lin('', 'Trabajo suelto', null)]);
+  A.presuQuitarCalculada('|Trabajo suelto', '1');
+  igual('un concepto sin referencia, igual', p.extra.length, 0);
+
+  p = monta([ex('INV', 'Inversor')], [motor, lin('INV', 'Inversor'), { origen: 'manual', producto_ref: 'BC', descripcion: 'Bomba de calor', seccion: 'Aerotermia · Equipos', origen_inputs: { catalogo: 1 } }]);
+  A.presuQuitarCalculada('BC|Bomba de calor', '2');
+  igual('una línea del conjunto no es de las añadidas: se apunta como quitada', p.quitadas.join(), 'BC|Bomba de calor');
+  igual('y no se lleva otra por delante', p.extra.length, 1);
+
+  // Lo que quedó a medias con la forma antigua: oculta y a la vez en las añadidas.
+  p = monta([ex('INV', 'Inversor'), ex('MPPT', 'Regulador'), ex('INV', 'Inversor')], [motor, lin('MPPT', 'Regulador')], ['INV|Inversor', 'PANEL|Panel 450 W']);
+  igual('hay algo que arreglar', presuSanearQuitadas(p), true);
+  igual('las ocultas salen de las añadidas', p.extra.map(function (x) { return x.producto_ref; }).join(), 'MPPT');
+  igual('y su apunte de las quitadas; el del motor se queda', p.quitadas.join(), 'PANEL|Panel 450 W');
+  igual('la segunda vez no hay nada que hacer', presuSanearQuitadas(p), false);
+
+  // Añadir del catálogo algo que estaba oculto: entra una sola vez y se ve.
+  p = monta([ex('INV', 'Inversor')], [motor], ['INV|Inversor']);
+  p.resultados = [{ referencia: 'INV', nombre: 'Inversor', precio_tarifa: 10, unidad: 'ud' }];
+  A.presuAnadir('INV');
+  igual('volver a añadir lo que estaba oculto: una sola', p.extra.length, 1);
+  igual('y ya no está entre las quitadas', p.quitadas.length, 0);
+
+  A.presuRecalcular = recalc; V.presu = antes;
+})();
+
 /* V35.2 (Enzo, 2-12-2026: «mira, están todos en 30 €»). En un presupuesto de
  * añadir paneles el servidor pone delante su línea de pequeño material (30 €),
  * que también vuelve como «manual». Al copiar a lo añadido el precio de venta

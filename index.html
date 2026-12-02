@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.2'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.3'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -8328,7 +8328,7 @@ function presuPanelHTML() {
           </div>
           ${detalleLineaHTML(l.detalle_tecnico, 'app')}
           ${margenLineaHTML(l, p.cat)}
-          <div class="tiny row" style="margin-top:3px;opacity:.75;justify-content:space-between;gap:10px"><span>${esc(String(l.cantidad))} ${esc(l.unidad || 'ud')} × ${eur(l.precio_tarifa)}${l.dto_linea_pct ? ' · −' + l.dto_linea_pct + '%' : ''}${l.origen === 'manual' ? ' · añadida a mano' : ''}</span><span style="flex:none"><span data-a="presuAjustarAbrir" data-clave="${esc(claveLineaPresu(l))}" style="color:var(--verde-o);cursor:pointer;margin-right:12px">${(p.ajustes || {})[claveLineaPresu(l)] ? 'Editada ✎' : 'Editar'}</span><span data-a="presuQuitarCalculada" data-clave="${esc(claveLineaPresu(l))}" style="color:var(--rojo);cursor:pointer">Quitar</span></span></div>
+          <div class="tiny row" style="margin-top:3px;opacity:.75;justify-content:space-between;gap:10px"><span>${esc(String(l.cantidad))} ${esc(l.unidad || 'ud')} × ${eur(l.precio_tarifa)}${l.dto_linea_pct ? ' · −' + l.dto_linea_pct + '%' : ''}${l.origen === 'manual' ? ' · añadida a mano' : ''}</span><span style="flex:none"><span data-a="presuAjustarAbrir" data-clave="${esc(claveLineaPresu(l))}" style="color:var(--verde-o);cursor:pointer;margin-right:12px">${(p.ajustes || {})[claveLineaPresu(l)] ? 'Editada ✎' : 'Editar'}</span><span data-a="presuQuitarCalculada" data-clave="${esc(claveLineaPresu(l))}" data-n="${(d.lineas || []).indexOf(l)}" style="color:var(--rojo);cursor:pointer">Quitar</span></span></div>
         </div>`).join('')}
       </div>`).join('')}`).join('')}
       ${(p.quitadas || []).length ? `<div style="margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(var(--tinta-rgb),.045)">
@@ -8670,6 +8670,7 @@ A.presuCalcular = async (categoria) => {
   if (p.cat && p.cat !== categoria) {   // otra ficha: las opciones, añadidos y el conjunto eran de la anterior
     p.extra = []; p.opcion = null; p.fusion = {}; p.quitadas = []; p.ajustes = {}; p.guardado = null; p.enTL = false; p.errTL = null;
   }
+  presuSanearQuitadas(p);
   p.cat = categoria; p.cargando = true; p.error = null; render();
   try {
     const ficha = suelto ? null : fichaVisitaActual(categoria);
@@ -8717,6 +8718,36 @@ const presuReflejarVenta = (extra, lineas) => {
     const x = mias[i];
     if (x.producto_ref && String(l.producto_ref || '') === String(x.producto_ref) && Math.abs(Number(x.precio_tarifa) - Number(x.precio_catalogo)) < 0.005) x.precio_tarifa = l.precio_tarifa;
   });
+};
+/* «Quitar» en una línea añadida a mano (Enzo, 2-12-2026). Las quitadas se
+ * apuntan por referencia y descripción, y el servidor deja fuera TODO lo que
+ * coincide. Eso vale para lo que propone el motor, que vuelve en cada cálculo.
+ * Para lo añadido a mano no: seguía en la lista de añadidas, solo oculto, y al
+ * volver a añadir el mismo producto el nuevo nacía oculto también; al recuperar
+ * salían los dos y al quitar uno se iban los dos. Ahora lo añadido a mano se
+ * quita de la lista de añadidas, y de una en una. */
+/** Qué añadida (posición en extra) es la línea n de las que devolvió el servidor;
+ *  −1 si no es una de las añadidas a mano (la propuso el motor o es del conjunto). */
+const presuExtraDeLinea = (extra, lineas, n) => {
+  const mias = extra || [], todas = lineas || [], l = todas[Number(n)];
+  const esMia = (x) => x.origen === 'manual' && !(x.origen_inputs && x.origen_inputs.auto);
+  if (!l || !esMia(l)) return -1;
+  const i = todas.filter(esMia).indexOf(l), x = mias[i];
+  const ref = String(l.producto_ref || '');
+  if (x && String(x.producto_ref || '') === ref && (ref || String(x.descripcion || '') === String(l.descripcion || '') || (l.origen_inputs && l.origen_inputs.ajustada))) return i;
+  const k = claveLineaPresu(l);
+  return mias.findIndex((y) => claveLineaPresu(y) === k);
+};
+/** Lo que quedó a medias con la forma antigua: una añadida a mano que además
+ *  está entre las quitadas no puede verse nunca. Se quita de las añadidas y su
+ *  apunte de las quitadas, para que el producto se pueda volver a añadir. */
+const presuSanearQuitadas = (p) => {
+  const q = p.quitadas || [], mias = p.extra || [];
+  const fuera = mias.map(claveLineaPresu).filter((k) => q.includes(k));
+  if (!fuera.length) return false;
+  p.extra = mias.filter((x) => !fuera.includes(claveLineaPresu(x)));
+  p.quitadas = q.filter((k) => !fuera.includes(k));
+  return true;
 };
 const extrasEnvio = (p) => (p.extra || []).concat(Object.keys(p.fusion || {}).flatMap((c) => p.fusion[c].lineas));
 const sufijoFusion = (p) => Object.keys(p.fusion || {}).map((c) => nombreCat(c)).join(' + ') || undefined;
@@ -8949,6 +8980,7 @@ const presuExtraDe = (x, cantidad) => ({
 A.presuAnadir = (ref) => {
   const p = V.presu;
   const x = (p.resultados || []).find((r) => r.referencia === ref); if (!x) return;
+  presuSanearQuitadas(p);
   p.extra.push(presuExtraDe(x, 1));
   p.buscar = ''; p.resultados = []; p.conjuntos = [];
   A.presuRecalcular();
@@ -8957,6 +8989,7 @@ A.presuAnadir = (ref) => {
 A.presuAnadirConjunto = (id) => {
   const p = V.presu;
   const c = (p.conjuntos || []).find((r) => r.id === id); if (!c) return;
+  presuSanearQuitadas(p);
   c.unidades.forEach((u) => p.extra.push(presuExtraDe(u, u.cantidad)));
   p.buscar = ''; p.resultados = []; p.conjuntos = [];
   toast('Conjunto ' + c.modelo + ': ' + c.unidades.length + ' líneas añadidas.');
@@ -10969,10 +11002,17 @@ function fv2DesgloseSheetHTML(s) {
     ${puedePrecios() ? `<div class="tiny" style="margin-top:10px;text-align:center">«Aplicar» cambia solo este presupuesto. <span data-a="pr_fv2Revisar" style="color:var(--verde-o);cursor:pointer;text-decoration:underline">Guardar además los costes en la base de datos</span></div>` : ''}`}
   </div></div>`;
 }
-A.presuQuitarCalculada = (clave) => {
+A.presuQuitarCalculada = (clave, n) => {
   const p = V.presu; if (!p.cat || p.cargando || !clave) return;
   if (!p.quitadas) p.quitadas = [];
-  if (!p.quitadas.includes(clave)) p.quitadas.push(clave);
+  // Lo añadido a mano sale de la lista de añadidas (solo esa línea); lo que
+  // propone el motor se apunta como quitado, para que siga fuera al recalcular.
+  const i = n == null || n === '' ? -1 : presuExtraDeLinea(p.extra, p.datos && p.datos.lineas, n);
+  if (i >= 0) {
+    const k = claveLineaPresu(p.extra[i]);
+    p.extra.splice(i, 1);
+    if (p.ajustes && !p.extra.some((x) => claveLineaPresu(x) === k)) delete p.ajustes[k];
+  } else if (!p.quitadas.includes(clave)) p.quitadas.push(clave);
   p.guardado = null; p.enTL = false; p.errTL = null;
   A.presuRecalcular();
 };
@@ -17065,7 +17105,7 @@ document.addEventListener('click', (e) => {
   if (a === 'presuAnadir') return A.presuAnadir(d.ref);
   if (a === 'presuAnadirConjunto') return A.presuAnadirConjunto(d.id);
   if (a === 'presuQuitarExtra') return A.presuQuitarExtra(d.i);
-  if (a === 'presuQuitarCalculada') return A.presuQuitarCalculada(d.clave);
+  if (a === 'presuQuitarCalculada') return A.presuQuitarCalculada(d.clave, d.n);
   if (a === 'presuAjustarAbrir') return A.presuAjustarAbrir(d.clave);
   if (a === 'presuEnviarAbrir') { e.stopPropagation(); return A.presuEnviarAbrir(); }
   if (a === 'presuEnviarToggle') return A.presuEnviarToggle(d.id);
