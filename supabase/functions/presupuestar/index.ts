@@ -38,7 +38,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { calcular, resumenDe, lineaManual, preciosProducto, MOTOR_VERSION } from './motor.js';
-import { cadenaPrecios, totalCoste } from './cadena.js';
+import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado } from './cadena.js';
 // El cálculo híbrido de fotovoltaica (v2 de Ramón + capítulos) vive en
 // hibrido.js, compartido con las pruebas y los informes.
 import { presupuestarFV, bateriaDeCatalogo, presupuestarAmpliacion, extrasAmpliacion, esSoloBateria, esSoloPaneles, panelesAmpliacion } from './hibrido.js';
@@ -927,6 +927,20 @@ Deno.serve(async (req) => {
       }
     });
   }
+  // Incremento oculto (Enzo, 2-12-2026): «quiero poder incrementar el presupuesto
+  // en todas las partidas, camuflado». Un % que sube el precio de CADA línea, la
+  // última cosa antes de las cuentas (después de lo añadido y lo retocado). El
+  // cliente solo ve el precio ya subido: no sale en el PDF, ni en la página de
+  // firma, ni en Teamleader. Por dentro queda en cada línea (origen_inputs.incremento:
+  // el % y el precio de antes), para enseñarlo en la app y para que la pantalla
+  // no vuelva a mandar como «precio escrito» uno que ya lleva el incremento.
+  const incremento = incrementoValido(b.incremento_pct);
+  const brutoSinIncremento = incremento > 0 ? cadenaPrecios(res.lineas, 0).total_bruto : 0;
+  if (incremento > 0) res.lineas.forEach((l) => {
+    const base = Number(l.precio_tarifa) || 0;
+    l.precio_tarifa = precioIncrementado(base, incremento);
+    l.origen_inputs = Object.assign({}, l.origen_inputs || {}, { incremento: { pct: incremento, base } });
+  });
   res.lineas.forEach((l, i) => { l.orden = i + 1; });
   // El resumen interno cuenta también lo añadido a mano (sin coste conocido).
   res.resumen = resumenDe(res.lineas);
@@ -962,7 +976,10 @@ Deno.serve(async (req) => {
     variables: res.variables,
     incidencias: res.incidencias,
     dto_global_pct: dtoGlobal,
+    incremento_pct: incremento,
     totales: {
+      // Lo que suma el incremento oculto (interno; 0 si no hay).
+      incremento: incremento > 0 ? Math.round((totales.total_bruto - brutoSinIncremento) * 100) / 100 : 0,
       bruto: totales.total_bruto,
       dto_linea: totales.total_dto_linea,
       subtotal: totales.subtotal,
@@ -979,6 +996,8 @@ Deno.serve(async (req) => {
     lineas: res.lineas.map((l, i) => Object.assign({}, l, {
       importe: totales.lineas[i].total,
       importe_bruto: totales.lineas[i].bruto,
+      // Antes del descuento al pie: lo que se enseña en la línea (el descuento va abajo).
+      importe_neto: totales.lineas[i].neto,
     })),
   };
 

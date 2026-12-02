@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.3'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.4'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -8311,7 +8311,7 @@ function presuPanelHTML() {
     let g = grupos.find((x) => x.titulo === titulo);
     if (!g) { g = { titulo, secciones: [], total: 0 }; grupos.push(g); }
     g.secciones.push(f ? Object.assign({}, sec, { nombre: m[2] }) : sec);
-    g.total += sec.lineas.reduce((t, l) => t + (Number(l.importe != null ? l.importe : (Number(l.cantidad) || 0) * (Number(l.precio_tarifa) || 0)) || 0), 0);
+    g.total += sec.lineas.reduce((t, l) => t + (Number(l.importe_neto != null ? l.importe_neto : l.importe != null ? l.importe : (Number(l.cantidad) || 0) * (Number(l.precio_tarifa) || 0)) || 0), 0);
   });
   return `${d ? `
       ${opcionesMarcaHTML()}
@@ -8324,7 +8324,7 @@ function presuPanelHTML() {
         ${s.lineas.map((l) => `<div style="padding:9px 0;border-bottom:1px solid var(--l1)">
           <div class="row" style="align-items:baseline;justify-content:space-between;gap:12px">
             <div class="grow" style="font:500 14px/1.3 var(--sans)">${esc(l.descripcion)}</div>
-            <div class="num" style="font-size:14px;flex:none${l.confirmada === false ? ';color:var(--ambar-o);font-size:12px' : ''}">${l.confirmada === false ? 'Pendiente de confirmar' : eur(l.importe)}</div>
+            <div class="num" style="font-size:14px;flex:none${l.confirmada === false ? ';color:var(--ambar-o);font-size:12px' : ''}">${l.confirmada === false ? 'Pendiente de confirmar' : eur(l.importe_neto != null ? l.importe_neto : l.importe)}</div>
           </div>
           ${detalleLineaHTML(l.detalle_tecnico, 'app')}
           ${margenLineaHTML(l, p.cat)}
@@ -8339,11 +8339,19 @@ function presuPanelHTML() {
         <div class="row" style="justify-content:space-between"><span class="sub">Suma</span><span class="num" style="font-size:15px">${eur(d.totales.bruto)}</span></div>
         ${d.totales.dto_linea ? `<div class="row" style="justify-content:space-between;margin-top:4px"><span class="sub">Descuento de línea</span><span class="num" style="font-size:15px">${eur(d.totales.dto_linea)}</span></div>` : ''}
         <div class="row g8" style="align-items:center;margin-top:10px">
-          <span class="sub grow">Descuento al pie</span>
+          <span class="sub grow">Incremento oculto<span class="tiny" style="display:block;margin-top:1px">Sube todas las partidas. El cliente no lo ve en ningún sitio.</span></span>
+          <input class="inp" data-f="presuInc" value="${esc(String(p.inc || 0))}" inputmode="decimal" style="width:76px;padding:8px 10px;text-align:right">
+          <span class="sub">%</span>
+          <button class="pill" data-a="presuRecalcular" style="padding:8px 12px">Aplicar</button>
+        </div>
+        ${d.incremento_pct > 0 ? `<div class="tiny" style="margin-top:4px;text-align:right;color:var(--ambar-o)">Interno · la suma ya lleva +${esc(String(d.incremento_pct).replace('.', ','))} % oculto (${eur(d.totales.incremento)})</div>` : ''}
+        <div class="row g8" style="align-items:center;margin-top:10px">
+          <span class="sub grow">Descuento al pie<span class="tiny" style="display:block;margin-top:1px">Se ve abajo, restado de la suma; las partidas no cambian.</span></span>
           <input class="inp" data-f="presuDto" value="${esc(String(p.dto || 0))}" inputmode="decimal" style="width:76px;padding:8px 10px;text-align:right">
           <span class="sub">%</span>
           <button class="pill" data-a="presuRecalcular" style="padding:8px 12px">Aplicar</button>
         </div>
+        ${d.totales.dto_global ? `<div class="row" style="justify-content:space-between;margin-top:8px"><span class="sub">Descuento −${esc(String(d.dto_global_pct).replace('.', ','))} %</span><span class="num" style="font-size:15px">${eur(d.totales.dto_global)}</span></div>` : ''}
         <div class="row" style="justify-content:space-between;margin-top:12px">
           <span style="font:600 16px var(--sans)">Total sin IVA</span>
           <span class="num" style="font-size:22px">${eur(d.totales.total)}</span>
@@ -8668,7 +8676,7 @@ A.presuCalcular = async (categoria) => {
   if (suelto && esColaborador() && !V.suelto.clienteId) { avisar('Elige uno de tus clientes: como colaborador solo presupuestas a los que te han asignado.'); return; }
   const p = V.presu;
   if (p.cat && p.cat !== categoria) {   // otra ficha: las opciones, añadidos y el conjunto eran de la anterior
-    p.extra = []; p.opcion = null; p.fusion = {}; p.quitadas = []; p.ajustes = {}; p.guardado = null; p.enTL = false; p.errTL = null;
+    p.extra = []; p.opcion = null; p.fusion = {}; p.quitadas = []; p.ajustes = {}; p.inc = 0; p.guardado = null; p.enTL = false; p.errTL = null;
   }
   presuSanearQuitadas(p);
   p.cat = categoria; p.cargando = true; p.error = null; render();
@@ -8676,11 +8684,11 @@ A.presuCalcular = async (categoria) => {
     const ficha = suelto ? null : fichaVisitaActual(categoria);
     p.datos = suelto
       ? await visitasDB.presupuestarSuelto(categoria, enLibre() ? {} : datosConOpcion(datosDelSuelto(V.suelto)), {
-          guardar: false, dtoGlobalPct: p.dto, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: false, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
           clienteId: V.suelto.clienteId, titulo: tituloDelSuelto(), libre: enLibre(),
         })
       : await visitasDB.presupuestarVisita(vv.visita.id, categoria, {
-          guardar: false, dtoGlobalPct: p.dto, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: false, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
           // Con una opción puesta van los datos de la ficha con la marca cambiada.
           datos: p.opcion && ficha ? datosConOpcion(ficha.datos || {}) : undefined,
           fichaId: p.opcion && ficha ? ficha.id : undefined,
@@ -8710,13 +8718,56 @@ A.presuCalcular = async (categoria) => {
  * posición contando esas, y en un presupuesto de añadir paneles cada producto
  * añadido se quedaba con los 30 € del pequeño material (Enzo, 2-12-2026). Ahora
  * además se comprueba que sea el mismo producto; si algo no casa, no se toca. */
+/* ---------- el descuento al pie se ve abajo, no en las partidas (Enzo, 2-12-2026) ----
+ * «Cuando hago un descuento, todas las partidas disminuyen; quiero verlo abajo, el
+ * descuento restado del total, no en las partidas.» Las cuentas no cambian (el
+ * servidor sigue repartiendo el descuento línea a línea, al céntimo, y eso es lo que
+ * se guarda y va a Teamleader y a las facturas): cambia lo que se ENSEÑA. Cada línea
+ * sale con su importe sin el descuento al pie, y abajo: suma, descuento y total. */
+/** El importe de una línea antes del descuento al pie: cantidad × precio − descuento
+ *  de línea, en céntimos enteros (igual que presupuestar/cadena.js). */
+const netoLinea = (l) => {
+  const medio = (x, d) => { const q = Math.floor(Math.abs(x) / d), r = Math.abs(x) % d; const v = r * 2 >= d ? q + 1 : q; return x < 0 ? -v : v; };
+  const precio = Number(l && l.precio_tarifa) || 0;
+  const c = Math.round(precio * 100 + (precio >= 0 ? 1e-7 : -1e-7));
+  const cantidad = l && l.cantidad != null ? Number(l.cantidad) : 1;
+  const b = medio(Math.round((Number.isFinite(cantidad) ? cantidad : 1) * 1000) * c, 1000);
+  const dl = medio(b * Math.round((Number(l && l.dto_linea_pct) || 0) * 100), 10000);
+  return (b - dl) / 100;
+};
+/** Con descuento al pie: lo que vale cada línea sin él, la suma y lo que se descuenta.
+ *  null si no hay descuento o si las cuentas no casan con el total guardado (ofertas
+ *  hechas en Teamleader, líneas viejas): entonces se enseña como siempre. */
+const pieConDescuento = (lineas, dtoPct, total) => {
+  const g = Number(dtoPct) || 0;
+  if (!(g > 0) || g > 100 || !Array.isArray(lineas) || !lineas.length || total == null || !Number.isFinite(Number(total))) return null;
+  const netos = lineas.map(netoLinea);
+  const suma = Math.round(netos.reduce((a, n) => a + n, 0) * 100) / 100;
+  if (Math.abs(suma * (1 - g / 100) - Number(total)) > 0.01 * lineas.length + 0.011) return null;
+  return { netos, suma, descuento: Math.round((suma - Number(total)) * 100) / 100 };
+};
+/* ---------- el incremento oculto (Enzo, 2-12-2026) --------------------------------
+ * «Quiero poder incrementar el presupuesto en todas las partidas, camuflado.» Un %
+ * que el servidor suma al precio de cada línea, lo último antes de las cuentas. El
+ * cliente solo ve el precio ya subido (PDF, página de firma, Teamleader); por dentro,
+ * cada línea guarda el % y el precio de antes (origen_inputs.incremento). */
+const incrementoLinea = (l) => (l && l.origen_inputs && l.origen_inputs.incremento && Number(l.origen_inputs.incremento.pct) > 0 ? l.origen_inputs.incremento : null);
+/** El precio de la línea sin el incremento: el que hay que volver a mandar al servidor. */
+const precioSinIncremento = (l) => { const i = incrementoLinea(l); return i && i.base != null ? Number(i.base) : l.precio_tarifa; };
+/** Lo que suma el incremento oculto en unas líneas guardadas: { pct, importe } o null. */
+const incrementoDe = (lineas) => {
+  const con = (lineas || []).filter(incrementoLinea);
+  if (!con.length) return null;
+  const importe = con.reduce((t, l) => t + netoLinea(l) - netoLinea(Object.assign({}, l, { precio_tarifa: incrementoLinea(l).base })), 0);
+  return { pct: Number(incrementoLinea(con[0]).pct), importe: Math.round(importe * 100) / 100 };
+};
 const presuReflejarVenta = (extra, lineas) => {
   const mias = extra || [];
   const manuales = (lineas || []).filter((l) => l.origen === 'manual' && !(l.origen_inputs && l.origen_inputs.auto)).slice(0, mias.length);
   if (manuales.length !== mias.length) return;
   manuales.forEach((l, i) => {
     const x = mias[i];
-    if (x.producto_ref && String(l.producto_ref || '') === String(x.producto_ref) && Math.abs(Number(x.precio_tarifa) - Number(x.precio_catalogo)) < 0.005) x.precio_tarifa = l.precio_tarifa;
+    if (x.producto_ref && String(l.producto_ref || '') === String(x.producto_ref) && Math.abs(Number(x.precio_tarifa) - Number(x.precio_catalogo)) < 0.005) x.precio_tarifa = precioSinIncremento(l);
   });
 };
 /* «Quitar» en una línea añadida a mano (Enzo, 2-12-2026). Las quitadas se
@@ -8798,6 +8849,10 @@ A.presuDto = (v) => {
   const n = Math.max(0, Math.min(100, Number(String(v).replace(',', '.')) || 0));
   V.presu.dto = n;
 };
+A.presuInc = (v) => {
+  const n = Math.max(0, Math.min(200, Number(String(v).replace(',', '.')) || 0));
+  V.presu.inc = Math.round(n * 100) / 100;
+};
 A.presuRecalcular = () => { if (V.presu.cat) A.presuCalcular(V.presu.cat); };
 
 /* ---------- cambiar los datos de un presupuesto guardado y recalcular (Enzo, 26-11-2026) ----------
@@ -8812,7 +8867,7 @@ A.presuRecalcular = () => { if (V.presu.cat) A.presuCalcular(V.presu.cat); };
 function presuEstadoApp(p) {
   const copia = (o) => { try { return JSON.parse(JSON.stringify(o == null ? null : o)); } catch (_) { return null; } };
   return { v: 1, suelto: enSuelto() ? copia(V.suelto) : null, opcion: copia(p.opcion), extra: copia(p.extra) || [], quitadas: copia(p.quitadas) || [],
-    ajustes: copia(p.ajustes) || {}, dto: Number(p.dto) || 0, fusion: Object.keys(p.fusion || {}) };
+    ajustes: copia(p.ajustes) || {}, dto: Number(p.dto) || 0, inc: Number(p.inc) || 0, fusion: Object.keys(p.fusion || {}) };
 }
 /** El presupuesto guardado que se está recalculando, si la pantalla de ahora es la suya. */
 function presuReemplaza() {
@@ -8835,7 +8890,7 @@ A.presuCambiarDatos = async () => {
   const app = (d.datos_motor && d.datos_motor.app && typeof d.datos_motor.app === 'object' ? d.datos_motor.app : null) || {};
   const lista = (x) => (Array.isArray(x) ? x : []);
   V.presuEdit = null;
-  V.presu = { cat: null, cargando: false, error: null, datos: null, dto: Number(app.dto != null ? app.dto : d.dto_global_pct) || 0, extra: lista(app.extra), fusion: {}, quitadas: lista(app.quitadas),
+  V.presu = { cat: null, cargando: false, error: null, datos: null, dto: Number(app.dto != null ? app.dto : d.dto_global_pct) || 0, inc: Number(app.inc) || 0, extra: lista(app.extra), fusion: {}, quitadas: lista(app.quitadas),
     ajustes: app.ajustes && typeof app.ajustes === 'object' ? app.ajustes : {}, guardando: false, buscar: '', buscando: false, resultados: [], guardado: null, opcion: app.opcion && typeof app.opcion === 'object' ? app.opcion : null,
     // La nota para el cliente sigue siendo la suya.
     observaciones: String(d.observaciones || ''), obsDe: d.visita_id || 'suelto',
@@ -8893,13 +8948,13 @@ A.presuGuardar = async (modo) => {
     const ficha = suelto ? null : fichaVisitaActual(p.cat);
     const r = suelto
       ? await visitasDB.presupuestarSuelto(p.cat, enLibre() ? {} : datosConOpcion(datosDelSuelto(V.suelto)), {
-          guardar: true, dtoGlobalPct: p.dto, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: true, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
           clienteId: V.suelto.clienteId, titulo: tituloDelSuelto(), libre: enLibre(),
           categoriaTexto: p.cat === 'otro' ? String(V.suelto.cat_texto || '').trim() : undefined, observaciones: presuObsActual(),
           estadoApp, reemplazarId, copiaDe,
         })
       : await visitasDB.presupuestarVisita(vv.visita.id, p.cat, {
-          guardar: true, dtoGlobalPct: p.dto, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: true, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
           observaciones: presuObsActual(),
           datos: p.opcion && ficha ? datosConOpcion(ficha.datos || {}) : undefined,
           fichaId: p.opcion && ficha ? ficha.id : undefined,
@@ -9002,7 +9057,7 @@ A.presuAjustarAbrir = (clave) => {
   const a = (p.ajustes || {})[clave] || {};
   V.sheet = { tipo: 'presuAjuste', clave, original: l, yaAjustada: !!(p.ajustes || {})[clave],
     v: { descripcion: a.descripcion != null ? a.descripcion : l.descripcion, detalle_tecnico: a.detalle_tecnico != null ? a.detalle_tecnico : (l.detalle_tecnico || ''),
-         cantidad: a.cantidad != null ? a.cantidad : l.cantidad, precio_tarifa: a.precio_tarifa != null ? a.precio_tarifa : l.precio_tarifa,
+         cantidad: a.cantidad != null ? a.cantidad : l.cantidad, precio_tarifa: a.precio_tarifa != null ? a.precio_tarifa : precioSinIncremento(l),
          dto_linea_pct: a.dto_linea_pct != null ? a.dto_linea_pct : (l.dto_linea_pct || 0), precio_coste: a.precio_coste !== undefined ? a.precio_coste : (l.precio_coste == null ? '' : l.precio_coste), fv2: a.fv2 || null } };
   render();
 };
@@ -12878,7 +12933,12 @@ function imprimirPresupuestoHTML(d, idioma, tr) {
   const T = idiomas.textosPDF(idioma);
   const eur = (n) => idiomas.eurIdioma(n, idioma);
   const fechaCorta = (iso) => idiomas.fechaIdioma(iso, idioma);
-  const lineas = (d.lineas || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0));
+  let lineas = (d.lineas || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0));
+  // Con descuento al pie, cada partida sale con su importe sin él, y abajo la suma,
+  // el descuento y el total (Enzo, 2-12-2026). Si las cuentas no casan con el total
+  // guardado (una oferta hecha en Teamleader), se queda como estaba.
+  const pie = pieConDescuento(lineas, d.dto_global_pct, d.total_venta);
+  if (pie) lineas = lineas.map((l, i) => Object.assign({}, l, { precio_venta: pie.netos[i] }));
   const cli = d.cliente || null;
   const secciones = [];
   lineas.forEach((l) => {
@@ -12926,7 +12986,9 @@ function imprimirPresupuestoHTML(d, idioma, tr) {
     })()}
 
     <div style="margin-top:16px;padding-top:8px;border-top:2px solid #14170f">
-      ${d.dto_global_pct ? `<div style="display:flex;justify-content:space-between;font:400 11px var(--sans);color:#666"><span>${esc(idiomas.rellena(T.incluye_dto, { n: d.dto_global_pct }))}</span></div>` : ''}
+      ${pie ? `<div style="display:flex;justify-content:space-between;font:400 12px var(--sans)"><span>${esc(T.suma)}</span><span>${eur(pie.suma)}</span></div>
+      <div style="display:flex;justify-content:space-between;font:400 12px var(--sans);margin-top:3px"><span>${esc(idiomas.rellena(T.descuento, { n: String(d.dto_global_pct).replace('.', idioma === 'en' ? '.' : ',') }))}</span><span>−${eur(pie.descuento)}</span></div>`
+      : d.dto_global_pct ? `<div style="display:flex;justify-content:space-between;font:400 11px var(--sans);color:#666"><span>${esc(idiomas.rellena(T.incluye_dto, { n: d.dto_global_pct }))}</span></div>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px">
         <span style="font:600 13px var(--sans)">${esc(T.total_sin_iva)}</span>
         <span style="font:700 18px var(--cond)">${eur(total)}</span>
@@ -13101,6 +13163,9 @@ function vPresupuestoVer() {
   if (!v) { V.view = 'presupuestos'; return vPresupuestos(); }
   const d = v.datos;
   const lineas = d ? (d.lineas || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)) : [];
+  // Con descuento al pie, las líneas se enseñan sin él y el descuento va abajo (2-12-2026).
+  const pie = d ? pieConDescuento(lineas, d.dto_global_pct, d.total_venta) : null;
+  const incOculto = d ? incrementoDe(lineas) : null;
   const editando = !!V.presuEdit;
   return `<div class="hdr-dark">
     <div class="row" style="justify-content:space-between;align-items:center">${volverHTML('<div class="back" data-a="ir" data-v="presupuestos">‹ Presupuestos</div>')}${abrirAparteIcono(true)}</div>
@@ -13119,17 +13184,22 @@ function vPresupuestoVer() {
       ${lineas.map((l) => `<div style="padding:9px 0;border-bottom:1px solid var(--l1)">
         <div class="row" style="align-items:baseline;justify-content:space-between;gap:12px">
           <div class="grow" style="font:500 14px/1.3 var(--sans)">${esc(l.descripcion)}</div>
-          <div class="num" style="font-size:14px;flex:none${l.confirmada === false ? ';color:var(--ambar-o);font-size:12px' : ''}">${l.confirmada === false ? 'Pendiente de confirmar' : eur(l.precio_venta)}</div>
+          <div class="num" style="font-size:14px;flex:none${l.confirmada === false ? ';color:var(--ambar-o);font-size:12px' : ''}">${l.confirmada === false ? 'Pendiente de confirmar' : eur(pie ? pie.netos[lineas.indexOf(l)] : l.precio_venta)}</div>
         </div>
         ${detalleLineaHTML(l.detalle_tecnico, 'app')}
         ${margenLineaHTML(l, d.categoria)}
         <div class="tiny" style="margin-top:3px;opacity:.75">${esc(String(l.cantidad))} ${esc(l.unidad || 'ud')} × ${eur(l.precio_tarifa)}${l.dto_linea_pct ? ' · −' + l.dto_linea_pct + '%' : ''}</div>
       </div>`).join('')}
-      <div class="row" style="justify-content:space-between;margin-top:14px;padding-top:12px;border-top:2px solid var(--tinta)">
+      <div style="margin-top:14px;padding-top:12px;border-top:2px solid var(--tinta)">
+      ${pie ? `<div class="row" style="justify-content:space-between"><span class="sub">Suma</span><span class="num" style="font-size:15px">${eur(pie.suma)}</span></div>
+        <div class="row" style="justify-content:space-between;margin-top:4px"><span class="sub">Descuento −${esc(String(d.dto_global_pct).replace('.', ','))} %</span><span class="num" style="font-size:15px">${eur(-pie.descuento)}</span></div>` : ''}
+      <div class="row" style="justify-content:space-between${pie ? ';margin-top:10px' : ''}">
         <span style="font:600 16px var(--sans)">Total sin IVA</span>
         <span class="num" style="font-size:22px">${eur(d.total_venta)}</span>
       </div>
-      ${d.dto_global_pct ? `<div class="tiny" style="margin-top:6px;text-align:right">Incluye −${d.dto_global_pct} % al pie</div>` : ''}
+      </div>
+      ${d.dto_global_pct && !pie ? `<div class="tiny" style="margin-top:6px;text-align:right">Incluye −${d.dto_global_pct} % al pie</div>` : ''}
+      ${incOculto && veMargenPresu(d.categoria) ? `<div class="tiny" style="margin-top:6px;text-align:right;color:var(--ambar-o)">Interno · los precios llevan +${esc(String(incOculto.pct).replace('.', ','))} % oculto (${eur(incOculto.importe)} antes del descuento)</div>` : ''}
       ${costeMargenHTML(d.total_coste, d.total_venta, lineas.filter((l) => l.precio_coste == null).length, Number(d.total_bruto || 0) + Number(d.total_dto_linea || 0), d.categoria)}
       ${avisoTeslaHTML(lineas, d.categoria)}
       ${presuObsHTML(d)}
@@ -16594,7 +16664,7 @@ function sheet() {
       <div class="lbl" style="margin:12px 0 6px">Descripción larga</div><textarea class="inp" data-f="paj:detalle_tecnico" rows="3">${esc(v.detalle_tecnico)}</textarea>
       <div class="row g8" style="margin-top:12px;align-items:flex-end;flex-wrap:wrap">
         <div><div class="lbl" style="margin-bottom:6px">Cantidad</div><input class="inp" data-f="paj:cantidad" value="${esc(String(v.cantidad))}" inputmode="decimal" style="width:84px;text-align:center"></div>
-        <div><div class="lbl" style="margin-bottom:6px">Precio ud (PVP)</div><input class="inp" data-f="paj:precio_tarifa" value="${esc(String(v.precio_tarifa))}" inputmode="decimal" style="width:110px;text-align:right"></div>
+        <div><div class="lbl" style="margin-bottom:6px">Precio ud (PVP)${incrementoLinea(s.original) ? ' · sin el +' + esc(String(incrementoLinea(s.original).pct).replace('.', ',')) + ' % oculto' : ''}</div><input class="inp" data-f="paj:precio_tarifa" value="${esc(String(v.precio_tarifa))}" inputmode="decimal" style="width:110px;text-align:right"></div>
         <div><div class="lbl" style="margin-bottom:6px">Dto %</div><input class="inp" data-f="paj:dto_linea_pct" value="${esc(String(v.dto_linea_pct))}" inputmode="decimal" style="width:70px;text-align:right"></div>
       </div>
       ${veMargenPresu(V.presu.cat) ? `<div class="row g8" style="margin-top:12px;align-items:flex-end;flex-wrap:wrap">
@@ -17628,6 +17698,7 @@ document.addEventListener('input', (e) => {
   if (f === 'crmTexto') { A.crmTexto(t.value); return; }
   if (f === 'presuTexto') { A.presuTexto(t.value); return; }
   if (f === 'presuDto') { A.presuDto(t.value); return; }
+  if (f === 'presuInc') { A.presuInc(t.value); return; }
   if (f === 'presuCantidad') { A.presuCantidadExtra(t.dataset.i, t.value); return; }
   if (f === 'legCampo') { A.legCampo(t.dataset.k, t.value); return; }
   if (f === 'legEmpresa') { S.leg = S.leg || {}; S.leg[t.dataset.k] = t.value; return; }

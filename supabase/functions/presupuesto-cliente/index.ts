@@ -250,6 +250,33 @@ async function pdfFirmado(original: Uint8Array | null, p: any, cli: any, nombre:
   return await doc.save();
 }
 
+// --- PURO: inicio (lo extrae pruebas/preparar.py) ---
+/** El importe de una línea antes del descuento al pie: cantidad × precio − descuento
+ *  de línea, en céntimos enteros (igual que presupuestar/cadena.js). */
+// deno-lint-ignore no-explicit-any
+function netoLinea(l: any): number {
+  const medio = (x: number, d: number) => { const q = Math.floor(Math.abs(x) / d), r = Math.abs(x) % d; const v = r * 2 >= d ? q + 1 : q; return x < 0 ? -v : v; };
+  const precio = Number(l && l.precio_tarifa) || 0;
+  const c = Math.round(precio * 100 + (precio >= 0 ? 1e-7 : -1e-7));
+  const cantidad = l && l.cantidad != null ? Number(l.cantidad) : 1;
+  const b = medio(Math.round((Number.isFinite(cantidad) ? cantidad : 1) * 1000) * c, 1000);
+  const dl = medio(b * Math.round((Number(l && l.dto_linea_pct) || 0) * 100), 10000);
+  return (b - dl) / 100;
+}
+/** Con descuento al pie: lo que vale cada línea sin él, la suma y lo que se descuenta.
+ *  null si no hay descuento o si las cuentas no casan con el total guardado (ofertas
+ *  hechas en Teamleader, líneas viejas): entonces se enseña como siempre. */
+// deno-lint-ignore no-explicit-any
+function pieConDescuento(lineas: any[], dtoPct: number, total: number): { netos: number[]; suma: number; descuento: number } | null {
+  const g = Number(dtoPct) || 0;
+  if (!(g > 0) || g > 100 || !Array.isArray(lineas) || !lineas.length || !Number.isFinite(Number(total))) return null;
+  const netos = lineas.map(netoLinea);
+  const suma = Math.round(netos.reduce((a, n) => a + n, 0) * 100) / 100;
+  if (Math.abs(suma * (1 - g / 100) - Number(total)) > 0.01 * lineas.length + 0.011) return null;
+  return { netos, suma, descuento: Math.round((suma - Number(total)) * 100) / 100 };
+}
+// --- PURO: fin ---
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -280,8 +307,13 @@ Deno.serve(async (req) => {
     const tr = await traducirTextos(idiomaP, [tituloCliente(p), ...ls.flatMap((l) => [l.descripcion, l.detalle_tecnico, partesSeccion(l.seccion)[1]]), fv2?.nota, fv2?.condiciones, p.observaciones, p.categoria_texto]);
     if (idiomaP !== 'es') ls.forEach((l) => { l.descripcion = tr(l.descripcion); if (l.detalle_tecnico) l.detalle_tecnico = tr(l.detalle_tecnico); const [pre, nom] = partesSeccion(l.seccion); if (nom) l.seccion = pre + tr(nom); l.unidad = unidadIdioma(l.unidad, idiomaP); });
     const condiciones = fv2 ? [fv2.nota, fv2.condiciones].filter(Boolean).map(tr).join(' ') : rellena(txt(idiomaP).orientativo, { n: p.validez_dias || 15 });
-    const bruto = ls.reduce((a, l) => a + (Number(l.precio_venta) || 0), 0);
     const dtoG = Number(p.dto_global_pct) || 0;
+    // Con descuento al pie, cada línea se enseña SIN él y el descuento va abajo, restado
+    // de la suma (Enzo, 2-12-2026). Antes las líneas ya venían rebajadas y la «suma» era
+    // la rebajada, así que el descuento de abajo salía a cero.
+    const pie = pieConDescuento(lineas || [], dtoG, Number(p.total_venta));
+    if (pie) ls.forEach((l, i) => { l.precio_venta = pie.netos[i]; });
+    const bruto = pie ? pie.suma : ls.reduce((a, l) => a + (Number(l.precio_venta) || 0), 0);
     const base = Number(p.total_venta) || Math.round(bruto * (1 - dtoG / 100) * 100) / 100;
     const iva = Math.round(base * 21) / 100;
     let pdf_url: string | null = null;

@@ -453,6 +453,7 @@ export async function presupuestarVisita(visitaId, categoria, opciones) {
     categoria,
     guardar: o.guardar === true,
     dto_global_pct: o.dtoGlobalPct == null ? undefined : o.dtoGlobalPct,
+    incremento_pct: Number(o.incrementoPct) > 0 ? Number(o.incrementoPct) : undefined,   // oculto: sube cada línea (2-12-2026)
     lineas_extra: o.lineasExtra && o.lineasExtra.length ? o.lineasExtra : undefined,
     lineas_quitar: o.lineasQuitar && o.lineasQuitar.length ? o.lineasQuitar : undefined,
     lineas_ajustar: o.lineasAjustar && o.lineasAjustar.length ? o.lineasAjustar : undefined,
@@ -486,6 +487,7 @@ export async function presupuestarSuelto(categoria, datos, opciones) {
     titulo: o.titulo || undefined,
     guardar: o.guardar === true,
     dto_global_pct: o.dtoGlobalPct == null ? undefined : o.dtoGlobalPct,
+    incremento_pct: Number(o.incrementoPct) > 0 ? Number(o.incrementoPct) : undefined,   // oculto: sube cada línea (2-12-2026)
     lineas_extra: o.lineasExtra && o.lineasExtra.length ? o.lineasExtra : undefined,
     lineas_quitar: o.lineasQuitar && o.lineasQuitar.length ? o.lineasQuitar : undefined,
     lineas_ajustar: o.lineasAjustar && o.lineasAjustar.length ? o.lineasAjustar : undefined,
@@ -749,6 +751,29 @@ export async function apuntarCorreccion(fila) {
 }
 
 /** Busca en el catálogo para añadir la máquina a mano. */
+/** Lo escrito «en limpio», como lo compara la base (texto_busqueda, sql/etapa138):
+ *  minúsculas, sin acentos y solo letras y cifras. */
+// --- PURO: inicio (lo extrae pruebas/preparar.py) ---
+export const claveBusqueda = (t) => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+/** Las palabras de una búsqueda, en limpio y sin repetir; y todo junto, por si es una referencia. */
+export const palabrasBusqueda = (texto) => {
+  const palabras = String(texto == null ? '' : texto).trim().split(/\s+/).map(claveBusqueda).filter(Boolean).filter((w, i, a) => a.indexOf(w) === i);
+  const junto = claveBusqueda(texto);
+  return { palabras, ref: junto.length >= 3 ? junto : null };
+};
+// --- PURO: fin ---
+/** La búsqueda por la función de la base. Devuelve null si la función no está
+ *  (o falla), para que quien llama siga con la búsqueda de siempre. */
+async function buscarEnLimpio(funcion, texto, cols, limite, familia) {
+  const { palabras, ref } = palabrasBusqueda(texto);
+  if (!palabras.length) return [];
+  try {
+    const args = funcion === 'buscar_productos' ? { palabras, ref, solo_familia: familia || null } : { palabras };
+    const r = await supabase.rpc(funcion, args).select(cols).order('nombre').limit(limite);
+    if (r.error) return null;
+    return r.data || [];
+  } catch (_) { return null; }
+}
 export async function buscarProductos(texto, familia) {
   const q = String(texto || '').trim();
   if (q.length < 2) return [];
@@ -759,6 +784,10 @@ export async function buscarProductos(texto, familia) {
   // Con lo que hace falta para saber el coste (descuento de proveedor, recargo
   // propio…): la app lo enseña a quien ve costes sin esperar a guardar (13-11-2026).
   const COLS = 'referencia, nombre, familia, unidad, precio_tarifa, detalle_tecnico, especificaciones, iva, descuento_proveedor, recargo, aplica_cdc, atributos';
+  // Sin que importen acentos, espacios, guiones ni mayúsculas (sql/etapa138,
+  // Enzo 2-12-2026): «bateria» encuentra «Batería» y «powerwall3», «Powerwall 3».
+  const limpia = await buscarEnLimpio('buscar_productos', q, COLS, 60, familia);
+  if (limpia) return limpia.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' }));
   const palabras = q.split(/\s+/).filter(Boolean);
   let porNombre = supabase.from('productos').select(COLS).eq('activo', true);
   palabras.forEach((w) => { porNombre = porNombre.ilike('nombre', '%' + w.replace(/[%_,]/g, '') + '%'); });
@@ -781,9 +810,12 @@ export async function buscarProductos(texto, familia) {
 export async function buscarConjuntos(texto) {
   const q = String(texto || '').trim();
   if (q.length < 2) return [];
-  let c = supabase.from('conjuntos').select('id, modelo, referencia, nombre, gama, componentes').eq('activo', true);
-  q.toLowerCase().split(/\s+/).filter(Boolean).forEach((w) => { c = c.ilike('buscar', '%' + w.replace(/[%_,]/g, '') + '%'); });
-  const lista = unwrap(await c.order('nombre').limit(12)) || [];
+  let lista = await buscarEnLimpio('buscar_conjuntos', q, 'id, modelo, referencia, nombre, gama, componentes', 12);
+  if (!lista) {
+    let c = supabase.from('conjuntos').select('id, modelo, referencia, nombre, gama, componentes').eq('activo', true);
+    q.toLowerCase().split(/\s+/).filter(Boolean).forEach((w) => { c = c.ilike('buscar', '%' + w.replace(/[%_,]/g, '') + '%'); });
+    lista = unwrap(await c.order('nombre').limit(12)) || [];
+  }
   const refs = [...new Set(lista.flatMap((x) => (x.componentes || []).map((k) => String(k.referencia))))];
   if (!refs.length) return [];
   const prods = unwrap(await supabase.from('productos')
@@ -818,6 +850,8 @@ export async function buscarProductosPrecios(texto) {
   const q = String(texto || '').trim();
   if (q.length < 2) return [];
   const COLS = 'id, referencia, nombre, familia, unidad, precio_tarifa, descuento_proveedor, recargo, aplica_cdc, atributos, activo, tarifa:tarifas(nombre)';
+  const limpia = await buscarEnLimpio('buscar_productos', q, COLS, 80);
+  if (limpia) return limpia.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' }));
   const palabras = q.split(/\s+/).filter(Boolean);
   let porNombre = supabase.from('productos').select(COLS).eq('activo', true);
   palabras.forEach((w) => { porNombre = porNombre.ilike('nombre', '%' + w.replace(/[%_,]/g, '') + '%'); });

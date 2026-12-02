@@ -93,6 +93,22 @@ export function cadenaPrecios(lineas, dtoGlobalPct) {
 }
 
 /**
+ * El incremento oculto (Enzo, 2-12-2026): un % que sube el precio de cada línea
+ * sin que se vea en ningún sitio de cara al cliente. De 0 a 200; lo que no sea
+ * un número mayor que 0 es «sin incremento».
+ */
+export function incrementoValido(v) {
+  const n = typeof v === 'number' ? v : Number(String(v == null ? '' : v).replace(',', '.'));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(200, Math.round(n * 100) / 100);
+}
+/** El precio por unidad con el incremento, al céntimo (en céntimos enteros). */
+export function precioIncrementado(precio, pct) {
+  const c = aCentimos(Number(precio) || 0);
+  return (c + porcentaje(c, Math.round(incrementoValido(pct) * 100))) / 100;
+}
+
+/**
  * Lo que cuesta el presupuesto a Sysefen: suma de cantidad × precio_coste de
  * cada línea, al céntimo. Una línea sin coste conocido (precio_coste nulo:
  * la puso la persona a mano) no suma y se dice cuántas hay, para que el margen

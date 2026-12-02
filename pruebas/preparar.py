@@ -100,3 +100,11 @@ for origen, destino in (('firmar.html', 'firmar.html'), ('sitio-firma/index.html
                         ('sql/etapa133_cierre_automatico_fichajes.sql', 'etapa133.sql')):
     if (BASE / origen).exists():
         (FUERA / destino).write_text((BASE / origen).read_text())
+
+# Lo que deja «en limpio» lo que se escribe al buscar en el catálogo (visitas-db.js,
+# sql/etapa138): JavaScript plano entre dos marcas.
+ruta = BASE / 'visitas-db.js'
+if ruta.exists():
+    m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
+    (FUERA / 'busqueda.js').write_text('var BUSQUEDA = (function () {\n' + re.sub(r"^export ", "", m.group(1) if m else '', flags=re.M)
+        + '\nreturn { claveBusqueda: claveBusqueda, palabrasBusqueda: palabrasBusqueda };\n})();\n')
