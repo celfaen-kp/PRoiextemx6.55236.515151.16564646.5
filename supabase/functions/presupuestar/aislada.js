@@ -35,14 +35,22 @@
 //   · Victron MultiPlus-II 230 V: manual, apartado 4.3 (fusible de CC por modelo).
 //   · Victron y BYD: «battery_compatibility:byd_b-box» (modificada el 12-10-2026):
 //     módulos mínimos por inversor y ajustes de carga (flotación 55 V).
-// SUPUESTOS (a confirmar, están en las tablas de abajo con su nota):
-//   · temperaturas de diseño: −10 °C de mínima y 70 °C de célula;
+// CONFIRMADO POR ENZO (2-12-2026): temperaturas de diseño de −10 °C de mínima y
+// 70 °C de célula; jornada de los equipos a 880 € con la regla de
+// diasEquiposAislada; el pequeño material por panel y el de la instalación, los
+// dos; sin elevador automático («suele ser en suelo, las grúas agregar manualmente»:
+// las horas de grúa y de elevador se escriben en el formulario); los fusibles se
+// quedan como están por ahora.
+// SUPUESTOS que siguen:
 //   · la tensión de máxima potencia en caliente se corrige con el coeficiente de
 //     potencia (la ficha del panel no da el de tensión de máxima potencia);
 //   · los fusibles del MultiPlus 48/20k, del Quattro 48/10000 y del MPPT RS
-//     450/200 son los de los presupuestos de akuPalma del 2-12-2026, no de ficha;
-//   · los días de instalación de los equipos: regla provisional ajustada a los
-//     presupuestos 831, 929 y 930 (diasEquiposAislada).
+//     450/200 son los de los presupuestos de akuPalma del 2-12-2026, no de ficha.
+// BATERÍAS (Enzo, 2-12-2026: «deja el desplegable para… baterías de las marcas que
+// tenemos»): se puede elegir cualquier batería del catálogo menos Tesla, Deye y
+// WECO. Las de la tabla BATERIAS_AISLADA (48 V, en la lista de Victron) entran con
+// su BMU, su cable y su mínimo de módulos; las demás entran por kWh y con un
+// aviso: no están en la lista de compatibilidad de Victron.
 // =============================================================================
 
 import { presupuestarSoloPaneles, panelesAmpliacion, SOLO_PANELES } from './hibrido.js';
@@ -68,7 +76,7 @@ export const PANEL_AISLADA = {
   coef_voc: -0.24,    // %/°C
   coef_pmax: -0.29,   // %/°C
 };
-/** SUPUESTO de diseño: mínima de −10 °C (tensión en frío) y 70 °C de célula (tensión en caliente). */
+/** Temperaturas de diseño (confirmadas por Enzo, 2-12-2026): mínima de −10 °C (tensión en frío) y 70 °C de célula (tensión en caliente). */
 export const TEMPERATURAS_AISLADA = { minima: -10, celula_max: 70 };
 /** Tensión de carga de la batería de 48 V que se toma para el arranque del MPPT 250 (absorción por defecto de Victron). */
 const AIS_V_CARGA = 57.6;
@@ -102,7 +110,7 @@ export const INVERSORES_AISLADA = {
  *  indica para cargas que usan todo el pico del inversor, cuando son más. */
 export const BATERIAS_AISLADA = {
   'FV-BYD-PREMIUM-LVL-15.4': {
-    nombre: 'BYD Premium LVL 15.4', kwh: 15.36, flotacion_v: 55, bmu: 'BYD-1003-02', cable_bms: 'ASS030710150',
+    nombre: 'BYD Premium LVL 15.4', kwh: 15.4 /* la del catálogo y la del nombre */, flotacion_v: 55, bmu: 'BYD-1003-02', cable_bms: 'ASS030710150',
     minimo: { mono: { 5000: 1, 8000: 1, 10000: 1, 15000: 2 }, tri: { 5000: 2, 8000: 2, 10000: 3, 15000: 4 } },
     arranque: { tri: { 10000: 4, 15000: 6 } },
   },
@@ -114,6 +122,8 @@ export const BATERIAS_AISLADA = {
   },
 };
 export const BATERIA_AISLADA_DEFECTO = 'FV-BYD-PREMIUM-LVL-15.4';
+/** Marcas que no se usan en aislada (Enzo, 2-12-2026: «cualquier marca menos Tesla y Deye o WECO»). */
+export const MARCAS_BATERIA_FUERA_AISLADA = ['tesla', 'deye', 'weco'];
 
 /** Grupos electrógenos del catálogo (opcional). */
 export const GRUPOS_AISLADA = {
@@ -133,6 +143,7 @@ export const AISLADA = {
   ve_direct: 'ASS030530230',          // VE.Direct 3 m: uno por regulador
   pequeno_material: 'SY-AISLADA-PEQUENO-MATERIAL',
   cableado: 'SY-AISLADA-CABLEADO-PROTECCIONES',
+  grua: 'FV-10-002',                  // Camión grúa (por horas): solo con horas escritas
   salidas_lynx: 4,
 };
 /** Venta de la jornada de la pareja instalando los equipos, si el modelo no trae parametros.venta_jornada. */
@@ -205,8 +216,8 @@ export function stringsAislada(n, mppt, opciones) {
 
 /**
  * Jornadas de la pareja para instalar los equipos (inversor, regulador, batería,
- * control, cuadros y puesta en marcha). REGLA PROVISIONAL, ajustada a tres
- * presupuestos de Enzo: el 831 (5 kVA, sin grupo: 1.800 € de mano de obra, «unos
+ * control, cuadros y puesta en marcha). Regla ajustada a tres presupuestos de Enzo
+ * y confirmada por él el 2-12-2026 («sí, 880»): el 831 (5 kVA, sin grupo: 1.800 € de mano de obra, «unos
  * 3 días» con 12 paneles) y el 929 y el 930 (20 y 30 kVA, con grupo: 2.800 €):
  *   1 jornada, + 1 si los inversores suman más de 10 kVA, + 1 si hay grupo.
  * Con las jornadas de los paneles (una por cada 8, a 450 €) y estas a 880 € salen
@@ -223,9 +234,12 @@ export function diasEquiposAislada(o) {
 /**
  * Qué equipos lleva la instalación y cuántos: lo que entra del catálogo (extras),
  * los avisos y un resumen para la pantalla. Pura: no mira precios.
+ * `catalogo.bateria` = { ref, nombre, marca, kwh } es la batería elegida tal como está
+ * en el catálogo: hace falta cuando no es una de las de BATERIAS_AISLADA.
  */
-export function planAislada(datos, nPaneles) {
+export function planAislada(datos, nPaneles, catalogo) {
   const d = datos || {};
+  const cat = catalogo || {};
   const incidencias = [];
   const aviso = (mensaje, campo, nivel) => incidencias.push({ nivel: nivel || 'aviso', codigo: 'aislada', mensaje, campo: campo || null });
   const extras = [];
@@ -243,23 +257,33 @@ export function planAislada(datos, nPaneles) {
 
   // --- batería de 48 V
   const batRef = String(d.aislada_bateria_ref || BATERIA_AISLADA_DEFECTO);
-  const bat = BATERIAS_AISLADA[batRef] || null;
+  let bat = BATERIAS_AISLADA[batRef] || null;
+  const delCat = cat.bateria && String(cat.bateria.ref) === batRef ? cat.bateria : null;
+  const marcaBat = String((delCat && delCat.marca) || '').toLowerCase();
   let modulos = 0;
-  if (!bat) aviso('La batería «' + batRef + '» no está entre las de 48 V que van con Victron.', 'aislada_bateria_ref', 'error');
-  else {
+  if (MARCAS_BATERIA_FUERA_AISLADA.includes(marcaBat)) { bat = null; aviso('Batería ' + String(delCat.nombre || batRef) + ': en aislada no se usan Tesla, Deye ni WECO. Elige otra.', 'aislada_bateria_ref', 'error'); }
+  else if (bat && delCat && aisNum(delCat.kwh) > 0) bat = Object.assign({}, bat, { kwh: aisNum(delCat.kwh) });   // la capacidad, la del catálogo
+  else if (!bat && delCat) {
+    // Del catálogo pero fuera de la lista de 48 V de Victron: entra por kWh, sin BMU ni cable.
+    bat = { nombre: String(delCat.nombre || batRef), kwh: aisNum(delCat.kwh), flotacion_v: null, bmu: null, cable_bms: null, minimo: {}, fuera: true };
+    aviso(bat.nombre + ' no está entre las baterías de 48 V que Victron da por compatibles (su lista, de las del catálogo, solo trae las BYD LVL y LVS): comprueba la tensión y la comunicación con el inversor antes de ofertarla. No entran su unidad de control ni el cable de comunicación: añádelos a mano.', 'aislada_bateria_ref');
+    if (!(bat.kwh > 0)) aviso(bat.nombre + ' no tiene la capacidad apuntada en el catálogo: entra 1 unidad. Pon las que sean al calcular.', 'aislada_bateria_kwh');
+  } else if (!bat) aviso('La batería «' + batRef + '» no está en el catálogo.', 'aislada_bateria_ref', 'error');
+  if (bat) {
     const pedidos = aisNum(d.aislada_bateria_uds) > 0 ? Math.round(aisNum(d.aislada_bateria_uds))
-      : (aisNum(d.aislada_bateria_kwh) > 0 ? Math.max(1, Math.ceil(aisNum(d.aislada_bateria_kwh) / bat.kwh - 0.001)) : 0);
+      : (aisNum(d.aislada_bateria_kwh) > 0 && bat.kwh > 0 ? Math.max(1, Math.ceil(aisNum(d.aislada_bateria_kwh) / bat.kwh - 0.001)) : 0);
     const minimo = inv ? ((bat.minimo[fases] || {})[inv.va] || 0) : 0;
     const arranque = inv ? (((bat.arranque || {})[fases] || {})[inv.va] || 0) : 0;
     modulos = Math.max(pedidos, minimo, 1);
     const queInv = inv ? (tri ? '3 × ' : '') + inv.nombre : '';
-    if (inv && !minimo) aviso(bat.nombre + ' con ' + queInv + ': la tabla de Victron y BYD no trae ese inversor. Confirma con BYD los módulos mínimos.', 'aislada_bateria_uds');
+    if (bat.fuera) { /* sin tabla de mínimos: ya va avisada */ }
+    else if (inv && !minimo) aviso(bat.nombre + ' con ' + queInv + ': la tabla de Victron y BYD no trae ese inversor. Confirma con BYD los módulos mínimos.', 'aislada_bateria_uds');
     else if (minimo && pedidos && pedidos < minimo) aviso(bat.nombre + ': con ' + queInv + ' en aislada el mínimo es de ' + minimo + (minimo === 1 ? ' módulo' : ' módulos') + ' (tabla de Victron y BYD); se han puesto ' + minimo + ' y no ' + pedidos + '.', 'aislada_bateria_uds');
-    else if (!pedidos) aviso(bat.nombre + ': sin capacidad pedida, entra' + (modulos === 1 ? ' 1 módulo' : 'n ' + modulos + ' módulos') + (minimo ? ', el mínimo para ' + queInv + '.' : '.'), 'aislada_bateria_kwh');
+    if (!pedidos && !(bat.fuera && !(bat.kwh > 0))) aviso(bat.nombre + ': sin capacidad pedida, entra' + (modulos === 1 ? ' 1 módulo' : 'n ' + modulos + ' módulos') + (minimo ? ', el mínimo para ' + queInv + '.' : '.'), 'aislada_bateria_kwh');
     if (arranque > modulos) aviso('Si hay cargas de arranque fuerte (bombas, compresores), Victron y BYD indican ' + arranque + ' módulos de ' + bat.nombre + ' con ' + queInv + '.', 'aislada_bateria_uds');
     if (bat.aviso) aviso(bat.aviso, 'aislada_bateria_ref');
     pon(batRef, modulos, SEC_AISLADA.bateria);
-    pon(bat.bmu, 1, SEC_AISLADA.bateria);
+    if (bat.bmu) pon(bat.bmu, 1, SEC_AISLADA.bateria);
   }
 
   // --- regulador MPPT y strings
@@ -293,7 +317,7 @@ export function planAislada(datos, nPaneles) {
     pon(AISLADA.lynx_distributor, Math.ceil((nInv + nMppt) / AISLADA.salidas_lynx), SEC_AISLADA.control);
     pon(AISLADA.lynx_power_in, 1, SEC_AISLADA.control);
     pon(AISLADA.cerbo, 1, SEC_AISLADA.control);
-    if (bat) pon(bat.cable_bms, 1, SEC_AISLADA.control);
+    if (bat && bat.cable_bms) pon(bat.cable_bms, 1, SEC_AISLADA.control);
     pon(AISLADA.rj45, nInv + nMppt, SEC_AISLADA.control);
     pon(AISLADA.ve_direct, nMppt, SEC_AISLADA.control);
     Object.keys(fusibles).map(Number).sort((a, b) => b - a).forEach((a) => pon(FUSIBLES_AISLADA[a], fusibles[a], SEC_AISLADA.control));
@@ -311,6 +335,10 @@ export function planAislada(datos, nPaneles) {
     if ((grupo.suministro === 'trifasico') !== tri) aviso('El grupo ' + grupo.nombre + ' es ' + (grupo.suministro === 'trifasico' ? 'trifásico' : 'monofásico') + ' y la instalación, ' + (tri ? 'trifásica' : 'monofásica') + '.', 'aislada_grupo_ref');
   }
 
+  // --- camión grúa: solo las horas escritas (Enzo, 2-12-2026), al precio del catálogo
+  const gruaH = Math.max(0, aisNum(d.aislada_grua_horas));
+  if (gruaH > 0) pon(AISLADA.grua, gruaH, 'Medios auxiliares');
+
   // --- instalación: pequeño material y cableado y protecciones CC-AC
   pon(AISLADA.pequeno_material, 1, SEC_AISLADA.instalacion);
   pon(AISLADA.cableado, 1, SEC_AISLADA.instalacion);
@@ -323,7 +351,7 @@ export function planAislada(datos, nPaneles) {
       inversor: inv ? { ref: invRef, nombre: inv.nombre, unidades: nInv, va_total: vaTotal } : null,
       mppt: mppt ? { ref: mpptRef, nombre: mppt.nombre, unidades: nMppt } : null,
       strings,
-      bateria: bat ? { ref: batRef, nombre: bat.nombre, modulos, kwh: aisR2(modulos * bat.kwh) } : null,
+      bateria: bat ? { ref: batRef, nombre: bat.nombre, modulos, kwh: aisR2(modulos * bat.kwh), en_lista_victron: !bat.fuera } : null,
       grupo: grupo ? { ref: grupoRef, nombre: grupo.nombre } : null,
       dias_equipos: dias, dias_a_mano: aisNum(d.aislada_dias_equipos) > 0,
     },
@@ -335,12 +363,12 @@ export function planAislada(datos, nPaneles) {
  * rama de red) y las jornadas de instalación de los equipos. Los equipos los
  * añade la función del catálogo con extrasAislada().
  */
-export function presupuestarAislada(datos, mod, cfg) {
+export function presupuestarAislada(datos, mod, cfg, catalogo) {
   const modelo = mod.datos;
   const P = {};
   Object.keys(modelo.parametros || {}).forEach((k) => { P[k] = modelo.parametros[k].valor; });
   const n = panelesAmpliacion(datos);
-  const plan = planAislada(datos, n);
+  const plan = planAislada(datos, n, catalogo);
   const R = plan.resumen;
   const version = MOTOR_VERSION + ' · aislada · FV v2 ' + String(mod.version);
   const base = presupuestarSoloPaneles(Object.assign({}, datos, { solo_paneles: true, solo_bateria: false }), mod, cfg, {
@@ -367,10 +395,12 @@ export function presupuestarAislada(datos, mod, cfg) {
     });
     incidencias.push({ nivel: 'aviso', codigo: 'aislada', campo: 'aislada_dias_equipos',
       mensaje: 'Instalación de los equipos: ' + aisTxt(R.dias_equipos) + (R.dias_equipos === 1 ? ' jornada' : ' jornadas') + ' de la pareja a ' + aisTxt(ventaJornada) + ' €'
-        + (R.dias_a_mano ? ', puestas a mano.' : ' (regla provisional: 1, más 1 si los inversores pasan de 10 kVA, más 1 si hay grupo). Cámbialas si no son esas.') });
+        + (R.dias_a_mano ? ', puestas a mano.' : ' (1, más 1 si los inversores pasan de 10 kVA, más 1 si hay grupo). Cámbialas si no son esas.') });
   }
   incidencias.push({ nivel: 'aviso', codigo: 'aislada', campo: null,
     mensaje: 'Aislada: sin trámites ni legalización. Si hacen falta (boletín, proyecto), añádelos del catálogo.' });
+  if (!(aisNum(datos.horas_elevador) > 0) && !(aisNum(datos.aislada_grua_horas) > 0)) incidencias.push({ nivel: 'aviso', codigo: 'aislada', campo: 'aislada_grua_horas',
+    mensaje: 'Sin grúa ni elevador: en aislada no entran solos. Si hacen falta, pon las horas en el formulario.' });
 
   const variables = Object.assign({}, base.variables);
   delete variables.solo_paneles;
@@ -389,10 +419,10 @@ export function presupuestarAislada(datos, mod, cfg) {
 }
 
 /** Lo del catálogo en una aislada, en su orden: el pequeño material por panel y los equipos. */
-export function extrasAislada(datos) {
+export function extrasAislada(datos, catalogo) {
   const n = panelesAmpliacion(datos);
   const porPanel = n ? [{ producto_ref: SOLO_PANELES.pequeno_material, cantidad: n, seccion: SEC_AISLADA.paneles, _auto: 'aislada' }] : [];
-  return porPanel.concat(planAislada(datos, n).extras);
+  return porPanel.concat(planAislada(datos, n, catalogo).extras);
 }
 
 /** Las líneas en el orden de la aislada: campo, medios, inversor, batería, control, grupo, lo añadido a mano y la instalación. */

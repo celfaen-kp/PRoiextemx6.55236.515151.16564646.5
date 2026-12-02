@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.6'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.7'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -11226,8 +11226,10 @@ const presuNuevoVacio = () => ({
   // conexión. jornadas_amp: los días de montaje a mano (vacío = uno por cada 8 paneles).
   solo_paneles: false, jornadas_amp: '',
   // fotovoltaica aislada (Enzo, 2-12-2026): inversor Victron, regulador MPPT, batería de 48 V
-  // (módulos) y grupo electrógeno; ais_dias: jornadas de los equipos a mano (vacío = regla).
-  aislada: false, ais_inversor: '', ais_mppt: 'SCC145120512', ais_bateria: 'FV-BYD-PREMIUM-LVL-15.4', ais_bateria_uds: '', ais_grupo: '', ais_dias: '',
+  // (por kWh; ais_bateria_uds es de la V35.6, por módulos, y solo queda por si se reabre uno de
+  // entonces) y grupo electrógeno; ais_dias: jornadas de los equipos a mano (vacío = regla);
+  // ais_grua_h: horas de camión grúa (en aislada ni la grúa ni el elevador entran solos).
+  aislada: false, ais_inversor: '', ais_mppt: 'SCC145120512', ais_bateria: 'FV-BYD-PREMIUM-LVL-15.4', ais_bateria_kwh: '', ais_bateria_uds: '', ais_grupo: '', ais_dias: '', ais_grua_h: '',
   // presupuestador FV v2 (Ramón, 12-10-2026): sin paneles ni kWp, el
   // dimensionado sale del consumo anual o de la factura mensual.
   consumo: '', factura: '', factura_rango: '', orientacion: 'vertical', km: '', cee: false, cee_h: '', horas_elev: '',
@@ -11254,8 +11256,34 @@ const BATERIAS_DE = {
 const AISLADA_INVERSORES = [['SY-INVERSOR-VICTRON-MULTIPLUS-I-6B1A', 'MultiPlus-II 5 kVA', 5000], ['PMP483105000', 'MultiPlus-II 10 kVA', 10000], ['QUA481030010', 'Quattro 10 kVA', 10000],
   ['FV-VICTRON-MULTIPLUS-II-48-15000', 'MultiPlus-II 15 kVA', 15000], ['PMC483200400', 'MultiPlus 20 kVA', 20000]];
 const AISLADA_MPPT = [['SCC145120512', 'MPPT RS 450/200'], ['SCC125110412', 'MPPT 250/100']];
-const AISLADA_BATERIAS = [['FV-BYD-PREMIUM-LVL-15.4', 'BYD LVL 15.4', 15.36], ['FV-BYD-PREMIUM-LVS-4.0', 'BYD LVS 4.0', 4]];
+// Las baterías de 48 V que están en la lista de compatibilidad de Victron (con su BMU, su cable y
+// su mínimo de módulos en el servidor). El desplegable lleva además el resto de baterías del
+// catálogo menos Tesla, Deye y WECO (Enzo, 2-12-2026: «baterías de las marcas que tenemos»).
+const AISLADA_BATERIAS = [['FV-BYD-PREMIUM-LVL-15.4', 'BYD Premium LVL 15.4', 15.4], ['FV-BYD-PREMIUM-LVS-4.0', 'BYD Premium LVS 4.0', 4]];
+const AISLADA_MARCAS_FUERA = ['tesla', 'deye', 'weco'];
 const AISLADA_GRUPOS = [['', 'Sin grupo'], ['AGWF-22M', 'Monofásico · AGWF-22MI'], ['ALF-1002-07', 'Trifásico · AGWB-35TI']];
+// Las baterías del catálogo se piden una vez, al abrir el formulario de fotovoltaica; hasta que
+// llegan (o si no llegan) el desplegable lleva las dos de la lista de Victron.
+let AIS_BATS = null, AIS_BATS_PIDE = false, AIS_BATS_FALLO = 0;
+function aisladaBaterias() {
+  const enLista = AISLADA_BATERIAS.map((x) => x[0]);
+  if (!AIS_BATS) return AISLADA_BATERIAS.map(([ref, nombre, kwh]) => ({ ref, nombre, kwh, lista: true }));
+  return AIS_BATS.filter((b) => b && b.referencia && !AISLADA_MARCAS_FUERA.includes(String(b.marca || '').toLowerCase()))
+    .map((b) => ({ ref: String(b.referencia), nombre: String(b.nombre || b.referencia), kwh: Number(b.kwh) || 0, lista: enLista.includes(String(b.referencia)) }));
+}
+function aisladaPedirBaterias() {
+  if (AIS_BATS || AIS_BATS_PIDE || Date.now() - AIS_BATS_FALLO < 30000) return;
+  if (typeof visitasDB === 'undefined' || !visitasDB || typeof visitasDB.bateriasCatalogo !== 'function') return;
+  AIS_BATS_PIDE = true;
+  let pedido;
+  try { pedido = Promise.resolve(visitasDB.bateriasCatalogo()); } catch (e) { pedido = Promise.reject(e); }
+  pedido.then((l) => {
+    AIS_BATS_PIDE = false;
+    if (!Array.isArray(l) || !l.length) { AIS_BATS_FALLO = Date.now(); return; }
+    AIS_BATS = l;
+    if (V.suelto && V.suelto.aislada) render();
+  }, () => { AIS_BATS_PIDE = false; AIS_BATS_FALLO = Date.now(); });
+}
 // Las baterías que no pone el motor por kWh: se elige el modelo del catálogo.
 const BATERIAS_DE_CATALOGO = ['weco', 'deye', 'huawei'];
 
@@ -11305,9 +11333,12 @@ function datosDelSuelto(f) {
       aislada_inversor_ref: ais ? String(f.ais_inversor || '') : '',
       aislada_mppt_ref: ais ? String(f.ais_mppt || AISLADA_MPPT[0][0]) : '',
       aislada_bateria_ref: ais ? String(f.ais_bateria || AISLADA_BATERIAS[0][0]) : '',
-      aislada_bateria_uds: ais ? Math.max(0, Math.round(num(f.ais_bateria_uds))) : 0,
+      // La capacidad se pide en kWh (2-12-2026); los módulos a mano solo cuentan si no hay kWh.
+      aislada_bateria_kwh: ais ? Math.max(0, num(f.ais_bateria_kwh)) : 0,
+      aislada_bateria_uds: ais && !(num(f.ais_bateria_kwh) > 0) ? Math.max(0, Math.round(num(f.ais_bateria_uds))) : 0,
       aislada_grupo_ref: ais ? String(f.ais_grupo || '') : '',
       aislada_dias_equipos: ais ? num(f.ais_dias) : 0,
+      aislada_grua_horas: ais ? Math.max(0, num(f.ais_grua_h)) : 0,
       // En solo batería la marca va siempre: la elegida o la primera que va con ese inversor.
       bateria_marca: conBateria ? (f.bateria_marca || (solo ? (((BATERIAS_DE[f.inversor] || BATERIAS_DE.fronius)[0] || [''])[0]) : '')) : '',
       backup: conBateria && !!f.backup,
@@ -11521,6 +11552,8 @@ A.presuSueltoChip = (k, v) => {
     if (!CATS_CON_MOTOR.includes(V.suelto.cat)) { if (!V.suelto.libre) V.suelto.libre_forzado = true; V.suelto.libre = true; }
     else if (V.suelto.libre_forzado) { V.suelto.libre = false; V.suelto.libre_forzado = false; }
   }
+  // Aislada: al cambiar de batería, los módulos puestos a mano (V35.6) ya no valen.
+  if (k === 'ais_bateria') V.suelto.ais_bateria_uds = '';
   // Si se cambia de inversor, una batería que no va con él se quita.
   if (k === 'inversor' && !(BATERIAS_DE[v] || []).some(([m]) => m === V.suelto.bateria_marca)) V.suelto.bateria_marca = '';
   render();
@@ -12364,19 +12397,26 @@ function camposAeroHTML(f) {
  *  red, inversor/cargador Victron, regulador MPPT, batería de 48 V y, si se quiere, grupo. */
 function camposAisladaHTML(f, chip) {
   const num = (v) => Number(String(v == null ? '' : v).replace(',', '.')) || 0;
+  aisladaPedirBaterias();
   const n = Number(f.paneles) || 0;
   const tri = f.fases === 'trifasico';
   const esPlana = ['plana_transitable', 'plana_no_transitable', 'suelo'].includes(f.cubierta);
   const inv = AISLADA_INVERSORES.find((x) => x[0] === f.ais_inversor) || null;
   const mpptSel = f.ais_mppt || AISLADA_MPPT[0][0];
-  const bat = AISLADA_BATERIAS.find((x) => x[0] === f.ais_bateria) || AISLADA_BATERIAS[0];
-  const uds = Math.max(0, Math.round(num(f.ais_bateria_uds)));
+  const bats = aisladaBaterias();
+  const batRef = f.ais_bateria || AISLADA_BATERIAS[0][0];
+  const bat = bats.find((b) => b.ref === batRef) || null;
   const grupoSel = f.ais_grupo || '';
   const kva = inv ? inv[2] * (tri ? 3 : 1) / 1000 : 0;
   const jAuto = n ? Math.max(1, Math.ceil(n / 8)) : 0;
   const dAuto = 1 + (kva > 10 ? 1 : 0) + (grupoSel ? 1 : 0);
   const es = (x) => x.toLocaleString('es-ES');
-  return `<div class="tiny" style="margin-top:8px">Instalación sin red: los paneles con su estructura y su montaje, inversor/cargador Victron, regulador MPPT, batería de 48 V, control y protecciones. El reparto de los paneles en serie y en paralelo lo hace el presupuestador según el regulador.</div>
+  // Los desplegables (Enzo, 2-12-2026): inversor, regulador y batería se eligen de una lista.
+  const sel = (k, opciones) => `<select class="inp" data-f="presuSueltoSel" data-k="${k}" style="margin-top:8px">${opciones}</select>`;
+  const op = (v, t, actual) => `<option value="${esc(v)}" ${v === actual ? 'selected' : ''}>${esc(t)}</option>`;
+  const opBat = (b) => op(b.ref, b.nombre + (b.kwh ? ' · ' + es(b.kwh) + ' kWh' : ''), batRef);
+  const enLista = bats.filter((b) => b.lista), otras = bats.filter((b) => !b.lista);
+  return `<div class="tiny" style="margin-top:8px">Instalación sin red: los paneles con su estructura y su montaje, inversor/cargador Victron, regulador MPPT, batería, control y protecciones. El reparto de los paneles en serie y en paralelo lo hace el presupuestador según el regulador.</div>
       <div class="row g8" style="margin-top:16px">
         <div class="grow"><div class="lbl">Paneles</div>
           <input class="inp" data-f="presuCampo" data-k="paneles" value="${esc(String(f.paneles))}" inputmode="numeric" placeholder="24" style="margin-top:8px"></div>
@@ -12387,7 +12427,7 @@ function camposAisladaHTML(f, chip) {
       <div class="lbl" style="margin:16px 0 8px">Dónde van</div>
       <div class="wrap">${chip('cubierta', 'teja_arabe', 'Teja')}${chip('cubierta', 'plana_transitable', 'Plana (lastres)')}${chip('cubierta', 'suelo', 'Suelo (lastres)')}${chip('cubierta', 'chapa_sandwich', 'Chapa / sándwich')}${chip('cubierta', 'pergola', 'Pérgola')}</div>
       <div class="tiny" style="margin-top:8px${f.cubierta === 'chapa_sandwich' || f.cubierta === 'pergola' ? ';color:var(--ambar-o)' : ''}">${f.cubierta === 'chapa_sandwich' || f.cubierta === 'pergola' ? 'Chapa y pérgola no están en el presupuestador nuevo: la estructura sale de las reglas antiguas, pendiente de confirmar.'
-        : esPlana ? 'Lastres de hormigón Sun Ballast, sin perforar. Entran 4 h de elevador para subirlos; se quitan al calcular si no hacen falta.'
+        : esPlana ? 'Lastres de hormigón Sun Ballast, sin perforar. El elevador no entra solo: pon las horas más abajo si hace falta.'
         : 'Estructura coplanar de aluminio: perfiles, presores y anclajes químicos.'}</div>
       <div class="lbl" style="margin:14px 0 8px">Panel en</div>
       <div class="wrap">${chip('orientacion', 'vertical', 'Vertical')}${chip('orientacion', 'horizontal', 'Horizontal')}</div>
@@ -12395,23 +12435,32 @@ function camposAisladaHTML(f, chip) {
       <div class="h2" style="margin-top:26px">Equipos</div>
       <div class="lbl" style="margin:14px 0 8px">La instalación es</div>
       <div class="wrap">${chip('fases', 'monofasico', 'Monofásica')}${chip('fases', 'trifasico', 'Trifásica')}</div>
-      <div class="lbl" style="margin:16px 0 8px">Inversor Victron</div>
-      <div class="wrap">${AISLADA_INVERSORES.map(([r, t]) => chip('ais_inversor', r, t, f.ais_inversor || '')).join('')}</div>
+      <div class="lbl" style="margin-top:16px">Inversor Victron</div>
+      ${sel('ais_inversor', op('', 'Elige el inversor…', f.ais_inversor || '') + AISLADA_INVERSORES.map(([r, t]) => op(r, t, f.ais_inversor || '')).join(''))}
       <div class="tiny" style="margin-top:8px${inv ? '' : ';color:var(--ambar-o)'}">${!inv ? 'Elige el inversor: va por la potencia de los consumos de la casa, no por los paneles.'
         : tri ? 'En trifásico entran 3 iguales, uno por fase: ' + es(kva) + ' kVA en total.' : 'Un inversor/cargador de ' + es(kva) + ' kVA.'}</div>
-      <div class="lbl" style="margin:16px 0 8px">Regulador de los paneles</div>
-      <div class="wrap">${AISLADA_MPPT.map(([r, t]) => chip('ais_mppt', r, t, mpptSel)).join('')}</div>
+      <div class="lbl" style="margin-top:16px">Regulador de los paneles</div>
+      ${sel('ais_mppt', AISLADA_MPPT.map(([r, t]) => op(r, t, mpptSel)).join(''))}
       <div class="tiny" style="margin-top:8px">${mpptSel === 'SCC125110412' ? 'Hasta 250 V: strings cortos (5 paneles) y hasta 4 en paralelo. Entran los reguladores que hagan falta.'
         : 'Hasta 450 V y 4 seguidores: un string por seguidor, de 4 a 9 paneles en serie. Entran los reguladores que hagan falta.'}</div>
-      <div class="lbl" style="margin:16px 0 8px">Batería (48 V)</div>
-      <div class="wrap">${AISLADA_BATERIAS.map(([r, t]) => chip('ais_bateria', r, t, bat[0])).join('')}</div>
+      <div class="lbl" style="margin-top:16px">Batería</div>
+      ${sel('ais_bateria', (bat ? '' : op(batRef, batRef, batRef))
+        + (otras.length ? '<optgroup label="48 V, en la lista de Victron">' + enLista.map(opBat).join('') + '</optgroup><optgroup label="Otras del catálogo">' + otras.map(opBat).join('') + '</optgroup>' : enLista.map(opBat).join('')))}
       <div class="row g8" style="margin-top:10px;align-items:center">
-        <input class="inp" data-f="presuCampo" data-k="ais_bateria_uds" value="${esc(String(f.ais_bateria_uds ?? ''))}" inputmode="numeric" placeholder="Módulos" style="width:120px">
-        <div class="tiny grow">${uds ? uds + (uds === 1 ? ' módulo: ' : ' módulos: ') + es(Math.round(uds * bat[2] * 100) / 100) + ' kWh.' : 'Vacío: el mínimo que indican Victron y BYD para ese inversor.'}</div>
+        <input class="inp" data-f="presuCampo" data-k="ais_bateria_kwh" value="${esc(String(f.ais_bateria_kwh ?? ''))}" inputmode="decimal" placeholder="kWh" aria-label="Capacidad de batería en kWh" style="width:120px">
+        <div class="tiny grow" id="ais-bat-pie">${esc(aisladaBateriaPie(f))}</div>
       </div>
-      <div class="tiny" style="margin-top:8px">Con Victron la batería es de 48 V. Entra con su BMU y el cable de comunicación; si pones menos módulos del mínimo de Victron y BYD para el inversor, se sube y se avisa.</div>
+      ${bat && !bat.lista ? `<div class="tiny" style="margin-top:6px;color:var(--ambar-o)">${esc(bat.nombre)} no está en la lista de baterías de 48 V que Victron da por compatibles: comprueba la tensión y la comunicación con el inversor antes de ofertarla. Entra sola, sin unidad de control ni cable de comunicación.</div>`
+        : `<div class="tiny" style="margin-top:6px">Entra con su BMU y el cable de comunicación; si la capacidad pedida no llega al mínimo de Victron y BYD para el inversor, se sube y se avisa.</div>`}
       <div class="lbl" style="margin:16px 0 8px">Grupo electrógeno</div>
       <div class="wrap">${AISLADA_GRUPOS.map(([r, t]) => chip('ais_grupo', r, t, grupoSel)).join('')}</div>
+      <div class="row g8" style="margin-top:16px">
+        <div class="grow"><div class="lbl">Horas de grúa</div>
+          <input class="inp" data-f="presuCampo" data-k="ais_grua_h" value="${esc(String(f.ais_grua_h ?? ''))}" inputmode="decimal" placeholder="0" style="margin-top:8px"></div>
+        <div class="grow"><div class="lbl">Horas de elevador</div>
+          <input class="inp" data-f="presuCampo" data-k="horas_elev" value="${esc(String(f.horas_elev ?? ''))}" inputmode="decimal" placeholder="0" style="margin-top:8px"></div>
+      </div>
+      <div class="tiny" style="margin-top:8px">En aislada no entran solos (suele ir en suelo): pon las horas si hacen falta. El camión grúa sale a su precio del catálogo y el elevador al del presupuestador.</div>
 
       <div class="h2" style="margin-top:26px">Días de trabajo</div>
       <div class="row g8" style="margin-top:14px">
@@ -12419,11 +12468,23 @@ function camposAisladaHTML(f, chip) {
           <input class="inp" data-f="presuCampo" data-k="jornadas_amp" value="${esc(String(f.jornadas_amp ?? ''))}" inputmode="decimal" placeholder="${jAuto ? 'auto: ' + jAuto : 'auto'}" style="margin-top:8px"></div>
         <div class="grow"><div class="lbl">Instalación de equipos</div>
           <input class="inp" data-f="presuCampo" data-k="ais_dias" value="${esc(String(f.ais_dias ?? ''))}" inputmode="decimal" placeholder="auto: ${dAuto}" style="margin-top:8px"></div>
-        <div class="grow"><div class="lbl">Horas de elevador</div>
-          <input class="inp" data-f="presuCampo" data-k="horas_elev" value="${esc(String(f.horas_elev ?? ''))}" inputmode="decimal" placeholder="0" style="margin-top:8px"></div>
       </div>
-      <div class="tiny" style="margin-top:6px">Paneles: una jornada de la pareja por cada 8, a 450 €. Equipos: 1 jornada, más 1 si los inversores pasan de 10 kVA y más 1 si hay grupo, a 880 € (regla provisional). Pon otros días si no son esos (vale 0,5).</div>
+      <div class="tiny" style="margin-top:6px">Paneles: una jornada de la pareja por cada 8, a 450 €. Equipos: 1 jornada, más 1 si los inversores pasan de 10 kVA y más 1 si hay grupo, a 880 €. Pon otros días si no son esos (vale 0,5).</div>
       <div class="tiny" style="margin-top:14px">Entran también el Lynx Distributor y el Power In, el Cerbo GX, los cables de comunicación, un fusible por inversor y por regulador, el pequeño material y «Cableado y protecciones CC-AC», a su precio del catálogo (se cambian en Precios). Sin trámites: añádelos al calcular si hacen falta.</div>`;
+}
+/** Lo que se dice debajo de la batería de la aislada: los módulos que salen de los kWh pedidos. */
+function aisladaBateriaPie(f) {
+  const num = (v) => Number(String(v == null ? '' : v).replace(',', '.')) || 0;
+  const es = (x) => x.toLocaleString('es-ES');
+  const ref = f.ais_bateria || AISLADA_BATERIAS[0][0];
+  const bat = aisladaBaterias().find((b) => b.ref === ref) || null;
+  const kwh = num(f.ais_bateria_kwh), uds = Math.max(0, Math.round(num(f.ais_bateria_uds)));
+  const cap = bat ? bat.kwh : 0;
+  const son = (m) => m + (m === 1 ? ' módulo' : ' módulos') + (cap ? ' de ' + es(cap) + ' kWh: ' + es(Math.round(m * cap * 100) / 100) + ' kWh.' : '.');
+  if (kwh > 0 && cap > 0) return 'Para ' + es(kwh) + ' kWh, ' + son(Math.max(1, Math.ceil(kwh / cap - 0.001)));
+  if (kwh > 0) return 'Esta batería no tiene la capacidad apuntada en el catálogo: entra 1 unidad; pon las que sean al calcular.';
+  if (uds) return son(uds);
+  return bat && !bat.lista ? 'Pon los kWh que hacen falta: salen los módulos. Vacío, entra 1.' : 'Pon los kWh que hacen falta: salen los módulos. Vacío, el mínimo que indican Victron y BYD para ese inversor.';
 }
 
 /** Fotovoltaica: paneles, inversor, fases y batería. Los kWp salen solos. */
@@ -12432,6 +12493,7 @@ function camposSolarHTML(f) {
   const num = (v) => Number(String(v == null ? '' : v).replace(',', '.')) || 0;
   const esPlana = ['plana_transitable', 'plana_no_transitable', 'suelo'].includes(f.cubierta);
   const marcas = BATERIAS_DE[f.inversor] || BATERIAS_DE.fronius;
+  aisladaPedirBaterias();   // para cuando se elija «Aislada»
   const tramos = [['menos_100', '< 100 €'], ['100_200', '100–200 €'], ['200_350', '200–350 €'], ['350_600', '350–600 €'], ['mas_600', '> 600 €'], ['no_lo_se', 'No lo sé']];
   const chip = (k, v, t, actual) => `<div class="chip ${String(actual != null ? actual : f[k]) === v ? 'sel' : ''}" data-a="presuSueltoChip" data-k="${k}" data-v="${v}">${t}</div>`;
   // Se parte de los paneles o de los kWp pedidos: con paneles, los kWp salen de
@@ -17838,6 +17900,7 @@ document.addEventListener('input', (e) => {
   if (f === 'presuExtImporte') { if (V.sheet) V.sheet.importe = t.value; return; }
   if (f === 'presuOpcionKwh') { clearTimeout(presuKwhT); presuKwhT = setTimeout(() => A.presuOpcionBateria(null, t.value), 900); return; }
   if (f === 'presuOpcionInversor') return A.presuOpcionInversor(t.value);
+  if (f === 'presuSueltoSel') return A.presuSueltoChip(t.dataset.k, t.value);
   if (f === 'presuOpcionInercia') return A.presuOpcionEquipoAero('inercia_ref', t.value);
   if (f === 'presuOpcionAcs') return A.presuOpcionEquipoAero('acs_ref', t.value);
   if (f === 'presuOpcionBateriaRef') return A.presuOpcionBateriaRef(t.value);
@@ -17882,7 +17945,12 @@ document.addEventListener('input', (e) => {
     const k = t.dataset.k;
     if (['equipos', 'circuitos', 'retirar', 'retirar_ext'].includes(k)) t.value = t.value.replace(/\D/g, '').slice(0, 2);
     if (k === 'paneles' || k === 'wp') t.value = t.value.replace(/\D/g, '').slice(0, k === 'wp' ? 4 : 3);
-    if (k === 'ais_bateria_uds') t.value = t.value.replace(/\D/g, '').slice(0, 2);
+    if (k === 'ais_bateria_kwh') {
+      // Solo cambia el texto de debajo: sin repintar, para no perder el cursor.
+      A.presuSueltoCampo('ais_bateria_uds', ''); A.presuSueltoCampo(k, t.value);
+      const pie = document.getElementById('ais-bat-pie'); if (pie && V.suelto) pie.textContent = aisladaBateriaPie(V.suelto);
+      return;
+    }
     A.presuSueltoCampo(k, t.value);
     // Más o menos equipos de aire: aparecen o desaparecen sus filas.
     if (k === 'equipos' && V.suelto && V.suelto.cat === 'aire_acondicionado' && t.value !== '') render();

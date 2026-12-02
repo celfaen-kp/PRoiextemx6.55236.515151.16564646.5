@@ -776,6 +776,15 @@ Deno.serve(async (req) => {
   // rama de red (batería por marca, inversor a mano, solo batería y solo paneles).
   const aislada = !!modeloFV && !!datos && esAislada(datos);
   if (aislada) datos = Object.assign({}, datos, { solo_bateria: false, solo_paneles: false, baterias: 'no', baterias_kwh: 0, bateria_marca: '', bateria_ref: null, inversor_modelo: '' });
+  // La batería elegida, del catálogo (2-12-2026): se puede elegir cualquiera de las marcas que hay,
+  // menos Tesla, Deye y WECO; aislada.js necesita su marca y su capacidad.
+  // deno-lint-ignore no-explicit-any
+  let catAislada: any = null;
+  if (aislada && typeof datos.aislada_bateria_ref === 'string' && datos.aislada_bateria_ref) {
+    const { data: pb } = await sb.from('productos').select('referencia, nombre, familia, atributos')
+      .eq('referencia', datos.aislada_bateria_ref).eq('familia', 'bateria').eq('activo', true).limit(1).maybeSingle();
+    if (pb) catAislada = { bateria: { ref: pb.referencia, nombre: pb.nombre, marca: String((pb.atributos || {}).marca || '').toLowerCase(), kwh: Number((pb.atributos || {}).capacidad_kwh) || 0 } };
+  }
   const soloBateria = !!modeloFV && !!datos && esSoloBateria(datos);
   if (soloBateria) datos = Object.assign({}, datos, { baterias: 'si' });
   // Solo paneles (Enzo, 26-11-2026): se añaden paneles a una instalación que ya
@@ -817,7 +826,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const res: any = libre
     ? { lineas: [], incidencias: [], variables: {}, resumen: null, recargo_sobre_coste: null }
-    : aislada ? presupuestarAislada(datos, modeloFV, cfg)
+    : aislada ? presupuestarAislada(datos, modeloFV, cfg, catAislada)
     : ampliacion ? presupuestarAmpliacion(datos, modeloFV, cfg)
     : modeloFV ? presupuestarFV(datos, modeloFV, cfg)
     // Aire (19-11-2026): potencia elegida a mano y varios sistemas (un 2x1 y un 1x1) en un presupuesto.
@@ -875,7 +884,7 @@ Deno.serve(async (req) => {
   if (ampliacion) extrasAmpliacion(datos).forEach((x: any) => extrasBrutos.push(x));
   // Aislada: el pequeño material por panel y los equipos (inversor, regulador, batería, control, grupo).
   // deno-lint-ignore no-explicit-any
-  if (aislada) extrasAislada(datos).forEach((x: any) => extrasBrutos.push(x));
+  if (aislada) extrasAislada(datos, catAislada).forEach((x: any) => extrasBrutos.push(x));
   // deno-lint-ignore no-explicit-any
   const productosExtra: Record<string, any> = {};
   const refsExtra = [...new Set(extrasBrutos.map((l) => String(l.producto_ref || '')).filter(Boolean))];

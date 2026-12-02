@@ -163,20 +163,69 @@ setTimeout(function () {
   comprueba('está entre los alcances y de entrada no lo es', vPresuNuevo().indexOf('data-k="alcance" data-v="aislada"') > -1 && datosDelSuelto(V.suelto).aislada === false && aisladaFV() === false);
   A.presuSueltoChip('alcance', 'aislada');
   hs = vPresuNuevo();
-  comprueba('aislada: paneles, dónde van, inversor Victron, regulador, batería de 48 V, grupo y días', V.suelto.aislada === true && V.suelto.solo_bateria === false && V.suelto.solo_paneles === false
-    && hs.indexOf('data-k="paneles"') > -1 && hs.indexOf('Dónde van') > -1 && hs.indexOf('Inversor Victron') > -1 && hs.indexOf('data-k="ais_inversor" data-v="QUA481030010"') > -1
-    && hs.indexOf('data-k="ais_mppt" data-v="SCC145120512"') > -1 && hs.indexOf('Batería (48 V)') > -1 && hs.indexOf('data-k="ais_bateria_uds"') > -1 && hs.indexOf('Grupo electrógeno') > -1
+  comprueba('aislada: paneles, dónde van, inversor Victron, regulador, batería, grupo y días', V.suelto.aislada === true && V.suelto.solo_bateria === false && V.suelto.solo_paneles === false
+    && hs.indexOf('data-k="paneles"') > -1 && hs.indexOf('Dónde van') > -1 && hs.indexOf('Inversor Victron') > -1 && hs.indexOf('Grupo electrógeno') > -1
     && hs.indexOf('data-k="jornadas_amp"') > -1 && hs.indexOf('data-k="ais_dias"') > -1);
+  // 2-12-2026 (Enzo: «deja el desplegable para mppt, inversores victron, baterías de las marcas que tenemos»).
+  comprueba('inversor, regulador y batería en desplegable, no en chips', hs.indexOf('<select class="inp" data-f="presuSueltoSel" data-k="ais_inversor"') > -1 && hs.indexOf('<option value="QUA481030010" >Quattro 10 kVA</option>') > -1
+    && hs.indexOf('<select class="inp" data-f="presuSueltoSel" data-k="ais_mppt"') > -1 && hs.indexOf('<option value="SCC145120512" selected>MPPT RS 450/200</option>') > -1
+    && hs.indexOf('<select class="inp" data-f="presuSueltoSel" data-k="ais_bateria"') > -1 && hs.indexOf('<option value="FV-BYD-PREMIUM-LVL-15.4" selected>BYD Premium LVL 15.4 · 15,4 kWh</option>') > -1
+    && hs.indexOf('data-a="presuSueltoChip" data-k="ais_inversor"') < 0 && hs.indexOf('data-a="presuSueltoChip" data-k="ais_bateria"') < 0);
+  comprueba('la batería se pide por kWh y ya no por módulos', hs.indexOf('data-k="ais_bateria_kwh"') > -1 && hs.indexOf('data-k="ais_bateria_uds"') < 0 && hs.indexOf('Pon los kWh que hacen falta') > -1);
+  comprueba('grúa y elevador: las horas, a mano, debajo de los desplegables y antes de los días', hs.indexOf('data-k="ais_grua_h"') > hs.indexOf('data-k="ais_bateria"') && hs.indexOf('data-k="horas_elev"') > hs.indexOf('data-k="ais_grua_h"')
+    && hs.indexOf('Días de trabajo') > hs.indexOf('data-k="horas_elev"') && hs.indexOf('no entran solos') > -1 && hs.indexOf('Entran 4 h de elevador') < 0);
+  comprueba('la regla de los días ya no es provisional', hs.indexOf('provisional') < 0 && hs.indexOf('a 880 €') > -1);
   comprueba('fuera lo de la red: marca de inversor, consumo, baterías de red y backup', hs.indexOf('data-k="consumo"') < 0 && hs.indexOf('data-v="fronius"') < 0 && hs.indexOf('data-k="bateria"') < 0 && hs.indexOf('Con backup') < 0);
   comprueba('sin inversor elegido lo pide', hs.indexOf('Elige el inversor') > -1);
-  V.suelto.paneles = '24'; V.suelto.cubierta = 'suelo'; V.suelto.bateria = '10'; V.suelto.ais_bateria_uds = '3';
+  V.suelto.paneles = '24'; V.suelto.cubierta = 'suelo'; V.suelto.bateria = '10'; V.suelto.ais_bateria_kwh = '46';
   A.presuSueltoChip('ais_inversor', 'QUA481030010'); A.presuSueltoChip('fases', 'trifasico'); A.presuSueltoChip('ais_grupo', 'ALF-1002-07');
   hs = vPresuNuevo();
-  comprueba('trifásica con Quattro de 10 kVA: dice los 3 y los 30 kVA, los kWh de la batería y los días', hs.indexOf('3 iguales, uno por fase: 30 kVA') > -1 && hs.indexOf('3 módulos: 46,08 kWh') > -1 && hs.indexOf('data-k="ais_dias" value="" inputmode="decimal" placeholder="auto: 3"') > -1 && hs.indexOf('12,24 kWp') > -1);
+  comprueba('trifásica con Quattro de 10 kVA: dice los 3 y los 30 kVA, los kWh de la batería y los días', hs.indexOf('3 iguales, uno por fase: 30 kVA') > -1 && hs.indexOf('Para 46 kWh, 3 módulos de 15,4 kWh: 46,2 kWh.') > -1 && hs.indexOf('data-k="ais_dias" value="" inputmode="decimal" placeholder="auto: 3"') > -1 && hs.indexOf('12,24 kWp') > -1);
   ds = datosDelSuelto(V.suelto);
   igual('al motor: aislada, con sus equipos y sin nada de la rama de red', [ds.aislada, ds.solo_bateria, ds.solo_paneles, ds.paneles_manual, ds.tipo_cubierta, ds.suministro, ds.baterias, ds.baterias_kwh, ds.bateria_marca,
-    ds.aislada_inversor_ref, ds.aislada_mppt_ref, ds.aislada_bateria_ref, ds.aislada_bateria_uds, ds.aislada_grupo_ref, ds.aislada_dias_equipos].join('|'),
-    'true|false|false|24|suelo|trifasico|no|0||QUA481030010|SCC145120512|FV-BYD-PREMIUM-LVL-15.4|3|ALF-1002-07|0');
+    ds.aislada_inversor_ref, ds.aislada_mppt_ref, ds.aislada_bateria_ref, ds.aislada_bateria_kwh, ds.aislada_bateria_uds, ds.aislada_grupo_ref, ds.aislada_dias_equipos, ds.aislada_grua_horas, ds.horas_elevador].join('|'),
+    'true|false|false|24|suelo|trifasico|no|0||QUA481030010|SCC145120512|FV-BYD-PREMIUM-LVL-15.4|46|0|ALF-1002-07|0|0|0');
+  V.suelto.ais_grua_h = '3,5'; V.suelto.horas_elev = '2';
+  ds = datosDelSuelto(V.suelto);
+  igual('las horas de grúa y de elevador van al motor', ds.aislada_grua_horas + '|' + ds.horas_elevador, '3.5|2');
+  V.suelto.ais_grua_h = ''; V.suelto.horas_elev = '';
+  // Un presupuesto de la V35.6, por módulos: se respeta mientras no se escriban kWh ni se cambie de batería.
+  V.suelto.ais_bateria_kwh = ''; V.suelto.ais_bateria_uds = '2';
+  comprueba('módulos de la V35.6: siguen yendo al motor y se dicen', datosDelSuelto(V.suelto).aislada_bateria_uds === 2 && datosDelSuelto(V.suelto).aislada_bateria_kwh === 0 && vPresuNuevo().indexOf('2 módulos de 15,4 kWh: 30,8 kWh.') > -1);
+  V.suelto.ais_bateria_kwh = '15,4';
+  comprueba('con kWh escritos mandan los kWh: 15,4 kWh es 1 módulo', datosDelSuelto(V.suelto).aislada_bateria_uds === 0 && datosDelSuelto(V.suelto).aislada_bateria_kwh === 15.4 && aisladaBateriaPie(V.suelto) === 'Para 15,4 kWh, 1 módulo de 15,4 kWh: 15,4 kWh.');
+  V.suelto.ais_bateria_kwh = ''; V.suelto.ais_bateria_uds = '2';
+  A.presuSueltoChip('ais_bateria', 'FV-BYD-PREMIUM-LVS-4.0');
+  comprueba('al cambiar de batería los módulos de antes se van', V.suelto.ais_bateria_uds === '' && datosDelSuelto(V.suelto).aislada_bateria_ref === 'FV-BYD-PREMIUM-LVS-4.0' && datosDelSuelto(V.suelto).aislada_bateria_uds === 0);
+  // Las baterías del catálogo: se piden una vez y entran todas menos Tesla, Deye y WECO.
+  (function () {
+    var antes = typeof visitasDB === 'undefined' ? undefined : visitasDB, veces = 0;
+    visitasDB = { bateriasCatalogo: function () { veces++; return new Promise(function () {}); } };
+    AIS_BATS = null; AIS_BATS_PIDE = false; AIS_BATS_FALLO = 0;
+    vPresuNuevo(); vPresuNuevo();
+    igual('las baterías del catálogo se piden una sola vez', veces, 1);
+    comprueba('y mientras llegan, las dos de la lista de Victron', aisladaBaterias().map(function (b) { return b.ref + ':' + b.lista; }).join(',') === 'FV-BYD-PREMIUM-LVL-15.4:true,FV-BYD-PREMIUM-LVS-4.0:true');
+    visitasDB = antes; AIS_BATS_PIDE = false;
+    AIS_BATS = [{ referencia: 'FV-BYD-PREMIUM-HVS-2.56', nombre: 'BYD Premium HVS 2.56', marca: 'byd', kwh: '2.56' }, { referencia: 'FV-BYD-PREMIUM-LVL-15.4', nombre: 'BYD Premium LVL 15.4', marca: 'byd', kwh: '15.4' },
+      { referencia: 'FV-BYD-PREMIUM-LVS-4.0', nombre: 'BYD Premium LVS 4.0', marca: 'byd', kwh: '4.0' }, { referencia: 'FV-DEYE-X', nombre: 'Deye X', marca: 'deye', kwh: '5.12' },
+      { referencia: 'FV-ENPHASE-X', nombre: 'Enphase X', marca: 'enphase', kwh: null }, { referencia: 'FV-FRONIUS-RESERVA-X', nombre: 'Fronius Reserva X', marca: 'fronius', kwh: '3.15' },
+      { referencia: 'FV-TESLA-X', nombre: 'Tesla X', marca: 'Tesla', kwh: '13.5' }, { referencia: 'FV-WECO-X', nombre: 'WECO X', marca: 'weco', kwh: '5.12' }];
+    igual('del catálogo: todas menos Tesla, Deye y WECO', aisladaBaterias().map(function (b) { return b.ref; }).join(','), 'FV-BYD-PREMIUM-HVS-2.56,FV-BYD-PREMIUM-LVL-15.4,FV-BYD-PREMIUM-LVS-4.0,FV-ENPHASE-X,FV-FRONIUS-RESERVA-X');
+    var h = vPresuNuevo();
+    comprueba('en dos grupos: las de la lista de Victron y las otras', h.indexOf('<optgroup label="48 V, en la lista de Victron"><option value="FV-BYD-PREMIUM-LVL-15.4" >') > -1 && h.indexOf('<optgroup label="Otras del catálogo"><option value="FV-BYD-PREMIUM-HVS-2.56" >BYD Premium HVS 2.56 · 2,56 kWh</option>') > -1
+      && h.indexOf('Tesla X') < 0 && h.indexOf('Deye X') < 0 && h.indexOf('WECO X') < 0 && h.indexOf('<option value="FV-ENPHASE-X" >Enphase X</option>') > -1);
+    comprueba('una de la lista: con su BMU y su cable, sin aviso', h.indexOf('<option value="FV-BYD-PREMIUM-LVS-4.0" selected>') > -1 && h.indexOf('Entra con su BMU') > -1 && h.indexOf('no está en la lista de baterías de 48 V') < 0);
+    A.presuSueltoChip('ais_bateria', 'FV-FRONIUS-RESERVA-X'); V.suelto.ais_bateria_kwh = '12';
+    h = vPresuNuevo();
+    comprueba('una de fuera de la lista: se puede elegir, avisa y dice los módulos', h.indexOf('<option value="FV-FRONIUS-RESERVA-X" selected>') > -1 && h.indexOf('Fronius Reserva X no está en la lista de baterías de 48 V que Victron da por compatibles') > -1
+      && h.indexOf('Entra con su BMU') < 0 && h.indexOf('Para 12 kWh, 4 módulos de 3,15 kWh: 12,6 kWh.') > -1);
+    A.presuSueltoChip('ais_bateria', 'FV-ENPHASE-X');
+    comprueba('sin capacidad en el catálogo: lo dice', aisladaBateriaPie(V.suelto).indexOf('no tiene la capacidad apuntada') > -1);
+    A.presuSueltoChip('ais_bateria', 'FV-YA-NO-ESTA');
+    comprueba('una que ya no está en el catálogo sigue viéndose elegida', vPresuNuevo().indexOf('<option value="FV-YA-NO-ESTA" selected>FV-YA-NO-ESTA</option>') > -1);
+    AIS_BATS = null; V.suelto.ais_bateria_kwh = '46';
+    A.presuSueltoChip('ais_bateria', 'FV-BYD-PREMIUM-LVL-15.4');
+  })();
   comprueba('en la pantalla de calcular no hay opciones de marca ni batería de red', aisladaFV() === true && soloPanelesFV() === false && soloBateriaFV() === false && bateriaBaseFV().con === false && opcionesMarcaHTML() === '');
   A.presuSueltoChip('ais_grupo', '');
   comprueba('sin grupo', datosDelSuelto(V.suelto).aislada_grupo_ref === '' && vPresuNuevo().indexOf('placeholder="auto: 2"') > -1);
@@ -184,7 +233,7 @@ setTimeout(function () {
   comprueba('aunque quedara marcado solo paneles, aislada manda', datosDelSuelto(V.suelto).solo_paneles === false && soloPanelesFV() === false);
   A.presuSueltoChip('alcance', 'completa'); V.suelto.bateria = ''; V.suelto.paneles = ''; V.suelto.cubierta = 'teja_arabe'; A.presuSueltoChip('fases', 'monofasico');
   ds = datosDelSuelto(V.suelto);
-  comprueba('de vuelta a la instalación completa: nada de la aislada va al motor', V.suelto.aislada === false && ds.aislada === false && ds.aislada_inversor_ref === '' && ds.aislada_bateria_uds === 0 && vPresuNuevo().indexOf('data-k="consumo"') > -1);
+  comprueba('de vuelta a la instalación completa: nada de la aislada va al motor', V.suelto.aislada === false && ds.aislada === false && ds.aislada_inversor_ref === '' && ds.aislada_bateria_uds === 0 && ds.aislada_bateria_kwh === 0 && ds.aislada_grua_horas === 0 && vPresuNuevo().indexOf('data-k="consumo"') > -1);
   A.presuSueltoChip('backup', ''); A.presuSueltoChip('inversor', 'enphase');
 
   A.presuSueltoChip('cat', 'electricidad');

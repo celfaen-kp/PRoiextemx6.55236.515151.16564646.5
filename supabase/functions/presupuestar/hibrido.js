@@ -421,10 +421,12 @@ export function presupuestarSoloPaneles(datos, mod, cfg, opciones) {
   }));
 
   // --- el elevador, como en una instalación completa
-  if (r.horas_elev > 0) lineas.push(linea({
-    descripcion: 'Elevador de carga (' + String(r.horas_elev).replace('.', ',') + ' h)',
+  // En aislada (Enzo, 2-12-2026: «suele ser en suelo») no entran las horas mínimas de cubierta plana: solo las puestas a mano.
+  const horasElev = op.aislada ? numHib(entrada.horas_elev) : r.horas_elev;
+  if (horasElev > 0) lineas.push(linea({
+    descripcion: 'Elevador de carga (' + String(horasElev).replace('.', ',') + ' h)',
     detalle_tecnico: 'Elevador propio para subir el material a la cubierta; se cobra aparte por horas.',
-    cantidad: r.horas_elev, unidad: 'h', precio_tarifa: r.pvp_elev, precio_coste: 0, seccion: 'Medios auxiliares',
+    cantidad: horasElev, unidad: 'h', precio_tarifa: r.pvp_elev, precio_coste: 0, seccion: 'Medios auxiliares',
     origen_inputs: { auto: AUTO, elevador: true },
   }));
 
@@ -435,7 +437,7 @@ export function presupuestarSoloPaneles(datos, mod, cfg, opciones) {
   aviso((op.aislada ? 'Montaje de los paneles: ' : 'Montaje: ') + String(jornadas).replace('.', ',') + (jornadas === 1 ? ' jornada' : ' jornadas') + ' de la pareja' + (aMano ? ', puestas a mano.' : ' (una por cada ' + (numHib(P.paneles_por_jornada_extra) || 8) + ' paneles). Cámbialas si no son esas.'), 'jornadas_montaje');
   if (!filasDadas && n > 1) aviso('Sin «paneles por fila»: la estructura se cuenta en una sola fila de ' + n + ' paneles.', 'filas_paneles');
   m.avisos.filter((a) => /pizarra/i.test(a) || /Wp de la ficha/.test(a)).forEach((a) => aviso(a));
-  if (r.horas_elev > 0 && !(numHib(entrada.horas_elev) > 0)) aviso('Cubierta plana: entran ' + String(r.horas_elev).replace('.', ',') + ' h de elevador para subir los lastres, como en una instalación completa. Quítalo si no hace falta.', 'horas_elevador');
+  if (!op.aislada && r.horas_elev > 0 && !(numHib(entrada.horas_elev) > 0)) aviso('Cubierta plana: entran ' + String(r.horas_elev).replace('.', ',') + ' h de elevador para subir los lastres, como en una instalación completa. Quítalo si no hace falta.', 'horas_elevador');
   if (!op.aislada && !esSoloBateria(datos)) aviso('Sin trámites: si la ampliación cambia la potencia legalizada de la instalación, mira si hay que actualizar la legalización y añádela del catálogo.');
 
   return {

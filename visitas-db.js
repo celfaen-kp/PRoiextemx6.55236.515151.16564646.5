@@ -877,6 +877,11 @@ export async function listarConceptosFijos() {
  * justo para saber con qué margen sale cada producto, y de qué proveedor, marca
  * y tipo es. De `atributos` solo la marca y si es de venta fija: el resto pesa.
  * El cambio en bloque lo hace la función `presupuestar` (acción precios_margen). */
+/** Las baterías activas del catálogo, para el desplegable de la fotovoltaica aislada (2-12-2026). */
+export async function bateriasCatalogo() {
+  return unwrap(await supabase.from('productos').select('referencia, nombre, marca:atributos->>marca, kwh:atributos->>capacidad_kwh')
+    .eq('familia', 'bateria').eq('activo', true).order('nombre')) || [];
+}
 export async function catalogoMargenes() {
   const COLS = 'id, referencia, nombre, familia, unidad, precio_tarifa, descuento_proveedor, recargo, aplica_cdc, activo, tarifa_id, marca:atributos->>marca, sin_recargo:atributos->>sin_recargo';
   const productos = [];

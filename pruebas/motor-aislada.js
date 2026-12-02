@@ -54,7 +54,7 @@ titulo('aislada: strings en el MPPT 250/100 (un seguidor, 70 A de cortocircuito)
   igual('12 paneles: 3 strings de 4, iguales (en paralelo no valen distintos)', reparto(stringsAislada(12, M250, {})), '3×4 · 1 seg · 1 ud');
 })();
 
-titulo('aislada: jornadas de los equipos (regla provisional, de los presupuestos 831, 929 y 930)');
+titulo('aislada: jornadas de los equipos (regla de los presupuestos 831, 929 y 930, confirmada por Enzo el 2-12-2026)');
 igual('5 kVA sin grupo: 1', diasEquiposAislada({ va_total: 5000 }), 1);
 igual('10 kVA sin grupo: 1', diasEquiposAislada({ va_total: 10000 }), 1);
 igual('20 kVA con grupo: 3', diasEquiposAislada({ va_total: 20000, grupo: true }), 3);
@@ -75,7 +75,7 @@ titulo('aislada monofásica: el material del presupuesto 929');
   var mppt = ex.filter(function (x) { return x.producto_ref === 'SCC145120512'; })[0];
   comprueba('el regulador lleva los strings en su detalle', /3 strings de 8 en serie/.test(mppt.detalle_tecnico));
   var p = planAislada(D(), 24);
-  igual('resumen', p.resumen.inversor.unidades + '|' + p.resumen.inversor.va_total + '|' + p.resumen.mppt.unidades + '|' + p.resumen.bateria.modulos + '|' + p.resumen.bateria.kwh + '|' + p.resumen.dias_equipos, '1|20000|1|3|46.08|3');
+  igual('resumen', p.resumen.inversor.unidades + '|' + p.resumen.inversor.va_total + '|' + p.resumen.mppt.unidades + '|' + p.resumen.bateria.modulos + '|' + p.resumen.bateria.kwh + '|' + p.resumen.dias_equipos, '1|20000|1|3|46.2|3');
   comprueba('sin errores', !p.incidencias.some(function (i) { return i.nivel === 'error'; }));
   comprueba('avisa de que el MultiPlus 48/20k no está en la tabla de BYD', p.incidencias.some(function (i) { return /no trae ese inversor/.test(i.mensaje); }));
   comprueba('y de que los fusibles salen de la oferta, no de ficha', p.incidencias.some(function (i) { return /akuPalma/.test(i.mensaje) && /MultiPlus 48\/20k/.test(i.mensaje); }));
@@ -94,7 +94,9 @@ titulo('aislada trifásica: el material del presupuesto 930');
   var p2 = planAislada(D({ suministro: 'trifasico', aislada_inversor_ref: 'QUA481030010', aislada_bateria_uds: 1 }), 24);
   comprueba('con 1 módulo pedido sube a 3 y lo avisa', p2.resumen.bateria.modulos === 3 && p2.incidencias.some(function (i) { return /el mínimo es de 3 módulos/.test(i.mensaje); }));
   var p3 = planAislada(D({ aislada_inversor_ref: 'PMP483105000', aislada_bateria_uds: 0, aislada_bateria_kwh: 30, aislada_grupo_ref: '' }), 24);
-  igual('por kWh: 30 kWh son 2 módulos de 15,36', p3.resumen.bateria.modulos, 2);
+  igual('por kWh: 30 kWh son 2 módulos de 15,4', p3.resumen.bateria.modulos, 2);
+  igual('15,4 kWh pedidos es 1 módulo, no 2', planAislada(D({ aislada_inversor_ref: 'PMP483105000', aislada_bateria_uds: 0, aislada_bateria_kwh: 15.4, aislada_grupo_ref: '' }), 24).resumen.bateria.modulos, 1);
+  igual('y 16 kWh, 2', planAislada(D({ aislada_inversor_ref: 'PMP483105000', aislada_bateria_uds: 0, aislada_bateria_kwh: 16, aislada_grupo_ref: '' }), 24).resumen.bateria.modulos, 2);
   igual('10 kVA sin grupo: 1 jornada de equipos', p3.resumen.dias_equipos, 1);
   var p4 = planAislada(D({ aislada_inversor_ref: 'FV-VICTRON-MULTIPLUS-II-48-15000' }), 24);
   comprueba('MultiPlus-II 48/15000: su fusible de 600 A no está en el catálogo; no entra y se avisa', !cantidades(p4.extras).CIP138500020 && p4.incidencias.some(function (i) { return /600 A/.test(i.mensaje) && /no está en el catálogo/.test(i.mensaje); }));
@@ -103,7 +105,48 @@ titulo('aislada trifásica: el material del presupuesto 930');
   var p6 = planAislada(D({ aislada_grupo_ref: 'ALF-1002-07' }), 24);
   comprueba('grupo trifásico en una monofásica: avisa', p6.incidencias.some(function (i) { return /es trifásico y la instalación, monofásica/.test(i.mensaje); }));
   var p7 = planAislada(D({ aislada_bateria_ref: 'FV-TESLA-POWERWALL-3' }), 24);
-  comprueba('una batería que no es de 48 V: error', p7.incidencias.some(function (i) { return i.nivel === 'error' && i.campo === 'aislada_bateria_ref'; }));
+  comprueba('una batería que no está en el catálogo: error', p7.incidencias.some(function (i) { return i.nivel === 'error' && i.campo === 'aislada_bateria_ref' && /no está en el catálogo/.test(i.mensaje); }));
+})();
+
+titulo('aislada: baterías del catálogo fuera de la lista de Victron (Enzo, 2-12-2026: «baterías de las marcas que tenemos»)');
+(function () {
+  var cat = function (ref, nombre, marca, kwh) { return { bateria: { ref: ref, nombre: nombre, marca: marca, kwh: kwh } }; };
+  var d = D({ aislada_inversor_ref: 'PMP483105000', aislada_bateria_ref: 'FV-FRONIUS-RESERVA', aislada_bateria_uds: 0, aislada_bateria_kwh: 12, aislada_grupo_ref: '' });
+  var p = planAislada(d, 24, cat('FV-FRONIUS-RESERVA', 'Fronius Reserva 3,15', 'fronius', 3.15));
+  var c = cantidades(p.extras);
+  igual('entra por kWh: 12 kWh son 4 módulos de 3,15', c['FV-FRONIUS-RESERVA'] + '|' + p.resumen.bateria.modulos + '|' + p.resumen.bateria.kwh + '|' + p.resumen.bateria.en_lista_victron, '4|4|12.6|false');
+  comprueba('sin la BMU ni el cable de BYD', !c['BYD-1003-02'] && !c.ASS030710150);
+  comprueba('sin error, y avisando de que no está en la lista de Victron', !p.incidencias.some(function (i) { return i.nivel === 'error'; }) && p.incidencias.some(function (i) { return /Fronius Reserva 3,15 no está entre las baterías de 48 V que Victron da por compatibles/.test(i.mensaje) && i.campo === 'aislada_bateria_ref'; }));
+  comprueba('sin mínimos de Victron y BYD que no son suyos', !p.incidencias.some(function (i) { return /tabla de Victron y BYD|arranque fuerte/.test(i.mensaje); }));
+  igual('los strings: sin flotación conocida se toma la de una batería de 48 V (55,2 V × 8)', p.resumen.strings.voc_limite, 441.6);
+  igual('las extras del catálogo, las mismas', JSON.stringify(cantidades(extrasAislada(d, cat('FV-FRONIUS-RESERVA', 'Fronius Reserva 3,15', 'fronius', 3.15)))['FV-FRONIUS-RESERVA']), '4');
+  var sinKwh = planAislada(D({ aislada_bateria_ref: 'FV-ENPHASE-5P', aislada_bateria_uds: 0, aislada_bateria_kwh: 10 }), 24, cat('FV-ENPHASE-5P', 'Enphase IQ Battery 5P', 'enphase', 0));
+  comprueba('sin capacidad en el catálogo: 1 unidad y lo avisa', sinKwh.resumen.bateria.modulos === 1 && sinKwh.incidencias.some(function (i) { return /no tiene la capacidad apuntada/.test(i.mensaje); }));
+  var conUds = planAislada(D({ aislada_bateria_ref: 'FV-FRONIUS-RESERVA', aislada_bateria_uds: 5 }), 24, cat('FV-FRONIUS-RESERVA', 'Fronius Reserva 3,15', 'fronius', 3.15));
+  igual('las unidades a mano mandan', conUds.resumen.bateria.modulos, 5);
+  ['tesla', 'Deye', 'WECO'].forEach(function (m) {
+    var t = planAislada(D({ aislada_bateria_ref: 'FV-X' }), 24, cat('FV-X', 'Batería X', m, 13.5));
+    comprueba(m + ': no se usa en aislada, error y no entra', t.incidencias.some(function (i) { return i.nivel === 'error' && /no se usan Tesla, Deye ni WECO/.test(i.mensaje); }) && !cantidades(t.extras)['FV-X'] && !t.resumen.bateria);
+  });
+  var lvl = planAislada(D(), 24, cat('FV-BYD-PREMIUM-LVL-15.4', 'BYD Premium LVL 15.4', 'byd', 15.4));
+  comprueba('una de la lista, con el catálogo delante: igual que sin él', JSON.stringify(cantidades(lvl.extras)) === JSON.stringify(cantidades(planAislada(D(), 24).extras)) && lvl.resumen.bateria.en_lista_victron === true);
+  comprueba('el catálogo de otra batería no cuenta', planAislada(D(), 24, cat('FV-OTRA', 'Otra', 'tesla', 13.5)).resumen.bateria.modulos === 3);
+})();
+
+titulo('aislada: grúa y elevador solo con horas escritas (Enzo, 2-12-2026: «suele ser en suelo, las grúas agregar manualmente»)');
+(function () {
+  var c0 = cantidades(extrasAislada(D()));
+  comprueba('sin horas: sin camión grúa', !c0['FV-10-002']);
+  var ex = extrasAislada(D({ aislada_grua_horas: 3.5 })), g = ex.filter(function (x) { return x.producto_ref === 'FV-10-002'; })[0];
+  comprueba('con horas: el camión grúa del catálogo, en «Medios auxiliares»', !!g && g.cantidad === 3.5 && g.seccion === 'Medios auxiliares' && g._auto === 'aislada');
+  var r = presupuestarAislada(D(), modA, cfgA);
+  comprueba('en suelo con lastres no entra el elevador solo', !r.lineas.some(function (l) { return /Elevador/.test(l.descripcion); }) && !r.incidencias.some(function (i) { return /entran .* h de elevador|Cubierta plana: entran/.test(i.mensaje); }));
+  comprueba('y se avisa de que no hay grúa ni elevador', r.incidencias.some(function (i) { return /^Sin grúa ni elevador/.test(i.mensaje); }));
+  var r2 = presupuestarAislada(D({ horas_elevador: 2 }), modA, cfgA), el = r2.lineas.filter(function (l) { return /Elevador/.test(l.descripcion); })[0];
+  comprueba('con 2 h escritas: 2 h de elevador, y sin el aviso', !!el && el.cantidad === 2 && el.descripcion === 'Elevador de carga (2 h)' && el.seccion === 'Medios auxiliares' && !r2.incidencias.some(function (i) { return /^Sin grúa ni elevador/.test(i.mensaje); }));
+  comprueba('con grúa tampoco se avisa', !presupuestarAislada(D({ aislada_grua_horas: 4 }), modA, cfgA).incidencias.some(function (i) { return /^Sin grúa ni elevador/.test(i.mensaje); }));
+  var red = presupuestarSoloPaneles({ solo_paneles: true, paneles_manual: 24, tipo_cubierta: 'suelo' }, modA, cfgA);
+  comprueba('al añadir paneles a una de red, el elevador de la cubierta plana sigue entrando solo', red.lineas.some(function (l) { return /^Elevador de carga \(4 h\)$/.test(l.descripcion); }));
 })();
 
 titulo('aislada: el presupuesto (paneles como en la rama de red, y las jornadas de los equipos)');
@@ -121,6 +164,7 @@ titulo('aislada: el presupuesto (paneles como en la rama de red, y las jornadas 
   comprueba('los equipos: 3 jornadas a la jornada del modelo, con su coste', mo.cantidad === 3 && mo.unidad === 'jornada' && mo.precio_tarifa === (modA.datos.parametros.venta_jornada ? modA.datos.parametros.venta_jornada.valor : 880) && Math.abs(mo.precio_coste - jornada) < 0.01 && mo.seccion === 'Instalación');
   comprueba('todo lo de los paneles en «Campo fotovoltaico» y marcado como de la aislada', ['Módulo fotovoltaico', 'Estructura', 'Montaje de la estructura'].every(function (t) { return por(t).seccion === 'Campo fotovoltaico' && por(t).origen_inputs.auto === 'aislada'; }));
   comprueba('sin los avisos de «instalación existente»', !r.incidencias.some(function (i) { return /existente|Añadir paneles/.test(i.mensaje); }));
+  comprueba('la regla de los días ya no se dice provisional', !r.incidencias.some(function (i) { return /provisional/.test(i.mensaje); }) && r.incidencias.some(function (i) { return /Instalación de los equipos: 3 jornadas/.test(i.mensaje); }));
   comprueba('con el de los strings y el de los trámites', r.incidencias.some(function (i) { return /^Strings: 3 strings de 8/.test(i.mensaje); }) && r.incidencias.some(function (i) { return /sin trámites/.test(i.mensaje); }));
   igual('la versión y las variables', r.motor_version.replace(/^[\d.]+/, 'N') + '|' + r.variables.aislada + '|' + r.variables.ais_n_pan + '|' + r.variables.ais_kwp + '|' + r.variables.ais_n_strings + '|' + r.variables.ais_dias_equipos + '|' + (r.variables.solo_paneles === undefined), 'N · aislada · FV v2 prueba|1|24|12.24|3|3|true');
   comprueba('el resumen va en la respuesta', r.aislada && r.aislada.strings.ok && r.aislada.bateria.modulos === 3);
