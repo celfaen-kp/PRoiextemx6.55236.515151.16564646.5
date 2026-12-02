@@ -38,7 +38,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { calcular, resumenDe, lineaManual, preciosProducto, MOTOR_VERSION } from './motor.js';
-import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado } from './cadena.js';
+import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado, ordenarLineas, incrementoEnGuardada } from './cadena.js';
 // El cálculo híbrido de fotovoltaica (v2 de Ramón + capítulos) vive en
 // hibrido.js, compartido con las pruebas y los informes.
 import { presupuestarFV, bateriaDeCatalogo, presupuestarAmpliacion, extrasAmpliacion, esSoloBateria, esSoloPaneles, panelesAmpliacion } from './hibrido.js';
@@ -524,7 +524,7 @@ Deno.serve(async (req) => {
   if (b.recalcular === true) {
     const id = String(b.presupuesto_id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Falta el presupuesto.' }, 400);
-    const { data: pre } = await sb.from('presupuestos').select('id, dto_global_pct, cliente_id, visita_id, categoria').eq('id', id).maybeSingle();
+    const { data: pre } = await sb.from('presupuestos').select('id, dto_global_pct, cliente_id, visita_id, categoria, datos_motor, motor_version').eq('id', id).maybeSingle();
     if (!pre) return json({ error: 'Ese presupuesto no existe.' }, 404);
     if (!(await clienteDeColaborador(sb, yo, pre.cliente_id, pre.visita_id))) return json({ error: SOLO_SUS_CLIENTES }, 403);
     // Líneas nuevas al modificar un presupuesto guardado (Enzo, 6-11-2026): del
@@ -569,7 +569,29 @@ Deno.serve(async (req) => {
       }
     }
     const { data: ls } = await sb.from('presupuesto_lineas')
-      .select('id, cantidad, precio_tarifa, precio_coste, dto_linea_pct').eq('presupuesto_id', id).order('orden');
+      .select('id, cantidad, precio_tarifa, precio_coste, dto_linea_pct, origen_inputs').eq('presupuesto_id', id).order('orden');
+    // El incremento oculto al modificar uno guardado (Enzo, 2-12-2026: «no veo el
+    // incremento oculto en modificar un presupuesto existente»). Si la app lo manda
+    // (0 = quitarlo), cada línea vuelve a su precio de antes del incremento (el que
+    // guarda en origen_inputs.incremento, o el suyo si no llevaba) y se le pone el
+    // nuevo. Una línea a la que se le acaba de escribir el precio llega sin apunte:
+    // lo escrito es el precio sin incremento. Sin dato, no se toca nada.
+    if (b.incremento_pct != null && pre.motor_version !== 'teamleader') {
+      const inc = incrementoValido(b.incremento_pct);
+      for (const l of ls || []) {
+        const cambio = incrementoEnGuardada(l, inc);
+        if (!cambio) continue;
+        const { error: errI } = await sb.from('presupuesto_lineas').update(cambio).eq('id', l.id);
+        if (errI) return json({ error: 'No se pudo poner el incremento: ' + errI.message }, 500);
+        l.precio_tarifa = cambio.precio_tarifa;
+      }
+      // Que «Cambiar los datos y recalcular» lo recuerde también.
+      // deno-lint-ignore no-explicit-any
+      const dm: any = pre.datos_motor && typeof pre.datos_motor === 'object' ? pre.datos_motor : null;
+      if (dm && dm.app && typeof dm.app === 'object' && Number(dm.app.inc || 0) !== inc) {
+        await sb.from('presupuestos').update({ datos_motor: Object.assign({}, dm, { app: Object.assign({}, dm.app, { inc }) }) }).eq('id', id);
+      }
+    }
     const dto = b.dto_global_pct != null ? Number(b.dto_global_pct) : Number(pre.dto_global_pct || 0);
     const t = cadenaPrecios(ls || [], dto);
     const coste = totalCoste(ls || []);
@@ -821,6 +843,10 @@ Deno.serve(async (req) => {
   // aplica el motor (en fotovoltaica el catálogo es coste): ver lineaManual().
   // deno-lint-ignore no-explicit-any
   const extrasBrutos: any[] = Array.isArray(b.lineas_extra) ? b.lineas_extra : [];
+  // Cuántas manda la app (lo que entra detrás lo pone el servidor). Cada una vuelve
+  // con su posición (extra_n), para que la pantalla sepa cuál es cuál aunque las
+  // líneas se hayan cambiado de sitio (2-12-2026). No se guarda.
+  const extrasDeLaApp = extrasBrutos.slice();
   // La batería elegida en el desplegable del presupuesto (21-10-2026). Las de
   // WECO y Deye no tienen regla: entran como línea del catálogo con su recargo,
   // tantas como hagan falta para los kWh pedidos. Las demás marcas las pone el
@@ -868,6 +894,8 @@ Deno.serve(async (req) => {
     }
     if (l._auto === 'bateria_base' && prod) { l.descripcion = prod.nombre; l.unidad = prod.unidad || 'ud'; l.seccion = 'Almacenamiento'; }
     const linea = lineaManual(l, prod, cfg.lookup);
+    // deno-lint-ignore no-explicit-any
+    if (!l._auto && extrasDeLaApp.indexOf(l) >= 0) (linea as any).extra_n = extrasDeLaApp.indexOf(l);
     if (l._auto === 'bateria' || l._auto === 'bateria_base' || l._auto === 'solo_bateria' || l._auto === 'solo_paneles') linea.origen_inputs = { auto: l._auto, ref: String(l.producto_ref || '') };
     return linea;
   });
@@ -877,6 +905,11 @@ Deno.serve(async (req) => {
   const quitar = new Set((Array.isArray(b.lineas_quitar) ? b.lineas_quitar : []).map((x) => String(x || '')).filter(Boolean));
   const claveLinea = (l: { producto_ref?: string | null; descripcion?: string }) => String(l.producto_ref || '') + '|' + String(l.descripcion || '');
   if (quitar.size) res.lineas = res.lineas.filter((l) => !quitar.has(claveLinea(l)));
+  // La clave de cada línea ANTES de retocarla (2-12-2026): con ella se apuntan en la
+  // pantalla lo quitado, lo retocado y el orden. Si el retoque cambia la descripción,
+  // la línea sigue siendo la misma para la app. Va en la respuesta; no se guarda.
+  // deno-lint-ignore no-explicit-any
+  res.lineas.forEach((l) => { (l as any).clave = claveLinea(l); });
   // Líneas retocadas desde la pantalla antes de guardar (Enzo, 27-10-2026): por
   // clave, y lo que se cambia se aplica encima de lo que calcula el motor.
   // deno-lint-ignore no-explicit-any
@@ -941,6 +974,10 @@ Deno.serve(async (req) => {
     l.precio_tarifa = precioIncrementado(base, incremento);
     l.origen_inputs = Object.assign({}, l.origen_inputs || {}, { incremento: { pct: incremento, base } });
   });
+  // El orden elegido en la pantalla (Enzo, 2-12-2026): «quiero poder mover de lugar
+  // las partidas». Lo último antes de numerar; las cuentas no cambian con el orden.
+  // deno-lint-ignore no-explicit-any
+  if (Array.isArray(b.lineas_orden) && b.lineas_orden.length) res.lineas = ordenarLineas(res.lineas, b.lineas_orden.slice(0, 500), (l: any) => l.clave);
   res.lineas.forEach((l, i) => { l.orden = i + 1; });
   // El resumen interno cuenta también lo añadido a mano (sin coste conocido).
   res.resumen = resumenDe(res.lineas);

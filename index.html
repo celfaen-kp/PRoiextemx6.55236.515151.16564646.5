@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.4'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.5'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -8319,16 +8319,16 @@ function presuPanelHTML() {
       ${(d.incidencias || []).concat(Object.keys(p.fusion || {}).flatMap((c) => p.fusion[c].incidencias || [])).length ? `<div style="margin-top:12px">${(d.incidencias || []).concat(Object.keys(p.fusion || {}).flatMap((c) => p.fusion[c].incidencias || [])).map((i) => `<div class="tiny" style="margin-top:6px;color:${i.nivel === 'error' ? 'var(--rojo)' : 'var(--ambar-o)'}">${i.nivel === 'error' ? '⚠' : '·'} ${esc(i.mensaje)}</div>`).join('')}</div>` : ''}
 
       ${!(d.lineas || []).length ? `<div class="sub" style="margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(var(--tinta-rgb),.045)">${enLibre() ? 'Presupuesto vacío: busca abajo en el catálogo o crea un concepto nuevo. Cada línea que añadas aparece aquí con su precio.' : 'El motor no ha propuesto ninguna línea.'}</div>` : ''}
-      ${grupos.map((g) => `${grupos.length > 1 ? `<div style="margin-top:24px;padding-top:12px;border-top:3px solid var(--tinta)"><div style="font:600 19px/1.1 var(--cond)">${esc(g.titulo)}</div>${g.total != null ? `<div class="tiny" style="margin-top:3px">${eur(g.total)} sin IVA</div>` : ''}</div>` : ''}${g.secciones.map((s) => `<div style="margin-top:16px">
-        <div class="lbl" style="font-size:11px">${esc(s.nombre)}</div>
-        ${s.lineas.map((l) => `<div style="padding:9px 0;border-bottom:1px solid var(--l1)">
+      ${grupos.map((g) => `${grupos.length > 1 ? `<div style="margin-top:24px;padding-top:12px;border-top:3px solid var(--tinta)"><div style="font:600 19px/1.1 var(--cond)">${esc(g.titulo)}</div>${g.total != null ? `<div class="tiny" style="margin-top:3px">${eur(g.total)} sin IVA</div>` : ''}</div>` : ''}${g.secciones.map((s, si) => `<div style="margin-top:16px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:10px"><div class="lbl" style="font-size:11px">${esc(s.nombre)}</div>${grupos.length === 1 && g.secciones.length > 1 ? `<span class="tiny" style="flex:none">${flechasMoverHTML('presuMoverSeccion', 'data-sec="' + esc(s.nombre) + '"', si > 0, si < g.secciones.length - 1, 'Mover el bloque')}</span>` : ''}</div>
+        ${s.lineas.map((l, i) => `<div style="padding:9px 0;border-bottom:1px solid var(--l1)">
           <div class="row" style="align-items:baseline;justify-content:space-between;gap:12px">
             <div class="grow" style="font:500 14px/1.3 var(--sans)">${esc(l.descripcion)}</div>
             <div class="num" style="font-size:14px;flex:none${l.confirmada === false ? ';color:var(--ambar-o);font-size:12px' : ''}">${l.confirmada === false ? 'Pendiente de confirmar' : eur(l.importe_neto != null ? l.importe_neto : l.importe)}</div>
           </div>
           ${detalleLineaHTML(l.detalle_tecnico, 'app')}
           ${margenLineaHTML(l, p.cat)}
-          <div class="tiny row" style="margin-top:3px;opacity:.75;justify-content:space-between;gap:10px"><span>${esc(String(l.cantidad))} ${esc(l.unidad || 'ud')} × ${eur(l.precio_tarifa)}${l.dto_linea_pct ? ' · −' + l.dto_linea_pct + '%' : ''}${l.origen === 'manual' ? ' · añadida a mano' : ''}</span><span style="flex:none"><span data-a="presuAjustarAbrir" data-clave="${esc(claveLineaPresu(l))}" style="color:var(--verde-o);cursor:pointer;margin-right:12px">${(p.ajustes || {})[claveLineaPresu(l)] ? 'Editada ✎' : 'Editar'}</span><span data-a="presuQuitarCalculada" data-clave="${esc(claveLineaPresu(l))}" data-n="${(d.lineas || []).indexOf(l)}" style="color:var(--rojo);cursor:pointer">Quitar</span></span></div>
+          <div class="tiny row" style="margin-top:3px;opacity:.75;justify-content:space-between;gap:10px"><span>${esc(String(l.cantidad))} ${esc(l.unidad || 'ud')} × ${eur(l.precio_tarifa)}${l.dto_linea_pct ? ' · −' + l.dto_linea_pct + '%' : ''}${l.origen === 'manual' ? ' · añadida a mano' : ''}</span><span style="flex:none">${s.lineas.length > 1 ? flechasMoverHTML('presuMover', 'data-n="' + (d.lineas || []).indexOf(l) + '"', i > 0, i < s.lineas.length - 1) : ''}<span data-a="presuAjustarAbrir" data-clave="${esc(claveDeLinea(l))}" style="color:var(--verde-o);cursor:pointer;margin-right:12px">${(p.ajustes || {})[claveDeLinea(l)] ? 'Editada ✎' : 'Editar'}</span><span data-a="presuQuitarCalculada" data-clave="${esc(claveDeLinea(l))}" data-n="${(d.lineas || []).indexOf(l)}" style="color:var(--rojo);cursor:pointer">Quitar</span></span></div>
         </div>`).join('')}
       </div>`).join('')}`).join('')}
       ${(p.quitadas || []).length ? `<div style="margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(var(--tinta-rgb),.045)">
@@ -8676,7 +8676,7 @@ A.presuCalcular = async (categoria) => {
   if (suelto && esColaborador() && !V.suelto.clienteId) { avisar('Elige uno de tus clientes: como colaborador solo presupuestas a los que te han asignado.'); return; }
   const p = V.presu;
   if (p.cat && p.cat !== categoria) {   // otra ficha: las opciones, añadidos y el conjunto eran de la anterior
-    p.extra = []; p.opcion = null; p.fusion = {}; p.quitadas = []; p.ajustes = {}; p.inc = 0; p.guardado = null; p.enTL = false; p.errTL = null;
+    p.extra = []; p.opcion = null; p.fusion = {}; p.quitadas = []; p.ajustes = {}; p.inc = 0; p.orden = []; p.guardado = null; p.enTL = false; p.errTL = null;
   }
   presuSanearQuitadas(p);
   p.cat = categoria; p.cargando = true; p.error = null; render();
@@ -8684,11 +8684,11 @@ A.presuCalcular = async (categoria) => {
     const ficha = suelto ? null : fichaVisitaActual(categoria);
     p.datos = suelto
       ? await visitasDB.presupuestarSuelto(categoria, enLibre() ? {} : datosConOpcion(datosDelSuelto(V.suelto)), {
-          guardar: false, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: false, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), lineasOrden: p.orden, tituloSufijo: sufijoFusion(p),
           clienteId: V.suelto.clienteId, titulo: tituloDelSuelto(), libre: enLibre(),
         })
       : await visitasDB.presupuestarVisita(vv.visita.id, categoria, {
-          guardar: false, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: false, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), lineasOrden: p.orden, tituloSufijo: sufijoFusion(p),
           // Con una opción puesta van los datos de la ficha con la marca cambiada.
           datos: p.opcion && ficha ? datosConOpcion(ficha.datos || {}) : undefined,
           fichaId: p.opcion && ficha ? ficha.id : undefined,
@@ -8763,10 +8763,15 @@ const incrementoDe = (lineas) => {
 };
 const presuReflejarVenta = (extra, lineas) => {
   const mias = extra || [];
-  const manuales = (lineas || []).filter((l) => l.origen === 'manual' && !(l.origen_inputs && l.origen_inputs.auto)).slice(0, mias.length);
+  const todas = (lineas || []).filter((l) => l.origen === 'manual' && !(l.origen_inputs && l.origen_inputs.auto));
+  // El servidor dice cuál es cuál (extra_n, 2-12-2026: las líneas se pueden cambiar
+  // de sitio); con una respuesta sin ese dato, por su posición, como antes.
+  const conN = todas.some((l) => l.extra_n != null);
+  const manuales = conN ? mias.map((_, i) => todas.find((l) => l.extra_n != null && Number(l.extra_n) === i) || null) : todas.slice(0, mias.length);
   if (manuales.length !== mias.length) return;
   manuales.forEach((l, i) => {
     const x = mias[i];
+    if (!l) return;
     if (x.producto_ref && String(l.producto_ref || '') === String(x.producto_ref) && Math.abs(Number(x.precio_tarifa) - Number(x.precio_catalogo)) < 0.005) x.precio_tarifa = precioSinIncremento(l);
   });
 };
@@ -8783,10 +8788,13 @@ const presuExtraDeLinea = (extra, lineas, n) => {
   const mias = extra || [], todas = lineas || [], l = todas[Number(n)];
   const esMia = (x) => x.origen === 'manual' && !(x.origen_inputs && x.origen_inputs.auto);
   if (!l || !esMia(l)) return -1;
-  const i = todas.filter(esMia).indexOf(l), x = mias[i];
+  // extra_n: la posición que le dio el servidor entre las que mandó la app (las
+  // del presupuesto conjunto van detrás de las añadidas: esas no son de aquí).
+  const i = l.extra_n != null ? Number(l.extra_n) : todas.filter(esMia).indexOf(l), x = mias[i];
   const ref = String(l.producto_ref || '');
   if (x && String(x.producto_ref || '') === ref && (ref || String(x.descripcion || '') === String(l.descripcion || '') || (l.origen_inputs && l.origen_inputs.ajustada))) return i;
-  const k = claveLineaPresu(l);
+  if (l.extra_n != null && Number(l.extra_n) >= mias.length) return -1;
+  const k = claveDeLinea(l);
   return mias.findIndex((y) => claveLineaPresu(y) === k);
 };
 /** Lo que quedó a medias con la forma antigua: una añadida a mano que además
@@ -8801,6 +8809,81 @@ const presuSanearQuitadas = (p) => {
   return true;
 };
 const extrasEnvio = (p) => (p.extra || []).concat(Object.keys(p.fusion || {}).flatMap((c) => p.fusion[c].lineas));
+/* ---------- mover las líneas de sitio (Enzo, 2-12-2026) ---------------------------
+ * «Quiero poder mover de lugar las partidas, o sea subir o bajar de renglón.» El
+ * presupuesto se enseña por bloques (Equipos, Instalación…), cada uno donde aparece
+ * su primera línea: por eso una línea sube y baja dentro de su bloque, y el bloque
+ * entero se mueve con sus flechas. Al generar, el orden viaja al servidor como lista
+ * de claves (lineas_orden) y vuelve en cada cálculo; en uno guardado, se cambia el
+ * número de orden de cada línea. Las cuentas no cambian con el orden. */
+const seccionDeLinea = (l) => String((l && l.seccion) || 'Otros');
+const lineasPorSeccion = (lineas) => {
+  const secciones = [];
+  (lineas || []).forEach((l) => {
+    const nombre = seccionDeLinea(l);
+    let s = secciones.find((x) => x.nombre === nombre);
+    if (!s) { s = { nombre, lineas: [] }; secciones.push(s); }
+    s.lineas.push(l);
+  });
+  return secciones;
+};
+/** La lista con esa línea un puesto más arriba (dir < 0) o más abajo dentro de su
+ *  bloque; null si no se puede (no está, o ya es la primera o la última). */
+const moverLinea = (lineas, l, dir) => {
+  const secciones = lineasPorSeccion(lineas), s = secciones.find((x) => x.lineas.includes(l));
+  if (!s) return null;
+  const i = s.lineas.indexOf(l), j = i + (Number(dir) < 0 ? -1 : 1);
+  if (j < 0 || j >= s.lineas.length) return null;
+  s.lineas[i] = s.lineas[j]; s.lineas[j] = l;
+  return secciones.flatMap((x) => x.lineas);
+};
+/** Lo mismo con un bloque entero. */
+const moverSeccion = (lineas, nombre, dir) => {
+  const secciones = lineasPorSeccion(lineas), i = secciones.findIndex((x) => x.nombre === String(nombre));
+  const j = i + (Number(dir) < 0 ? -1 : 1);
+  if (i < 0 || j < 0 || j >= secciones.length) return null;
+  const s = secciones[i]; secciones[i] = secciones[j]; secciones[j] = s;
+  return secciones.flatMap((x) => x.lineas);
+};
+/** Las dos flechas de una línea o de un bloque; la que no se puede usar sale apagada. */
+const flechasMoverHTML = (accion, attrs, sube, baja, rotulo) => {
+  const f = (dir, vale, txt, que) => `<span ${vale ? `data-a="${accion}" ${attrs} data-dir="${dir}" role="button" aria-label="${que}"` : 'aria-hidden="true"'} style="display:inline-block;min-width:30px;padding:5px 0;margin-right:6px;text-align:center;border:1px solid var(--l1);border-radius:8px;color:var(--t2);${vale ? 'cursor:pointer' : 'opacity:.3'}">${txt}</span>`;
+  return `${rotulo ? `<span style="margin-right:8px;opacity:.75">${esc(rotulo)}</span>` : ''}${f(-1, sube, '▲', 'Subir')}${f(1, baja, '▼', 'Bajar')}`;
+};
+const presuOrdenPoner = (p, nuevas) => {
+  if (!nuevas) return;
+  p.datos.lineas = nuevas; p.orden = nuevas.map(claveDeLinea);
+  p.guardado = null; p.enTL = false; p.errTL = null;
+  render();
+};
+A.presuMover = (n, dir) => {
+  const p = V.presu, d = p && p.datos; if (!d || p.cargando || p.guardando) return;
+  presuOrdenPoner(p, moverLinea(d.lineas, (d.lineas || [])[Number(n)], dir));
+};
+A.presuMoverSeccion = (nombre, dir) => {
+  const p = V.presu, d = p && p.datos; if (!d || p.cargando || p.guardando) return;
+  presuOrdenPoner(p, moverSeccion(d.lineas, nombre, dir));
+};
+/** Las líneas de un presupuesto guardado como se enseñan al modificarlo: en su
+ *  orden (o el que se acaba de elegir, sin guardar aún) y por bloques, como el PDF. */
+const presuEditLineas = (d, e) => {
+  let ls = ((d && d.lineas) || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0));
+  if (e && Array.isArray(e.orden) && e.orden.length) {
+    const pos = (l) => { const i = e.orden.indexOf(l.id); return i < 0 ? e.orden.length : i; };
+    ls = ls.map((l, i) => ({ l, i })).sort((a, b) => pos(a.l) - pos(b.l) || a.i - b.i).map((x) => x.l);
+  }
+  return lineasPorSeccion(ls).flatMap((s) => s.lineas);
+};
+A.presuEditMover = (id, dir) => {
+  const v = V.presuVer, e = V.presuEdit; if (!v || !v.datos || !e || e.guardando) return;
+  const ls = presuEditLineas(v.datos, e), nuevas = moverLinea(ls, ls.find((l) => l.id === id), dir);
+  if (nuevas) { e.orden = nuevas.map((l) => l.id); render(); }
+};
+A.presuEditMoverSeccion = (nombre, dir) => {
+  const v = V.presuVer, e = V.presuEdit; if (!v || !v.datos || !e || e.guardando) return;
+  const nuevas = moverSeccion(presuEditLineas(v.datos, e), nombre, dir);
+  if (nuevas) { e.orden = nuevas.map((l) => l.id); render(); }
+};
 const sufijoFusion = (p) => Object.keys(p.fusion || {}).map((c) => nombreCat(c)).join(' + ') || undefined;
 A.presuFusionar = async (c, rehacer) => {
   const p = V.presu, vv = V.visitaVer;
@@ -8867,7 +8950,7 @@ A.presuRecalcular = () => { if (V.presu.cat) A.presuCalcular(V.presu.cat); };
 function presuEstadoApp(p) {
   const copia = (o) => { try { return JSON.parse(JSON.stringify(o == null ? null : o)); } catch (_) { return null; } };
   return { v: 1, suelto: enSuelto() ? copia(V.suelto) : null, opcion: copia(p.opcion), extra: copia(p.extra) || [], quitadas: copia(p.quitadas) || [],
-    ajustes: copia(p.ajustes) || {}, dto: Number(p.dto) || 0, inc: Number(p.inc) || 0, fusion: Object.keys(p.fusion || {}) };
+    ajustes: copia(p.ajustes) || {}, dto: Number(p.dto) || 0, inc: Number(p.inc) || 0, orden: copia(p.orden) || [], fusion: Object.keys(p.fusion || {}) };
 }
 /** El presupuesto guardado que se está recalculando, si la pantalla de ahora es la suya. */
 function presuReemplaza() {
@@ -8890,7 +8973,7 @@ A.presuCambiarDatos = async () => {
   const app = (d.datos_motor && d.datos_motor.app && typeof d.datos_motor.app === 'object' ? d.datos_motor.app : null) || {};
   const lista = (x) => (Array.isArray(x) ? x : []);
   V.presuEdit = null;
-  V.presu = { cat: null, cargando: false, error: null, datos: null, dto: Number(app.dto != null ? app.dto : d.dto_global_pct) || 0, inc: Number(app.inc) || 0, extra: lista(app.extra), fusion: {}, quitadas: lista(app.quitadas),
+  V.presu = { cat: null, cargando: false, error: null, datos: null, dto: Number(app.dto != null ? app.dto : d.dto_global_pct) || 0, inc: Number(app.inc) || 0, orden: lista(app.orden), extra: lista(app.extra), fusion: {}, quitadas: lista(app.quitadas),
     ajustes: app.ajustes && typeof app.ajustes === 'object' ? app.ajustes : {}, guardando: false, buscar: '', buscando: false, resultados: [], guardado: null, opcion: app.opcion && typeof app.opcion === 'object' ? app.opcion : null,
     // La nota para el cliente sigue siendo la suya.
     observaciones: String(d.observaciones || ''), obsDe: d.visita_id || 'suelto',
@@ -8948,13 +9031,13 @@ A.presuGuardar = async (modo) => {
     const ficha = suelto ? null : fichaVisitaActual(p.cat);
     const r = suelto
       ? await visitasDB.presupuestarSuelto(p.cat, enLibre() ? {} : datosConOpcion(datosDelSuelto(V.suelto)), {
-          guardar: true, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: true, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), lineasOrden: p.orden, tituloSufijo: sufijoFusion(p),
           clienteId: V.suelto.clienteId, titulo: tituloDelSuelto(), libre: enLibre(),
           categoriaTexto: p.cat === 'otro' ? String(V.suelto.cat_texto || '').trim() : undefined, observaciones: presuObsActual(),
           estadoApp, reemplazarId, copiaDe,
         })
       : await visitasDB.presupuestarVisita(vv.visita.id, p.cat, {
-          guardar: true, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), tituloSufijo: sufijoFusion(p),
+          guardar: true, dtoGlobalPct: p.dto, incrementoPct: p.inc, lineasExtra: extrasEnvio(p), lineasQuitar: p.quitadas, lineasAjustar: Object.values(p.ajustes || {}), lineasOrden: p.orden, tituloSufijo: sufijoFusion(p),
           observaciones: presuObsActual(),
           datos: p.opcion && ficha ? datosConOpcion(ficha.datos || {}) : undefined,
           fichaId: p.opcion && ficha ? ficha.id : undefined,
@@ -9053,7 +9136,7 @@ A.presuAnadirConjunto = (id) => {
 /* ---------- retocar una línea calculada antes de guardar (Enzo, 27-10-2026) ---------- */
 A.presuAjustarAbrir = (clave) => {
   const p = V.presu; if (!p.datos || p.cargando) return;
-  const l = (p.datos.lineas || []).find((x) => claveLineaPresu(x) === clave); if (!l) return;
+  const l = (p.datos.lineas || []).find((x) => claveDeLinea(x) === clave); if (!l) return;
   const a = (p.ajustes || {})[clave] || {};
   V.sheet = { tipo: 'presuAjuste', clave, original: l, yaAjustada: !!(p.ajustes || {})[clave],
     v: { descripcion: a.descripcion != null ? a.descripcion : l.descripcion, detalle_tecnico: a.detalle_tecnico != null ? a.detalle_tecnico : (l.detalle_tecnico || ''),
@@ -9691,7 +9774,7 @@ A.pr = async (a, d) => {
       const e = V.presuEdit, pd = V.presuVer && V.presuVer.datos; if (!e || !pd) return;
       l = (pd.lineas || []).find((x) => x.id === d.id); if (!l) return;
       const c = e.cambios[l.id] || {};
-      venta = c.precio_tarifa != null ? c.precio_tarifa : l.precio_tarifa; coste = c.precio_coste != null ? c.precio_coste : l.precio_coste;
+      venta = c.precio_tarifa != null ? c.precio_tarifa : precioSinIncremento(l); coste = c.precio_coste != null ? c.precio_coste : l.precio_coste;
       categoria = pd.categoria; presupuestoId = pd.id;
     }
     if (!prLineaGuardable(l)) return;
@@ -10844,6 +10927,10 @@ A.presuProductoNuevoGuardar = async () => {
 /** Quitar una línea del presupuesto mientras se genera (Enzo, 21-10-2026): se
  *  recalcula sin ella y sigue fuera aunque se cambie de opción. Se recupera abajo. */
 const claveLineaPresu = (l) => String(l.producto_ref || '') + '|' + String(l.descripcion || '');
+/** La clave de una línea que devuelve el servidor: la de ANTES de retocarla (la
+ *  manda él, 2-12-2026), para que lo quitado, lo retocado y el orden sigan
+ *  apuntando a la misma línea aunque se le cambie la descripción. */
+const claveDeLinea = (l) => (l && l.clave) || claveLineaPresu(l || {});
 
 /* ---------- el desglose de la línea FV v2, editable (Enzo, 28-10-2026) ----------
  * Cada partida del presupuestador (cantidad, coste unitario, nombre) se puede
@@ -10933,7 +11020,7 @@ function fv2Repreciar(oi, items) {
  *  descripción nueva si el retoque la cambió). */
 function ajusteFv2De(p, l) {
   const aj = Object.values((p && p.ajustes) || {});
-  return aj.find((a) => a.fv2 && (a.clave === claveLineaPresu(l) || (a.descripcion && claveLineaPresu({ producto_ref: l.producto_ref, descripcion: a.descripcion }) === claveLineaPresu(l)))) || null;
+  return aj.find((a) => a.fv2 && (a.clave === claveDeLinea(l) || a.clave === claveLineaPresu(l) || (a.descripcion && claveLineaPresu({ producto_ref: l.producto_ref, descripcion: a.descripcion }) === claveLineaPresu(l)))) || null;
 }
 function oiConFv2(oi, fv2) {
   return Object.assign({}, oi, { desglose: fv2.desglose, desglose_editado: true, precio: Object.assign({}, oi.precio || {}, fv2.precio || {}), bloques: fv2.bloques || oi.bloques });
@@ -12435,11 +12522,15 @@ A.presuEditar = () => {
   const v = V.presuVer; if (!v || !v.datos) return;
   V.presuEdit = {
     dto: Number(v.datos.dto_global_pct || 0),
+    // El incremento oculto que lleva (2-12-2026): se puede cambiar o quitar aquí. Con él,
+    // los precios de las líneas se enseñan y se escriben SIN el incremento.
+    inc: Number((incrementoDe(v.datos.lineas) || {}).pct) || 0,
     cambios: {},          // id de línea -> { cantidad, precio_tarifa, descripcion }
     quitadas: [],
     // Líneas nuevas (6-11-2026): del catálogo (producto_ref) o libres. Las pone
     // el servidor al guardar, con el recargo del catálogo cuando lo hay.
     nuevas: [],
+    orden: null,          // ids de línea en el orden nuevo, si se ha movido alguna (2-12-2026)
     buscar: '', buscando: false, resultados: [],
     guardando: false,
   };
@@ -12457,13 +12548,13 @@ A.presuLineaCampo = (id, campo, valor) => {
   // El PVP es fijo (Enzo, 27-10-2026): escribir un margen cambia el COSTE que lo
   // da, coste = precio × (1 − margen); escribir coste o precio enseña el margen.
   if (campo === 'margen_pct') {
-    const precio = num(c.precio_tarifa != null ? c.precio_tarifa : l && l.precio_tarifa), m = num(valor);
+    const precio = num(c.precio_tarifa != null ? c.precio_tarifa : l && precioSinIncremento(l)), m = num(valor);
     if (precio > 0 && m >= 0 && m < 100 && String(valor).trim() !== '') { c.precio_coste = Math.round(precio * (1 - m / 100) * 100) / 100; pon('precio_coste', c.precio_coste); }
     return;
   }
   c[campo] = valor;
   if (campo === 'precio_coste' || campo === 'precio_tarifa') {
-    const coste = num(c.precio_coste != null ? c.precio_coste : l && l.precio_coste), precio = num(c.precio_tarifa != null ? c.precio_tarifa : l && l.precio_tarifa);
+    const coste = num(c.precio_coste != null ? c.precio_coste : l && l.precio_coste), precio = num(c.precio_tarifa != null ? c.precio_tarifa : l && precioSinIncremento(l));
     pon('margen_pct', coste > 0 && precio > 0 ? Math.round((1 - coste / precio) * 1000) / 10 : '');
   }
 };
@@ -12572,6 +12663,10 @@ function presuEditResultadosHTML() {
     <div class="num" style="font-size:14px;flex:none">${eur(x.precio_tarifa)}</div>
   </div>`).join('')}${crear}</div>`;
 }
+/** ¿Se le puede poner incremento oculto al modificarlo? A una oferta hecha en Teamleader
+ *  no: sus líneas guardan los precios de otra forma. */
+const presuEditConIncremento = (d) => !!d && d.motor_version !== 'teamleader';
+A.presuEditInc = (v) => { if (V.presuEdit) V.presuEdit.inc = Math.max(0, Math.min(200, Math.round((Number(String(v).replace(',', '.')) || 0) * 100) / 100)); };
 A.presuEditDto = (v) => { if (V.presuEdit) V.presuEdit.dto = Math.max(0, Math.min(100, Number(String(v).replace(',', '.')) || 0)); };
 
 /* «Guardar como presupuesto nuevo» (Enzo, 24-11-2026: «me tocó hacerlo en uno ya
@@ -12584,6 +12679,7 @@ function edicionALaCopia(e, mapa) {
   const cambios = {};
   Object.keys(e.cambios || {}).forEach((id) => { if (mapa[id]) cambios[mapa[id]] = e.cambios[id]; });
   e.cambios = cambios;
+  if (Array.isArray(e.orden)) e.orden = e.orden.map((id) => mapa[id]).filter(Boolean);
   return e;
 }
 A.presuGuardarCambios = async (comoNuevo) => {
@@ -12613,12 +12709,15 @@ A.presuGuardarCambios = async (comoNuevo) => {
       const l = (v.datos.lineas || []).find((x) => x.id === id); if (!l) continue;
       const c = e.cambios[id], cambios = {};
       if (c.cantidad != null && num(c.cantidad) !== Number(l.cantidad)) cambios.cantidad = num(c.cantidad);
-      if (c.precio_tarifa != null && num(c.precio_tarifa) !== Number(l.precio_tarifa)) cambios.precio_tarifa = num(c.precio_tarifa);
+      if (c.precio_tarifa != null && num(c.precio_tarifa) !== Number(precioSinIncremento(l))) cambios.precio_tarifa = num(c.precio_tarifa);
       if (c.descripcion != null && String(c.descripcion).trim() && c.descripcion !== l.descripcion) cambios.descripcion = String(c.descripcion).trim();
       if (c.detalle_tecnico != null && String(c.detalle_tecnico).trim() !== String(l.detalle_tecnico || '').trim()) cambios.detalle_tecnico = String(c.detalle_tecnico).trim() || null;
       if (c.dto_linea_pct != null && Math.max(0, Math.min(100, num(c.dto_linea_pct) || 0)) !== Number(l.dto_linea_pct || 0)) cambios.dto_linea_pct = Math.max(0, Math.min(100, num(c.dto_linea_pct) || 0));
       if (c.precio_coste != null) { const pc = String(c.precio_coste).trim() === '' ? null : num(c.precio_coste); if (pc !== (l.precio_coste == null ? null : Number(l.precio_coste))) cambios.precio_coste = pc; }
       if (c.origen_inputs) cambios.origen_inputs = c.origen_inputs;
+      // Precio nuevo en una línea con incremento oculto: lo escrito es el precio SIN él;
+      // la línea se guarda sin su apunte y el servidor le vuelve a poner el incremento al sumar.
+      if (cambios.precio_tarifa != null && incrementoLinea(l)) { const oi = Object.assign({}, c.origen_inputs || l.origen_inputs); delete oi.incremento; cambios.origen_inputs = oi; }
       // Una línea «pendiente de confirmar» (el motor no tenía precio) queda
       // confirmada en cuanto la persona le pone precio o coste (Enzo, 4-11-2026).
       const precioFinal = cambios.precio_tarifa != null ? cambios.precio_tarifa : Number(l.precio_tarifa) || 0;
@@ -12633,11 +12732,18 @@ A.presuGuardarCambios = async (comoNuevo) => {
             propuesto_ref: l.producto_ref || l.descripcion,
             elegido_ref: cambios.descripcion || l.producto_ref || l.descripcion,
             motivo: [cambios.cantidad != null ? 'cantidad ' + l.cantidad + ' → ' + cambios.cantidad : '',
-                     cambios.precio_tarifa != null ? 'precio ' + l.precio_tarifa + ' → ' + cambios.precio_tarifa : '']
+                     cambios.precio_tarifa != null ? 'precio ' + precioSinIncremento(l) + ' → ' + cambios.precio_tarifa : '']
               .filter(Boolean).join(' · ') || 'texto corregido',
           });
         } catch (err) { registrarError('apuntarCorreccion', err); }
       }
+    }
+
+    // 2b · el orden nuevo, si se ha movido alguna (2-12-2026): las que quedan, numeradas
+    // como se ven. Las que se añaden ahora las pone el servidor detrás.
+    if (Array.isArray(e.orden) && e.orden.length) {
+      const vivas = presuEditLineas(v.datos, e).filter((l) => !e.quitadas.includes(l.id));
+      for (let i = 0; i < vivas.length; i++) if (Number(vivas[i].orden) !== i + 1) await visitasDB.guardarLineaPresupuesto(vivas[i].id, { orden: i + 1 });
     }
 
     // 3 · las que se añaden: las pone el servidor (recargo del catálogo) al sumar
@@ -12649,7 +12755,7 @@ A.presuGuardarCambios = async (comoNuevo) => {
     }));
 
     // 4 · que el servidor vuelva a sumar
-    const rc = await visitasDB.recalcularPresupuesto(v.datos.id, e.dto, nuevas);
+    const rc = await visitasDB.recalcularPresupuesto(v.datos.id, e.dto, nuevas, presuEditConIncremento(v.datos) ? Number(e.inc) || 0 : undefined);
     if (rc && rc.catalogados) toast(rc.catalogados === 1 ? 'Producto nuevo guardado en el catálogo propio.' : rc.catalogados + ' productos nuevos guardados en el catálogo propio.');
     V.presuEdit = null;
     V.presuLista.cargado = false; A.cargarPresupuestos();
@@ -12678,23 +12784,25 @@ function previaEditHTML(d) {
   const e = V.presuEdit; if (!e) return '';
   const num = (v) => Number(String(v == null ? '' : v).replace(',', '.')) || 0;
   let bruto = 0, coste = 0, sinCoste = 0;
+  // El incremento oculto sube cada precio al céntimo, como hará el servidor al guardar.
+  const inc = presuEditConIncremento(d) ? Number(e.inc) || 0 : 0, conInc = (x) => (inc > 0 ? Math.round(x * (100 + inc)) / 100 : x);
   (d.lineas || []).forEach((l) => {
     if (e.quitadas.includes(l.id)) return;
     const c = e.cambios[l.id] || {};
-    const cant = num(c.cantidad != null ? c.cantidad : l.cantidad), precio = num(c.precio_tarifa != null ? c.precio_tarifa : l.precio_tarifa);
+    const cant = num(c.cantidad != null ? c.cantidad : l.cantidad), precio = presuEditConIncremento(d) ? conInc(num(c.precio_tarifa != null ? c.precio_tarifa : precioSinIncremento(l))) : num(c.precio_tarifa != null ? c.precio_tarifa : l.precio_tarifa);
     const dtoL = num(c.dto_linea_pct != null ? c.dto_linea_pct : l.dto_linea_pct);
     bruto += cant * precio * (1 - dtoL / 100);
     const cRaw = c.precio_coste != null ? c.precio_coste : l.precio_coste;
     if (cRaw == null || String(cRaw).trim() === '') sinCoste++; else coste += cant * num(cRaw);
   });
   (e.nuevas || []).forEach((n) => {
-    if (n.producto_ref && !n.libre && n.prod) { const np = nuevaPrecios(n, d.categoria); if (!(np.venta > 0)) return; bruto += num(n.cantidad || 1) * np.venta; coste += num(n.cantidad || 1) * np.coste; return; }
-    if (!(num(n.precio_tarifa) > 0)) return; bruto += num(n.cantidad || 1) * num(n.precio_tarifa); if (String(n.precio_coste == null ? '' : n.precio_coste).trim()) coste += num(n.cantidad || 1) * num(n.precio_coste); else sinCoste++; });
+    if (n.producto_ref && !n.libre && n.prod) { const np = nuevaPrecios(n, d.categoria); if (!(np.venta > 0)) return; bruto += num(n.cantidad || 1) * conInc(np.venta); coste += num(n.cantidad || 1) * np.coste; return; }
+    if (!(num(n.precio_tarifa) > 0)) return; bruto += num(n.cantidad || 1) * conInc(num(n.precio_tarifa)); if (String(n.precio_coste == null ? '' : n.precio_coste).trim()) coste += num(n.cantidad || 1) * num(n.precio_coste); else sinCoste++; });
   bruto = Math.round(bruto * 100) / 100; coste = Math.round(coste * 100) / 100;
   const total = Math.round(bruto * (1 - num(e.dto) / 100) * 100) / 100;
   return `<div class="row" style="justify-content:space-between;margin-top:12px">
       <span class="sub">Total sin IVA con estos cambios</span><span class="num" style="font-size:18px">${eur(total)}</span>
-    </div>${num(e.dto) ? `<div class="tiny" style="text-align:right">Con −${esc(String(e.dto))} % al pie (${eur(bruto)} antes)</div>` : ''}
+    </div>${num(e.dto) ? `<div class="tiny" style="text-align:right">Con −${esc(String(e.dto))} % al pie (${eur(bruto)} antes)</div>` : ''}${inc > 0 ? `<div class="tiny" style="text-align:right">Interno · lleva +${esc(String(inc).replace('.', ','))} % oculto en todas las partidas</div>` : ''}
     ${costeMargenHTML(coste, total, sinCoste, bruto, d.categoria)}`;
 }
 function refrescarPreviaEdit() {
@@ -12704,24 +12812,27 @@ function refrescarPreviaEdit() {
 }
 function presuLineasEditHTML(d) {
   const e = V.presuEdit;
-  const lineas = (d.lineas || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0));
-  return `${lineas.map((l) => {
+  // Por bloques y en su orden, como sale en el PDF; con flechas para moverlas (2-12-2026).
+  const lineas = presuEditLineas(d, e), bloques = lineasPorSeccion(lineas);
+  return `${lineas.map((l, n) => {
     const c = e.cambios[l.id] || {}, fuera = e.quitadas.includes(l.id);
-    return `<div style="padding:11px 0;border-bottom:1px solid var(--l1);${fuera ? 'opacity:.45' : ''}">
+    const b = bloques.find((x) => x.lineas.includes(l)), bi = bloques.indexOf(b), li = b.lineas.indexOf(l);
+    return `${bloques.length > 1 && li === 0 ? `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;margin-top:${n ? 18 : 4}px"><div class="lbl" style="font-size:11px">${esc(b.nombre)}</div><span class="tiny" style="flex:none">${flechasMoverHTML('presuEditMoverSeccion', 'data-sec="' + esc(b.nombre) + '"', bi > 0, bi < bloques.length - 1, 'Mover el bloque')}</span></div>` : ''}<div style="padding:11px 0;border-bottom:1px solid var(--l1);${fuera ? 'opacity:.45' : ''}">
       <input class="inp" data-f="presuLinea" data-id="${l.id}" data-k="descripcion" value="${esc(c.descripcion != null ? c.descripcion : l.descripcion)}" style="padding:9px 11px;font-size:14px" ${fuera ? 'disabled' : ''}>
       <textarea class="inp" data-f="presuLinea" data-id="${l.id}" data-k="detalle_tecnico" rows="2" placeholder="Descripción larga para el cliente (opcional)" style="margin-top:6px;padding:8px 11px;font-size:13px" ${fuera ? 'disabled' : ''}>${esc(c.detalle_tecnico != null ? c.detalle_tecnico : (l.detalle_tecnico || ''))}</textarea>
       <div class="row g8" style="margin-top:7px;align-items:center;flex-wrap:wrap">
         <input class="inp" data-f="presuLinea" data-id="${l.id}" data-k="cantidad" value="${esc(String(c.cantidad != null ? c.cantidad : l.cantidad))}" inputmode="decimal" style="width:74px;padding:8px;text-align:center" ${fuera ? 'disabled' : ''}>
         <span class="tiny">${esc(l.unidad || 'ud')} ×</span>
-        <input class="inp" data-f="presuLinea" data-id="${l.id}" data-k="precio_tarifa" value="${esc(String(c.precio_tarifa != null ? c.precio_tarifa : l.precio_tarifa))}" inputmode="decimal" style="width:96px;padding:8px;text-align:right" ${fuera ? 'disabled' : ''}>
+        <input class="inp" data-f="presuLinea" data-id="${l.id}" data-k="precio_tarifa" value="${esc(String(c.precio_tarifa != null ? c.precio_tarifa : precioSinIncremento(l)))}" inputmode="decimal" style="width:96px;padding:8px;text-align:right" ${fuera ? 'disabled' : ''}>
         <span class="tiny">€ · dto</span>
         <input class="inp" data-f="presuLinea" data-id="${l.id}" data-k="dto_linea_pct" value="${esc(String(c.dto_linea_pct != null ? c.dto_linea_pct : (l.dto_linea_pct || 0)))}" inputmode="decimal" style="width:60px;padding:8px;text-align:right" ${fuera ? 'disabled' : ''}>
         <span class="tiny">%</span>
         <div class="grow"></div>
+        ${b.lineas.length > 1 ? `<span class="tiny" style="flex:none">${flechasMoverHTML('presuEditMover', 'data-id="' + l.id + '"', li > 0, li < b.lineas.length - 1)}</span>` : ''}
         <span class="tiny" data-a="presuQuitarLinea" data-id="${l.id}" style="cursor:pointer;color:${fuera ? 'var(--verde-o)' : 'var(--rojo)'}">${fuera ? 'Recuperar' : 'Quitar'}</span>
       </div>
       ${veMargenPresu(d.categoria) ? (() => { const coste = c.precio_coste != null ? c.precio_coste : (l.precio_coste == null ? '' : l.precio_coste);
-        const precio = Number(String(c.precio_tarifa != null ? c.precio_tarifa : l.precio_tarifa).replace(',', '.')) || 0, cNum = Number(String(coste).replace(',', '.'));
+        const precio = Number(String(c.precio_tarifa != null ? c.precio_tarifa : precioSinIncremento(l)).replace(',', '.')) || 0, cNum = Number(String(coste).replace(',', '.'));
         const margen = coste !== '' && precio > 0 ? Math.round((1 - cNum / precio) * 1000) / 10 : '';
         return `<div class="row g8" style="margin-top:7px;align-items:center;flex-wrap:wrap">
         <span class="tiny" style="color:var(--t2)">Interno · coste</span>
@@ -12776,7 +12887,12 @@ function presuLineasEditHTML(d) {
   </div>
   <div class="dash" data-a="presuLineaNueva" style="margin-top:12px;display:block">+ Añadir una línea a mano</div>
 
-  <div class="row g8" style="align-items:center;margin-top:16px">
+  ${presuEditConIncremento(d) ? `<div class="row g8" style="align-items:center;margin-top:16px">
+    <span class="sub grow">Incremento oculto<span class="tiny" style="display:block;margin-top:1px">Sube todas las partidas al guardar. El cliente no lo ve en ningún sitio. Los precios de arriba van sin él.</span></span>
+    <input class="inp" data-f="presuEditInc" value="${esc(String(e.inc || 0))}" inputmode="decimal" style="width:76px;padding:8px 10px;text-align:right">
+    <span class="sub">%</span>
+  </div>` : ''}
+  <div class="row g8" style="align-items:center;margin-top:${presuEditConIncremento(d) ? 10 : 16}px">
     <span class="sub grow">Descuento al pie</span>
     <input class="inp" data-f="presuEditDto" value="${esc(String(e.dto))}" inputmode="decimal" style="width:76px;padding:8px 10px;text-align:right">
     <span class="sub">%</span>
@@ -17176,6 +17292,10 @@ document.addEventListener('click', (e) => {
   if (a === 'presuAnadirConjunto') return A.presuAnadirConjunto(d.id);
   if (a === 'presuQuitarExtra') return A.presuQuitarExtra(d.i);
   if (a === 'presuQuitarCalculada') return A.presuQuitarCalculada(d.clave, d.n);
+  if (a === 'presuMover') return A.presuMover(d.n, d.dir);
+  if (a === 'presuMoverSeccion') return A.presuMoverSeccion(d.sec, d.dir);
+  if (a === 'presuEditMover') return A.presuEditMover(d.id, d.dir);
+  if (a === 'presuEditMoverSeccion') return A.presuEditMoverSeccion(d.sec, d.dir);
   if (a === 'presuAjustarAbrir') return A.presuAjustarAbrir(d.clave);
   if (a === 'presuEnviarAbrir') { e.stopPropagation(); return A.presuEnviarAbrir(); }
   if (a === 'presuEnviarToggle') return A.presuEnviarToggle(d.id);
@@ -17665,6 +17785,7 @@ document.addEventListener('input', (e) => {
   if (f === 'presuNueva') { A.presuNuevaCampo(t.dataset.i, t.dataset.k, t.value); refrescarPreviaEdit(); return; }
   if (f === 'presuEditTexto') { A.presuEditTexto(t.value); return; }
   if (f === 'presuEditDto') { A.presuEditDto(t.value); refrescarPreviaEdit(); return; }
+  if (f === 'presuEditInc') { A.presuEditInc(t.value); refrescarPreviaEdit(); return; }
   if (f === 'presuCampo') {
     const k = t.dataset.k;
     if (['equipos', 'circuitos', 'retirar', 'retirar_ext'].includes(k)) t.value = t.value.replace(/\D/g, '').slice(0, 2);

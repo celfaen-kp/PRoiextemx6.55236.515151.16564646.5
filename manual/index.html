@@ -613,10 +613,11 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 <ul>
   <li><b>Editar</b> cualquier línea: concepto, descripción larga, cantidad, precio, descuento y, para quien ve costes, el coste y el margen. El motor respeta el retoque si vuelves a calcular.</li>
   <li><b>Quitar</b> una línea que propuso la app: queda en una lista abajo, <i>Quitadas de este presupuesto</i>, de donde se recupera. Una línea <i>añadida a mano</i> se quita del todo: para volver a tenerla se añade otra vez del catálogo.</li>
+  <li><b>Mover</b> una línea con las flechas <span class="btn gris">▲</span> <span class="btn gris">▼</span>: sube o baja un puesto dentro de su bloque (Equipos, Instalación…). Con más de un bloque, cada uno lleva sus flechas para moverlo entero. El orden que dejes es el del PDF, el de la página del cliente y el de Teamleader, y se mantiene si vuelves a calcular; lo que añadas después entra detrás.</li>
   <li><b>Añadir del catálogo</b>: el buscador encuentra por palabras en cualquier orden («arotherm 8») o por referencia, sin que importen los acentos, las mayúsculas, los espacios ni los guiones («bateria» encuentra «Batería»; «powerwall3», «Powerwall 3»). Lo que no exista se crea ahí mismo como producto nuevo y queda en el catálogo para la próxima vez. Los equipos que la tarifa vende <b>por conjunto</b> salen los primeros, con el rótulo «Conjunto»: se buscan por el modelo del conjunto (por ejemplo «MTJU-71(24)N8Q-1») o por cualquiera de sus unidades y, al tocarlos, entran la interior y la exterior de una vez, cada una en su línea y con su precio. Están los Midea 1x1 domésticos (Zenith, Solstice, Breezeless E y consola), los conductos A7 hasta 7,1 kW y los cassettes con su panel. Quien ve costes tiene, en cada resultado, el <b>coste y el margen</b> que saldrán en ese presupuesto.</li>
   <li><b>Nota para el cliente</b> (opcional), antes de guardar: observaciones, plazos, lo que no incluye… Sale al final del PDF, debajo del total, y en la página donde el cliente lo acepta.</li>
   <li><b>Descuento al pie</b>, en tanto por ciento, y <span class="btn gris">Aplicar</span>. Las partidas no cambian: el descuento se ve abajo, restado de la suma, también en el PDF y en la página que ve el cliente (suma, descuento y total).</li>
-  <li><b>Incremento oculto</b>, en tanto por ciento, y <span class="btn gris">Aplicar</span>: sube el precio de todas las partidas. El cliente no lo ve en ningún sitio (ni en el PDF, ni en su página, ni en Teamleader): solo ve los precios ya subidos. Por dentro, la app recuerda cuánto es y lo enseña junto al margen. Sirve, por ejemplo, para dejar sitio a un descuento.</li>
+  <li><b>Incremento oculto</b>, en tanto por ciento, y <span class="btn gris">Aplicar</span>: sube el precio de todas las partidas. El cliente no lo ve en ningún sitio (ni en el PDF, ni en su página, ni en Teamleader): solo ve los precios ya subidos. Por dentro, la app recuerda cuánto es y lo enseña junto al margen. Sirve, por ejemplo, para dejar sitio a un descuento. También está al <b>modificar un presupuesto guardado</b>, encima del descuento al pie: ahí se pone, se cambia o se quita (con 0), y los precios de las líneas se ven y se escriben sin el incremento; al guardar, la app lo aplica a todas. En las ofertas hechas en Teamleader no está.</li>
   <li>Debajo del total, <b>coste, beneficio y margen</b>: lo ven presupuestos y Administración, nunca el cliente.</li>
 </ul>
 <h4>Fotovoltaica: varias opciones para el mismo cliente</h4>
@@ -662,6 +663,20 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li>Lo que se retocó a mano <b>después</b> de guardarlo no se arrastra al recalcular: hay que volver a hacerlo.</li>
     </ul>
     <div class="nota">Vale para los presupuestos sin visita guardados desde la versión 34.3, que es cuando la app empezó a apuntar sus datos, y para todos los hechos desde una visita. Los anteriores sin visita se siguen modificando línea a línea.</div>
+  </div>
+</div>
+
+<h4>Cambiar el orden de las líneas</h4>
+<div class="pantalla">
+  <img src="img/pres-presu-mover.png" alt="Flechas para subir y bajar las líneas de un presupuesto guardado">
+  <div class="txt">
+    <p>En <span class="btn gris">Modificar</span>, las líneas salen por bloques, en el mismo orden que el PDF, y cada una lleva sus flechas <span class="btn gris">▲</span> <span class="btn gris">▼</span>:</p>
+    <ul>
+      <li>Una línea sube o baja <b>dentro de su bloque</b>; la flecha que no se puede usar sale apagada.</li>
+      <li>Con más de un bloque, <b>Mover el bloque</b> lo sube o lo baja entero, con todas sus líneas.</li>
+      <li>No cambia nada hasta que pulsas <span class="btn verde">Guardar cambios</span> (o «Guardar como presupuesto nuevo»). Los importes no cambian con el orden.</li>
+      <li>Si la oferta ya está en Teamleader, se actualiza allí con el orden nuevo. Si el presupuesto ya se le envió al cliente, su página lo enseña con el orden nuevo; el PDF que ya tiene, no.</li>
+    </ul>
   </div>
 </div>
 
@@ -1020,7 +1035,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 35.4 (2-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 35.5 (2-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

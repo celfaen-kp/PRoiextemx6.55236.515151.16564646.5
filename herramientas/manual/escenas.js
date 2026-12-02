@@ -334,6 +334,7 @@
       V.presuVer = { id: 'q2', cargando: false, error: null, facturas: [], datos: Object.assign({}, PRESU_REVISADO, { estado: 'enviado', enviado_cliente_at: iso(3, 10), enviado_cliente_por: 'e5', enviado_correo_at: iso(3, 10), enviado_correo_a: 'familia.gil@correo.es',
         comentario_cliente: 'Nos gusta, pero queremos añadir un split más en el despacho y quitar el del dormitorio pequeño.', comentario_cliente_tipo: 'modificacion', comentario_cliente_at: iso(0, 9) }) };
       window.__scrollTxt = 'El cliente pide cambios'; },
+    'pres-presu-mover': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); window.__scrollTxt = 'Mover el bloque'; },
     'pres-presu-guardar-nuevo': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); window.__scrollTxt = 'Descuento al pie'; },
     'pres-facturas': () => { base('u5'); V.view = 'facturas'; },
     // Informes: dos años de facturas inventadas (siempre las mismas), para que la gráfica tenga qué enseñar.

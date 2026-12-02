@@ -457,6 +457,7 @@ export async function presupuestarVisita(visitaId, categoria, opciones) {
     lineas_extra: o.lineasExtra && o.lineasExtra.length ? o.lineasExtra : undefined,
     lineas_quitar: o.lineasQuitar && o.lineasQuitar.length ? o.lineasQuitar : undefined,
     lineas_ajustar: o.lineasAjustar && o.lineasAjustar.length ? o.lineasAjustar : undefined,
+    lineas_orden: o.lineasOrden && o.lineasOrden.length ? o.lineasOrden : undefined,   // el orden elegido en pantalla (2-12-2026)
     // Otra opción del mismo presupuesto (otra marca de inversor): los datos de
     // la ficha con el cambio encima, sin tocar la ficha. Y un título que la
     // distinga en la lista y en Teamleader.
@@ -491,6 +492,7 @@ export async function presupuestarSuelto(categoria, datos, opciones) {
     lineas_extra: o.lineasExtra && o.lineasExtra.length ? o.lineasExtra : undefined,
     lineas_quitar: o.lineasQuitar && o.lineasQuitar.length ? o.lineasQuitar : undefined,
     lineas_ajustar: o.lineasAjustar && o.lineasAjustar.length ? o.lineasAjustar : undefined,
+    lineas_orden: o.lineasOrden && o.lineasOrden.length ? o.lineasOrden : undefined,   // el orden elegido en pantalla (2-12-2026)
     // Libre (6-11-2026): sin motor, se monta de cero con las líneas extra.
     libre: o.libre === true ? true : undefined,
     // Etapa 110 (13-11-2026): el tipo escrito de un «otro» y la nota para el cliente.
@@ -691,10 +693,12 @@ export async function borrarLineaPresupuesto(id) {
   return unwrap(await supabase.from('presupuesto_lineas').delete().eq('id', id));
 }
 
-export async function recalcularPresupuesto(presupuestoId, dtoGlobalPct, lineasNuevas) {
+export async function recalcularPresupuesto(presupuestoId, dtoGlobalPct, lineasNuevas, incrementoPct) {
   return invocar('presupuestar', {
     presupuesto_id: presupuestoId, recalcular: true,
     dto_global_pct: dtoGlobalPct == null ? undefined : dtoGlobalPct,
+    // El incremento oculto al modificar uno guardado (2-12-2026): 0 lo quita; sin dato, no se toca.
+    incremento_pct: incrementoPct == null ? undefined : Number(incrementoPct) || 0,
     // Líneas nuevas al modificar (6-11-2026): el servidor las pone con el
     // recargo del catálogo y las suma con las demás.
     lineas_nuevas: lineasNuevas && lineasNuevas.length ? lineasNuevas : undefined,

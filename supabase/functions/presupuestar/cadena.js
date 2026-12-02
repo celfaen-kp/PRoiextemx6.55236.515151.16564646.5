@@ -109,6 +109,47 @@ export function precioIncrementado(precio, pct) {
 }
 
 /**
+ * El incremento oculto en una línea YA guardada (al modificar un presupuesto,
+ * 2-12-2026). La línea vuelve a su precio de antes del incremento (el que guarda
+ * en origen_inputs.incremento; si no llevaba, el suyo) y se le pone el nuevo;
+ * con 0 se le quita. Devuelve lo que hay que guardar ({ precio_tarifa,
+ * origen_inputs }) o null si la línea ya está como tiene que estar.
+ */
+export function incrementoEnGuardada(linea, pct) {
+  const inc = incrementoValido(pct);
+  const oi = linea && linea.origen_inputs && typeof linea.origen_inputs === 'object' && !Array.isArray(linea.origen_inputs) ? linea.origen_inputs : null;
+  const ant = oi && oi.incremento && Number(oi.incremento.pct) > 0 && oi.incremento.base != null ? oi.incremento : null;
+  if (!ant && !(inc > 0)) return null;
+  const base = ant ? Number(ant.base) || 0 : Number(linea.precio_tarifa) || 0;
+  const precio = inc > 0 ? precioIncrementado(base, inc) : base;
+  if (ant && Number(ant.pct) === inc && Number(linea.precio_tarifa) === precio) return null;
+  const nuevo = Object.assign({}, oi || {});
+  if (inc > 0) nuevo.incremento = { pct: inc, base }; else delete nuevo.incremento;
+  return { precio_tarifa: precio, origen_inputs: Object.keys(nuevo).length ? nuevo : null };
+}
+
+/**
+ * El orden que eligió la persona (Enzo, 2-12-2026): «quiero poder mover de lugar
+ * las partidas, subir o bajar de renglón». `orden` es la lista de claves de línea
+ * tal como las dejó en pantalla. Una línea que está en la lista va a su sitio;
+ * una que no está (la añadió después, o el motor la propone ahora con otro
+ * texto) se queda detrás de la línea que tenía delante, como saldría sin tocar
+ * nada. Dos líneas con la misma clave conservan el orden en que venían.
+ */
+export function ordenarLineas(lineas, orden, claveDe) {
+  const lista = Array.isArray(orden) ? orden.map((k) => String(k == null ? '' : k)) : [];
+  if (!Array.isArray(lineas) || !lista.length) return lineas;
+  const pos = new Map();
+  lista.forEach((k, i) => { if (!pos.has(k)) pos.set(k, i); });
+  let ancla = -1;
+  return lineas.map((l, i) => {
+    const k = String(claveDe(l)), esta = pos.has(k);
+    if (esta) ancla = pos.get(k);
+    return { l, r: ancla, s: esta ? 0 : 1, i };
+  }).sort((a, b) => a.r - b.r || a.s - b.s || a.i - b.i).map((x) => x.l);
+}
+
+/**
  * Lo que cuesta el presupuesto a Sysefen: suma de cantidad × precio_coste de
  * cada línea, al céntimo. Una línea sin coste conocido (precio_coste nulo:
  * la puso la persona a mano) no suma y se dice cuántas hay, para que el margen
