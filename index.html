@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.5'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.6'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -8422,6 +8422,7 @@ function marcaBaseFV() {
 /** La batería con la que se calcula sin opción: la del suelto o la de la ficha. */
 function bateriaBaseFV() {
   if (enSuelto()) { const f = V.suelto; const kwh = Number(String(f.bateria || '').replace(',', '.')) || 0; const solo = !!f.solo_bateria;
+    if (f.aislada) return { con: false, marca: '', kwh: 0 };   // aislada: su batería de 48 V va aparte
     if (f.solo_paneles && !solo) return { con: false, marca: '', kwh: 0 };   // solo paneles: sin batería
     return { con: solo || kwh > 0, marca: f.bateria_marca || (solo ? (((BATERIAS_DE[f.inversor] || BATERIAS_DE.fronius)[0] || [''])[0]) : ''), kwh }; }
   const f = fichaVisitaActual('solar'); const d = (f && f.datos) || {};
@@ -8431,16 +8432,18 @@ function bateriaBaseFV() {
 }
 /** ¿Se está presupuestando solo la batería? (Enzo, 24-11-2026): lo dice el presupuesto sin visita o la ficha. */
 function soloBateriaFV() {
-  if (enSuelto()) return !!(V.suelto && V.suelto.solo_bateria);
+  if (enSuelto()) return !!(V.suelto && V.suelto.solo_bateria && !V.suelto.aislada);
   const f = fichaVisitaActual('solar');
   return !!(f && f.datos && f.datos.solo_bateria === true);
 }
 /** ¿Se añaden paneles a una instalación que ya existe? (Enzo, 26-11-2026): lo dice el presupuesto sin visita o la ficha. */
 function soloPanelesFV() {
-  if (enSuelto()) return !!(V.suelto && V.suelto.solo_paneles);
+  if (enSuelto()) return !!(V.suelto && V.suelto.solo_paneles && !V.suelto.aislada);
   const f = fichaVisitaActual('solar');
   return !!(f && f.datos && f.datos.solo_paneles === true);
 }
+/** ¿Es una fotovoltaica aislada? (Enzo, 2-12-2026): por ahora solo desde el presupuesto sin visita. */
+function aisladaFV() { return enSuelto() && !!(V.suelto && V.suelto.aislada); }
 /** Los datos con la opción encima. La batería se adapta a la marca, como en el suelto. */
 /** Dónde viven las opciones de fotovoltaica ahora mismo: en el presupuesto
  *  principal si es FV, o en la ficha FV del conjunto (Enzo, 21-10-2026). */
@@ -8611,6 +8614,8 @@ function opcionesMarcaHTML() {
   const t = fvObjetivo(); if (!t) return '';
   // Solo paneles: no hay marca de inversor ni batería que elegir.
   if (soloPanelesFV() && !soloBateriaFV()) return '';
+  // Aislada: el inversor, el regulador y la batería se eligen en el formulario.
+  if (aisladaFV()) return '';
   const p = t.holder;
   const actual = (p.opcion && p.opcion.inversor_marca) || marcaBaseFV();
   return `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(var(--tinta-rgb),.045)">
@@ -11220,6 +11225,9 @@ const presuNuevoVacio = () => ({
   // existe; salen los paneles, su estructura, el montaje y el pequeño material de
   // conexión. jornadas_amp: los días de montaje a mano (vacío = uno por cada 8 paneles).
   solo_paneles: false, jornadas_amp: '',
+  // fotovoltaica aislada (Enzo, 2-12-2026): inversor Victron, regulador MPPT, batería de 48 V
+  // (módulos) y grupo electrógeno; ais_dias: jornadas de los equipos a mano (vacío = regla).
+  aislada: false, ais_inversor: '', ais_mppt: 'SCC145120512', ais_bateria: 'FV-BYD-PREMIUM-LVL-15.4', ais_bateria_uds: '', ais_grupo: '', ais_dias: '',
   // presupuestador FV v2 (Ramón, 12-10-2026): sin paneles ni kWp, el
   // dimensionado sale del consumo anual o de la factura mensual.
   consumo: '', factura: '', factura_rango: '', orientacion: 'vertical', km: '', cee: false, cee_h: '', horas_elev: '',
@@ -11241,6 +11249,13 @@ const BATERIAS_DE = {
   deye: [['weco', 'WECO'], ['deye', 'Deye']],   // híbrido de Rebacas: sus baterías, del catálogo (etapa72)
   huawei: [['huawei', 'Huawei LUNA2000']],      // de BayWa: módulos LUNA2000-S1 del catálogo (etapa122)
 };
+// Fotovoltaica aislada (2-12-2026): lo que se puede elegir. Son las referencias de
+// supabase/functions/presupuestar/aislada.js (una prueba comprueba que coinciden).
+const AISLADA_INVERSORES = [['SY-INVERSOR-VICTRON-MULTIPLUS-I-6B1A', 'MultiPlus-II 5 kVA', 5000], ['PMP483105000', 'MultiPlus-II 10 kVA', 10000], ['QUA481030010', 'Quattro 10 kVA', 10000],
+  ['FV-VICTRON-MULTIPLUS-II-48-15000', 'MultiPlus-II 15 kVA', 15000], ['PMC483200400', 'MultiPlus 20 kVA', 20000]];
+const AISLADA_MPPT = [['SCC145120512', 'MPPT RS 450/200'], ['SCC125110412', 'MPPT 250/100']];
+const AISLADA_BATERIAS = [['FV-BYD-PREMIUM-LVL-15.4', 'BYD LVL 15.4', 15.36], ['FV-BYD-PREMIUM-LVS-4.0', 'BYD LVS 4.0', 4]];
+const AISLADA_GRUPOS = [['', 'Sin grupo'], ['AGWF-22M', 'Monofásico · AGWF-22MI'], ['ALF-1002-07', 'Trifásico · AGWB-35TI']];
 // Las baterías que no pone el motor por kWh: se elige el modelo del catálogo.
 const BATERIAS_DE_CATALOGO = ['weco', 'deye', 'huawei'];
 
@@ -11252,10 +11267,12 @@ const BATERIAS_DE_CATALOGO = ['weco', 'deye', 'huawei'];
 function datosDelSuelto(f) {
   const num = (v) => Number(String(v == null ? '' : v).replace(',', '.')) || 0;
   if (f.cat === 'solar') {
-    const solo = !!f.solo_bateria;
+    // Aislada (2-12-2026): alcance aparte; ni solo batería ni solo paneles, y sin la batería de red.
+    const ais = !!f.aislada;
+    const solo = !ais && !!f.solo_bateria;
     // Solo paneles sin batería: lo que hubiera escrito de batería no cuenta.
-    const soloPan = !!f.solo_paneles;
-    const conBateria = solo || (!soloPan && num(f.bateria) > 0);
+    const soloPan = !ais && !!f.solo_paneles;
+    const conBateria = !ais && (solo || (!soloPan && num(f.bateria) > 0));
     const n = Math.max(0, Math.min(400, Number(f.paneles) || 0));
     // Las filas: tantas de «por fila» como quepan y una con el resto. Sin
     // dato, no se mandan y el motor reparte con su valor por defecto.
@@ -11279,11 +11296,18 @@ function datosDelSuelto(f) {
       certificado_energetico: true,   // va siempre (19-11-2026)
       cee_desplaz_h: num(f.cee_h),
       horas_elevador: num(f.horas_elev),
-      baterias: conBateria ? 'si' : (f.bateria_futuro && !soloPan ? 'dejar_preparado' : 'no'),
-      baterias_kwh: conBateria || !soloPan ? num(f.bateria) : 0,
+      baterias: conBateria ? 'si' : (f.bateria_futuro && !soloPan && !ais ? 'dejar_preparado' : 'no'),
+      baterias_kwh: !ais && (conBateria || !soloPan) ? num(f.bateria) : 0,
       solo_bateria: solo,
       solo_paneles: soloPan,
-      jornadas_montaje: soloPan ? num(f.jornadas_amp) : 0,
+      jornadas_montaje: soloPan || ais ? num(f.jornadas_amp) : 0,
+      aislada: ais,
+      aislada_inversor_ref: ais ? String(f.ais_inversor || '') : '',
+      aislada_mppt_ref: ais ? String(f.ais_mppt || AISLADA_MPPT[0][0]) : '',
+      aislada_bateria_ref: ais ? String(f.ais_bateria || AISLADA_BATERIAS[0][0]) : '',
+      aislada_bateria_uds: ais ? Math.max(0, Math.round(num(f.ais_bateria_uds))) : 0,
+      aislada_grupo_ref: ais ? String(f.ais_grupo || '') : '',
+      aislada_dias_equipos: ais ? num(f.ais_dias) : 0,
       // En solo batería la marca va siempre: la elegida o la primera que va con ese inversor.
       bateria_marca: conBateria ? (f.bateria_marca || (solo ? (((BATERIAS_DE[f.inversor] || BATERIAS_DE.fronius)[0] || [''])[0]) : '')) : '',
       backup: conBateria && !!f.backup,
@@ -11485,7 +11509,8 @@ A.presuSueltoChip = (k, v) => {
   if (k === 'libre') { V.suelto.libre = v === '1'; V.presu.datos = null; V.presu.cat = null; V.presu.extra = []; V.presu.quitadas = []; V.presu.ajustes = {}; V.presu.guardado = null; render(); return; }
   // Alcance en fotovoltaica (26-11-2026): instalación completa o, en una que ya
   // existe, solo batería, solo paneles o las dos cosas.
-  if (k === 'alcance') { V.suelto.solo_bateria = v === 'bateria' || v === 'bateria_paneles'; V.suelto.solo_paneles = v === 'paneles' || v === 'bateria_paneles'; render(); return; }
+  // «Aislada» (2-12-2026): instalación nueva sin red, con inversor Victron, regulador y batería de 48 V.
+  if (k === 'alcance') { V.suelto.aislada = v === 'aislada'; V.suelto.solo_bateria = v === 'bateria' || v === 'bateria_paneles'; V.suelto.solo_paneles = v === 'paneles' || v === 'bateria_paneles'; render(); return; }
   // Los chips de sí/no mandan '' para apagarse y '1' para encenderse.
   V.suelto[k] = v === '' ? false : (/^\d+$/.test(String(v)) && k !== 'cat' ? Number(v) : v);
   if (['sustituye', 'apoyo', 'limpieza', 'backup', 'recuperar', 'solo_bateria'].includes(k)) V.suelto[k] = v !== '';
@@ -12335,6 +12360,72 @@ function camposAeroHTML(f) {
       <div class="tiny" style="margin-top:8px">La máquina sale de la tarifa Vaillant por potencia; si quieres otra marca, la añades del catálogo.</div>`;
 }
 
+/** Fotovoltaica aislada (Enzo, 2-12-2026): los paneles como siempre y, en vez del inversor de
+ *  red, inversor/cargador Victron, regulador MPPT, batería de 48 V y, si se quiere, grupo. */
+function camposAisladaHTML(f, chip) {
+  const num = (v) => Number(String(v == null ? '' : v).replace(',', '.')) || 0;
+  const n = Number(f.paneles) || 0;
+  const tri = f.fases === 'trifasico';
+  const esPlana = ['plana_transitable', 'plana_no_transitable', 'suelo'].includes(f.cubierta);
+  const inv = AISLADA_INVERSORES.find((x) => x[0] === f.ais_inversor) || null;
+  const mpptSel = f.ais_mppt || AISLADA_MPPT[0][0];
+  const bat = AISLADA_BATERIAS.find((x) => x[0] === f.ais_bateria) || AISLADA_BATERIAS[0];
+  const uds = Math.max(0, Math.round(num(f.ais_bateria_uds)));
+  const grupoSel = f.ais_grupo || '';
+  const kva = inv ? inv[2] * (tri ? 3 : 1) / 1000 : 0;
+  const jAuto = n ? Math.max(1, Math.ceil(n / 8)) : 0;
+  const dAuto = 1 + (kva > 10 ? 1 : 0) + (grupoSel ? 1 : 0);
+  const es = (x) => x.toLocaleString('es-ES');
+  return `<div class="tiny" style="margin-top:8px">Instalación sin red: los paneles con su estructura y su montaje, inversor/cargador Victron, regulador MPPT, batería de 48 V, control y protecciones. El reparto de los paneles en serie y en paralelo lo hace el presupuestador según el regulador.</div>
+      <div class="row g8" style="margin-top:16px">
+        <div class="grow"><div class="lbl">Paneles</div>
+          <input class="inp" data-f="presuCampo" data-k="paneles" value="${esc(String(f.paneles))}" inputmode="numeric" placeholder="24" style="margin-top:8px"></div>
+        <div class="grow"><div class="lbl">Paneles por fila</div>
+          <input class="inp" data-f="presuCampo" data-k="por_fila" value="${esc(String(f.por_fila ?? ''))}" inputmode="numeric" placeholder="todos en una" style="margin-top:8px"></div>
+      </div>
+      <div class="tiny" style="margin-top:8px">${n ? 'Son ' + es(Math.round(n * 510) / 1000) + ' kWp, con el panel de 510 Wp del presupuestador.' : 'Pon cuántos paneles lleva.'}</div>
+      <div class="lbl" style="margin:16px 0 8px">Dónde van</div>
+      <div class="wrap">${chip('cubierta', 'teja_arabe', 'Teja')}${chip('cubierta', 'plana_transitable', 'Plana (lastres)')}${chip('cubierta', 'suelo', 'Suelo (lastres)')}${chip('cubierta', 'chapa_sandwich', 'Chapa / sándwich')}${chip('cubierta', 'pergola', 'Pérgola')}</div>
+      <div class="tiny" style="margin-top:8px${f.cubierta === 'chapa_sandwich' || f.cubierta === 'pergola' ? ';color:var(--ambar-o)' : ''}">${f.cubierta === 'chapa_sandwich' || f.cubierta === 'pergola' ? 'Chapa y pérgola no están en el presupuestador nuevo: la estructura sale de las reglas antiguas, pendiente de confirmar.'
+        : esPlana ? 'Lastres de hormigón Sun Ballast, sin perforar. Entran 4 h de elevador para subirlos; se quitan al calcular si no hacen falta.'
+        : 'Estructura coplanar de aluminio: perfiles, presores y anclajes químicos.'}</div>
+      <div class="lbl" style="margin:14px 0 8px">Panel en</div>
+      <div class="wrap">${chip('orientacion', 'vertical', 'Vertical')}${chip('orientacion', 'horizontal', 'Horizontal')}</div>
+
+      <div class="h2" style="margin-top:26px">Equipos</div>
+      <div class="lbl" style="margin:14px 0 8px">La instalación es</div>
+      <div class="wrap">${chip('fases', 'monofasico', 'Monofásica')}${chip('fases', 'trifasico', 'Trifásica')}</div>
+      <div class="lbl" style="margin:16px 0 8px">Inversor Victron</div>
+      <div class="wrap">${AISLADA_INVERSORES.map(([r, t]) => chip('ais_inversor', r, t, f.ais_inversor || '')).join('')}</div>
+      <div class="tiny" style="margin-top:8px${inv ? '' : ';color:var(--ambar-o)'}">${!inv ? 'Elige el inversor: va por la potencia de los consumos de la casa, no por los paneles.'
+        : tri ? 'En trifásico entran 3 iguales, uno por fase: ' + es(kva) + ' kVA en total.' : 'Un inversor/cargador de ' + es(kva) + ' kVA.'}</div>
+      <div class="lbl" style="margin:16px 0 8px">Regulador de los paneles</div>
+      <div class="wrap">${AISLADA_MPPT.map(([r, t]) => chip('ais_mppt', r, t, mpptSel)).join('')}</div>
+      <div class="tiny" style="margin-top:8px">${mpptSel === 'SCC125110412' ? 'Hasta 250 V: strings cortos (5 paneles) y hasta 4 en paralelo. Entran los reguladores que hagan falta.'
+        : 'Hasta 450 V y 4 seguidores: un string por seguidor, de 4 a 9 paneles en serie. Entran los reguladores que hagan falta.'}</div>
+      <div class="lbl" style="margin:16px 0 8px">Batería (48 V)</div>
+      <div class="wrap">${AISLADA_BATERIAS.map(([r, t]) => chip('ais_bateria', r, t, bat[0])).join('')}</div>
+      <div class="row g8" style="margin-top:10px;align-items:center">
+        <input class="inp" data-f="presuCampo" data-k="ais_bateria_uds" value="${esc(String(f.ais_bateria_uds ?? ''))}" inputmode="numeric" placeholder="Módulos" style="width:120px">
+        <div class="tiny grow">${uds ? uds + (uds === 1 ? ' módulo: ' : ' módulos: ') + es(Math.round(uds * bat[2] * 100) / 100) + ' kWh.' : 'Vacío: el mínimo que indican Victron y BYD para ese inversor.'}</div>
+      </div>
+      <div class="tiny" style="margin-top:8px">Con Victron la batería es de 48 V. Entra con su BMU y el cable de comunicación; si pones menos módulos del mínimo de Victron y BYD para el inversor, se sube y se avisa.</div>
+      <div class="lbl" style="margin:16px 0 8px">Grupo electrógeno</div>
+      <div class="wrap">${AISLADA_GRUPOS.map(([r, t]) => chip('ais_grupo', r, t, grupoSel)).join('')}</div>
+
+      <div class="h2" style="margin-top:26px">Días de trabajo</div>
+      <div class="row g8" style="margin-top:14px">
+        <div class="grow"><div class="lbl">Montaje de paneles</div>
+          <input class="inp" data-f="presuCampo" data-k="jornadas_amp" value="${esc(String(f.jornadas_amp ?? ''))}" inputmode="decimal" placeholder="${jAuto ? 'auto: ' + jAuto : 'auto'}" style="margin-top:8px"></div>
+        <div class="grow"><div class="lbl">Instalación de equipos</div>
+          <input class="inp" data-f="presuCampo" data-k="ais_dias" value="${esc(String(f.ais_dias ?? ''))}" inputmode="decimal" placeholder="auto: ${dAuto}" style="margin-top:8px"></div>
+        <div class="grow"><div class="lbl">Horas de elevador</div>
+          <input class="inp" data-f="presuCampo" data-k="horas_elev" value="${esc(String(f.horas_elev ?? ''))}" inputmode="decimal" placeholder="0" style="margin-top:8px"></div>
+      </div>
+      <div class="tiny" style="margin-top:6px">Paneles: una jornada de la pareja por cada 8, a 450 €. Equipos: 1 jornada, más 1 si los inversores pasan de 10 kVA y más 1 si hay grupo, a 880 € (regla provisional). Pon otros días si no son esos (vale 0,5).</div>
+      <div class="tiny" style="margin-top:14px">Entran también el Lynx Distributor y el Power In, el Cerbo GX, los cables de comunicación, un fusible por inversor y por regulador, el pequeño material y «Cableado y protecciones CC-AC», a su precio del catálogo (se cambian en Precios). Sin trámites: añádelos al calcular si hacen falta.</div>`;
+}
+
 /** Fotovoltaica: paneles, inversor, fases y batería. Los kWp salen solos. */
 function camposSolarHTML(f) {
   const n = Number(f.paneles) || 0, wp = Number(f.wp) || 510;
@@ -12350,9 +12441,10 @@ function camposSolarHTML(f) {
   const kwp = n ? Math.round(n * wp) / 1000 : Math.round(nDeKwp * wp) / 1000;
   // Qué se presupuesta (Enzo, 24 y 26-11-2026): la instalación completa o, en una
   // que ya existe, solo la batería, solo paneles o las dos cosas a la vez.
-  const alc = f.solo_bateria && f.solo_paneles ? 'bateria_paneles' : f.solo_bateria ? 'bateria' : f.solo_paneles ? 'paneles' : 'completa';
+  const alc = f.aislada ? 'aislada' : f.solo_bateria && f.solo_paneles ? 'bateria_paneles' : f.solo_bateria ? 'bateria' : f.solo_paneles ? 'paneles' : 'completa';
   const modo = `<div class="lbl" style="margin:16px 0 8px">Alcance</div>
-      <div class="wrap">${chip('alcance', 'completa', 'Instalación completa', alc)}${chip('alcance', 'bateria', 'Solo batería', alc)}${chip('alcance', 'paneles', 'Solo paneles', alc)}${chip('alcance', 'bateria_paneles', 'Batería y paneles', alc)}</div>`;
+      <div class="wrap">${chip('alcance', 'completa', 'Instalación completa', alc)}${chip('alcance', 'bateria', 'Solo batería', alc)}${chip('alcance', 'paneles', 'Solo paneles', alc)}${chip('alcance', 'bateria_paneles', 'Batería y paneles', alc)}${chip('alcance', 'aislada', 'Aislada', alc)}</div>`;
+  if (f.aislada) return modo + camposAisladaHTML(f, chip);
   if (f.solo_bateria || f.solo_paneles) {
     const marcaSel = f.bateria_marca || (marcas[0] || [''])[0];
     const dos = f.solo_bateria && f.solo_paneles;
@@ -17790,6 +17882,7 @@ document.addEventListener('input', (e) => {
     const k = t.dataset.k;
     if (['equipos', 'circuitos', 'retirar', 'retirar_ext'].includes(k)) t.value = t.value.replace(/\D/g, '').slice(0, 2);
     if (k === 'paneles' || k === 'wp') t.value = t.value.replace(/\D/g, '').slice(0, k === 'wp' ? 4 : 3);
+    if (k === 'ais_bateria_uds') t.value = t.value.replace(/\D/g, '').slice(0, 2);
     A.presuSueltoCampo(k, t.value);
     // Más o menos equipos de aire: aparecen o desaparecen sus filas.
     if (k === 'equipos' && V.suelto && V.suelto.cat === 'aire_acondicionado' && t.value !== '') render();

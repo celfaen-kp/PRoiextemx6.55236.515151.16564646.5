@@ -158,6 +158,33 @@ setTimeout(function () {
   comprueba('y en las opciones sí hay batería', bateriaBaseFV().con === true && soloBateriaFV() === true && soloPanelesFV() === true);
   A.presuSueltoChip('alcance', 'completa'); V.suelto.bateria = ''; V.suelto.paneles = '';
   comprueba('de vuelta a la instalación completa', V.suelto.solo_bateria === false && V.suelto.solo_paneles === false && vPresuNuevo().indexOf('data-k="consumo"') > -1 && datosDelSuelto(V.suelto).solo_paneles === false);
+
+  titulo('fotovoltaica sin visita: aislada (2-12-2026)');
+  comprueba('está entre los alcances y de entrada no lo es', vPresuNuevo().indexOf('data-k="alcance" data-v="aislada"') > -1 && datosDelSuelto(V.suelto).aislada === false && aisladaFV() === false);
+  A.presuSueltoChip('alcance', 'aislada');
+  hs = vPresuNuevo();
+  comprueba('aislada: paneles, dónde van, inversor Victron, regulador, batería de 48 V, grupo y días', V.suelto.aislada === true && V.suelto.solo_bateria === false && V.suelto.solo_paneles === false
+    && hs.indexOf('data-k="paneles"') > -1 && hs.indexOf('Dónde van') > -1 && hs.indexOf('Inversor Victron') > -1 && hs.indexOf('data-k="ais_inversor" data-v="QUA481030010"') > -1
+    && hs.indexOf('data-k="ais_mppt" data-v="SCC145120512"') > -1 && hs.indexOf('Batería (48 V)') > -1 && hs.indexOf('data-k="ais_bateria_uds"') > -1 && hs.indexOf('Grupo electrógeno') > -1
+    && hs.indexOf('data-k="jornadas_amp"') > -1 && hs.indexOf('data-k="ais_dias"') > -1);
+  comprueba('fuera lo de la red: marca de inversor, consumo, baterías de red y backup', hs.indexOf('data-k="consumo"') < 0 && hs.indexOf('data-v="fronius"') < 0 && hs.indexOf('data-k="bateria"') < 0 && hs.indexOf('Con backup') < 0);
+  comprueba('sin inversor elegido lo pide', hs.indexOf('Elige el inversor') > -1);
+  V.suelto.paneles = '24'; V.suelto.cubierta = 'suelo'; V.suelto.bateria = '10'; V.suelto.ais_bateria_uds = '3';
+  A.presuSueltoChip('ais_inversor', 'QUA481030010'); A.presuSueltoChip('fases', 'trifasico'); A.presuSueltoChip('ais_grupo', 'ALF-1002-07');
+  hs = vPresuNuevo();
+  comprueba('trifásica con Quattro de 10 kVA: dice los 3 y los 30 kVA, los kWh de la batería y los días', hs.indexOf('3 iguales, uno por fase: 30 kVA') > -1 && hs.indexOf('3 módulos: 46,08 kWh') > -1 && hs.indexOf('data-k="ais_dias" value="" inputmode="decimal" placeholder="auto: 3"') > -1 && hs.indexOf('12,24 kWp') > -1);
+  ds = datosDelSuelto(V.suelto);
+  igual('al motor: aislada, con sus equipos y sin nada de la rama de red', [ds.aislada, ds.solo_bateria, ds.solo_paneles, ds.paneles_manual, ds.tipo_cubierta, ds.suministro, ds.baterias, ds.baterias_kwh, ds.bateria_marca,
+    ds.aislada_inversor_ref, ds.aislada_mppt_ref, ds.aislada_bateria_ref, ds.aislada_bateria_uds, ds.aislada_grupo_ref, ds.aislada_dias_equipos].join('|'),
+    'true|false|false|24|suelo|trifasico|no|0||QUA481030010|SCC145120512|FV-BYD-PREMIUM-LVL-15.4|3|ALF-1002-07|0');
+  comprueba('en la pantalla de calcular no hay opciones de marca ni batería de red', aisladaFV() === true && soloPanelesFV() === false && soloBateriaFV() === false && bateriaBaseFV().con === false && opcionesMarcaHTML() === '');
+  A.presuSueltoChip('ais_grupo', '');
+  comprueba('sin grupo', datosDelSuelto(V.suelto).aislada_grupo_ref === '' && vPresuNuevo().indexOf('placeholder="auto: 2"') > -1);
+  V.suelto.solo_paneles = true;
+  comprueba('aunque quedara marcado solo paneles, aislada manda', datosDelSuelto(V.suelto).solo_paneles === false && soloPanelesFV() === false);
+  A.presuSueltoChip('alcance', 'completa'); V.suelto.bateria = ''; V.suelto.paneles = ''; V.suelto.cubierta = 'teja_arabe'; A.presuSueltoChip('fases', 'monofasico');
+  ds = datosDelSuelto(V.suelto);
+  comprueba('de vuelta a la instalación completa: nada de la aislada va al motor', V.suelto.aislada === false && ds.aislada === false && ds.aislada_inversor_ref === '' && ds.aislada_bateria_uds === 0 && vPresuNuevo().indexOf('data-k="consumo"') > -1);
   A.presuSueltoChip('backup', ''); A.presuSueltoChip('inversor', 'enphase');
 
   A.presuSueltoChip('cat', 'electricidad');

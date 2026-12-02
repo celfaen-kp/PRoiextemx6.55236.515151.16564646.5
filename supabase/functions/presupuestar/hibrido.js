@@ -336,7 +336,12 @@ export function jornadasAmpliacion(n, modelo, aMano) {
   return Math.max(1, Math.ceil(numHib(n) / por - 1e-9));
 }
 
-export function presupuestarSoloPaneles(datos, mod, cfg) {
+export function presupuestarSoloPaneles(datos, mod, cfg, opciones) {
+  // opciones (2-12-2026): solo las usa la fotovoltaica aislada (aislada.js), que monta los
+  // mismos paneles en una instalación nueva: otra sección, otros textos y sin los avisos de
+  // «instalación existente». Sin opciones, todo sale como siempre.
+  const op = opciones || {};
+  const SEC = op.seccion || SEC_PANELES, AUTO = op.auto || 'solo_paneles';
   const modelo = mod.datos;
   const P = {};
   Object.keys(modelo.parametros || {}).forEach((k) => { P[k] = modelo.parametros[k].valor; });
@@ -344,7 +349,7 @@ export function presupuestarSoloPaneles(datos, mod, cfg) {
   const incidencias = [];
   const aviso = (mensaje, campo, nivel) => incidencias.push({ nivel: nivel || 'aviso', codigo: 'solo_paneles', mensaje, campo: campo || null });
   const fuera = { lineas: [], incidencias, variables: { solo_paneles: 1 }, recargo_sobre_coste: null, motor_version: MOTOR_VERSION + ' · solo paneles · FV v2 ' + String(mod.version), modelo_id: mod.id, resumen: null };
-  if (!n) { aviso('Faltan los paneles que se añaden.', 'paneles_manual', 'error'); return fuera; }
+  if (!n) { aviso(op.aislada ? 'Faltan los paneles.' : 'Faltan los paneles que se añaden.', 'paneles_manual', 'error'); return fuera; }
 
   // Sin filas apuntadas, una sola fila (lo normal al alargar un string); el modelo cuenta dos.
   const filasDadas = Array.isArray(datos.filas_paneles) && datos.filas_paneles.some((f) => f && numHib(f.paneles) > 0);
@@ -354,7 +359,7 @@ export function presupuestarSoloPaneles(datos, mod, cfg) {
   const r = calcularFV(entrada, modelo, { chapaAMedida: false, inversorFuera: true });
   const margen = numHib(P.margen_obj);
   const conMargen = (coste) => (margen > 0 && margen < 1 ? coste / (1 - margen) : coste);
-  const linea = (o) => Object.assign({ producto_ref: null, detalle_tecnico: null, especificaciones: [], dto_linea_pct: 0, iva: 21, seccion: SEC_PANELES,
+  const linea = (o) => Object.assign({ producto_ref: null, detalle_tecnico: null, especificaciones: [], dto_linea_pct: 0, iva: 21, seccion: SEC,
     origen: 'partida', origen_regla_id: null, confirmada: true }, o);
   const renglon = (x) => ({ nombre: x.partida, cantidad: Math.round(x.cantidad * 1000) / 1000, unidad: x.ud, coste_ud: x.coste_ud, coste: x.coste,
     venta_ud: r2(conMargen(x.coste_ud)), venta: r2(conMargen(x.coste)) });
@@ -366,9 +371,9 @@ export function presupuestarSoloPaneles(datos, mod, cfg) {
     const nombre = String(pan.partida).replace(/^Panel /, '');
     lineas.push(linea({
       descripcion: 'Módulo fotovoltaico ' + nombre,
-      detalle_tecnico: n + (n === 1 ? ' módulo ' : ' módulos ') + nombre + ' (' + String(r.kwp).replace('.', ',') + ' kWp) que se añaden a la instalación existente',
+      detalle_tecnico: n + (n === 1 ? ' módulo ' : ' módulos ') + nombre + ' (' + String(r.kwp).replace('.', ',') + ' kWp)' + (op.aislada ? (op.detalle_paneles ? ', ' + op.detalle_paneles : '') : ' que se añaden a la instalación existente'),
       cantidad: n, unidad: 'ud', precio_tarifa: r2(conMargen(pan.coste_ud)), precio_coste: pan.coste_ud,
-      origen_inputs: { auto: 'solo_paneles', grupo: 'Paneles', desglose: [renglon(pan)] },
+      origen_inputs: { auto: AUTO, grupo: 'Paneles', desglose: [renglon(pan)] },
     }));
   }
 
@@ -383,7 +388,7 @@ export function presupuestarSoloPaneles(datos, mod, cfg) {
       descripcion: (entrada.cubierta === 'Teja' ? 'Estructura coplanar de aluminio para teja' : 'Estructura con lastres de hormigón para cubierta plana') + ' (' + n + (n === 1 ? ' panel)' : ' paneles)'),
       detalle_tecnico: texto,
       cantidad: 1, unidad: 'ud', precio_tarifa: r2(conMargen(coste)), precio_coste: coste,
-      origen_inputs: { auto: 'solo_paneles', grupo: 'Estructura', desglose: est.map(renglon) },
+      origen_inputs: { auto: AUTO, grupo: 'Estructura', desglose: est.map(renglon) },
     }));
     const avEst = est.map((x) => x.aviso).filter(Boolean);
     avEst.filter((a, i) => avEst.indexOf(a) === i).forEach((a) => aviso(a, 'tipo_cubierta'));
@@ -392,7 +397,7 @@ export function presupuestarSoloPaneles(datos, mod, cfg) {
     const reglas = (cfg.reglas || []).filter((rg) => rg.tipo !== 'aviso' && String(rg.seccion || '').startsWith('02 · '));
     const viejo = calcular('solar', Object.assign({}, d, { inversor_kw: 0 }), Object.assign({}, cfg, { reglas }));
     variablesViejo = viejo.variables || {};
-    (viejo.lineas || []).forEach((l) => lineas.push(Object.assign({}, l, { seccion: SEC_PANELES })));
+    (viejo.lineas || []).forEach((l) => lineas.push(Object.assign({}, l, { seccion: SEC })));
     const refs = (viejo.lineas || []).map((l) => String(l.producto_ref || '')).filter(Boolean);
     (viejo.incidencias || []).filter((i) => i.codigo === 'precio_pendiente' && refs.some((x) => String(i.mensaje || '').indexOf(x) >= 0)).forEach((i) => incidencias.push(i));
     aviso('Cubierta «' + m.cubierta_app + '»: no está en el presupuestador nuevo; la estructura sale de las reglas antiguas, con sus precios pendientes de confirmar. Revisar.'
@@ -408,10 +413,11 @@ export function presupuestarSoloPaneles(datos, mod, cfg) {
   // Precios → Fotovoltaica; si el modelo no lo trae, 450.
   const ventaJornada = numHib(P.venta_jornada_ampliacion) > 0 ? numHib(P.venta_jornada_ampliacion) : VENTA_JORNADA_AMPLIACION;
   lineas.push(linea({
-    descripcion: 'Montaje de los paneles y conexión a la instalación existente',
-    detalle_tecnico: 'Montaje por personal propio (oficial y ayudante): estructura, módulos, conexión al string existente y pruebas',
+    descripcion: op.aislada ? 'Montaje de la estructura y los paneles' : 'Montaje de los paneles y conexión a la instalación existente',
+    detalle_tecnico: op.aislada ? 'Montaje por personal propio (oficial y ayudante): estructura, módulos y conexión de los strings'
+      : 'Montaje por personal propio (oficial y ayudante): estructura, módulos, conexión al string existente y pruebas',
     cantidad: jornadas, unidad: 'jornada', precio_tarifa: ventaJornada, precio_coste: r2(r.jornada),
-    origen_inputs: { auto: 'solo_paneles', montaje: true, jornadas, a_mano: aMano },
+    origen_inputs: { auto: AUTO, montaje: true, jornadas, a_mano: aMano },
   }));
 
   // --- el elevador, como en una instalación completa
@@ -419,18 +425,18 @@ export function presupuestarSoloPaneles(datos, mod, cfg) {
     descripcion: 'Elevador de carga (' + String(r.horas_elev).replace('.', ',') + ' h)',
     detalle_tecnico: 'Elevador propio para subir el material a la cubierta; se cobra aparte por horas.',
     cantidad: r.horas_elev, unidad: 'h', precio_tarifa: r.pvp_elev, precio_coste: 0, seccion: 'Medios auxiliares',
-    origen_inputs: { auto: 'solo_paneles', elevador: true },
+    origen_inputs: { auto: AUTO, elevador: true },
   }));
 
   // --- los avisos
-  aviso('Añadir paneles: sin inversor, cableado ni protecciones. Comprueba que el inversor y el string que ya hay admiten ' + n + (n === 1 ? ' panel' : ' paneles')
+  if (!op.aislada) aviso('Añadir paneles: sin inversor, cableado ni protecciones. Comprueba que el inversor y el string que ya hay admiten ' + n + (n === 1 ? ' panel' : ' paneles')
     + ' más (tensión, intensidad y potencia) y que este panel es compatible con los instalados.'
     + (String(datos.inversor_marca || '').toLowerCase() === 'enphase' ? ' Con microinversores Enphase hace falta uno por panel, con su cable: añádelos del catálogo.' : ' Si la instalación es de microinversores, añade uno por panel del catálogo.'));
-  aviso('Montaje: ' + String(jornadas).replace('.', ',') + (jornadas === 1 ? ' jornada' : ' jornadas') + ' de la pareja' + (aMano ? ', puestas a mano.' : ' (una por cada ' + (numHib(P.paneles_por_jornada_extra) || 8) + ' paneles). Cámbialas si no son esas.'), 'jornadas_montaje');
+  aviso((op.aislada ? 'Montaje de los paneles: ' : 'Montaje: ') + String(jornadas).replace('.', ',') + (jornadas === 1 ? ' jornada' : ' jornadas') + ' de la pareja' + (aMano ? ', puestas a mano.' : ' (una por cada ' + (numHib(P.paneles_por_jornada_extra) || 8) + ' paneles). Cámbialas si no son esas.'), 'jornadas_montaje');
   if (!filasDadas && n > 1) aviso('Sin «paneles por fila»: la estructura se cuenta en una sola fila de ' + n + ' paneles.', 'filas_paneles');
   m.avisos.filter((a) => /pizarra/i.test(a) || /Wp de la ficha/.test(a)).forEach((a) => aviso(a));
   if (r.horas_elev > 0 && !(numHib(entrada.horas_elev) > 0)) aviso('Cubierta plana: entran ' + String(r.horas_elev).replace('.', ',') + ' h de elevador para subir los lastres, como en una instalación completa. Quítalo si no hace falta.', 'horas_elevador');
-  if (!esSoloBateria(datos)) aviso('Sin trámites: si la ampliación cambia la potencia legalizada de la instalación, mira si hay que actualizar la legalización y añádela del catálogo.');
+  if (!op.aislada && !esSoloBateria(datos)) aviso('Sin trámites: si la ampliación cambia la potencia legalizada de la instalación, mira si hay que actualizar la legalización y añádela del catálogo.');
 
   return {
     lineas, incidencias,

@@ -41,6 +41,7 @@ import { calcular, resumenDe, lineaManual, preciosProducto, MOTOR_VERSION } from
 import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado, ordenarLineas, incrementoEnGuardada } from './cadena.js';
 // El cálculo híbrido de fotovoltaica (v2 de Ramón + capítulos) vive en
 // hibrido.js, compartido con las pruebas y los informes.
+import { esAislada, presupuestarAislada, extrasAislada, ordenarAislada, tituloAislada } from './aislada.js';
 import { presupuestarFV, bateriaDeCatalogo, presupuestarAmpliacion, extrasAmpliacion, esSoloBateria, esSoloPaneles, panelesAmpliacion } from './hibrido.js';
 import { conInversoresDelCatalogo, calcularFV } from './fv.js';
 import { leerRutaFV, ponerRutaFV, listaModeloFV, valorDesdeCosteUd, productoPara, conceptoPara, planMargen, categoriaDeTarifa } from './precios.js';
@@ -769,6 +770,12 @@ Deno.serve(async (req) => {
   // Solo batería (Enzo, 24-11-2026): el cliente ya tiene placas. No entra el
   // presupuestador de la instalación: batería, backup, su instalación y la
   // legalización (hibrido.js · presupuestarSoloBateria y extrasSoloBateria).
+  // Fotovoltaica aislada (Enzo, 2-12-2026): módulo aparte (aislada.js). Los paneles, su
+  // estructura y su montaje son los de siempre; el inversor, el regulador, la batería de
+  // 48 V y el resto del material Victron entran del catálogo. Aquí se apaga todo lo de la
+  // rama de red (batería por marca, inversor a mano, solo batería y solo paneles).
+  const aislada = !!modeloFV && !!datos && esAislada(datos);
+  if (aislada) datos = Object.assign({}, datos, { solo_bateria: false, solo_paneles: false, baterias: 'no', baterias_kwh: 0, bateria_marca: '', bateria_ref: null, inversor_modelo: '' });
   const soloBateria = !!modeloFV && !!datos && esSoloBateria(datos);
   if (soloBateria) datos = Object.assign({}, datos, { baterias: 'si' });
   // Solo paneles (Enzo, 26-11-2026): se añaden paneles a una instalación que ya
@@ -810,6 +817,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const res: any = libre
     ? { lineas: [], incidencias: [], variables: {}, resumen: null, recargo_sobre_coste: null }
+    : aislada ? presupuestarAislada(datos, modeloFV, cfg)
     : ampliacion ? presupuestarAmpliacion(datos, modeloFV, cfg)
     : modeloFV ? presupuestarFV(datos, modeloFV, cfg)
     // Aire (19-11-2026): potencia elegida a mano y varios sistemas (un 2x1 y un 1x1) en un presupuesto.
@@ -832,7 +840,7 @@ Deno.serve(async (req) => {
     }
   }
   if (avisoBateria) res.incidencias.unshift({ nivel: 'aviso', codigo: 'bateria_incompatible', mensaje: avisoBateria, campo: 'bateria_marca' });
-  if (avisoCertificado && modeloFV && !libre && !ampliacion) res.incidencias.push({ nivel: 'aviso', codigo: 'certificado_sin_precio', mensaje: avisoCertificado, campo: null });
+  if (avisoCertificado && modeloFV && !libre && !ampliacion && !aislada) res.incidencias.push({ nivel: 'aviso', codigo: 'certificado_sin_precio', mensaje: avisoCertificado, campo: null });
   const motorVersion = libre ? 'libre' : modeloFV ? res.motor_version : MOTOR_VERSION;
 
   const dtoGlobal = b.dto_global_pct != null
@@ -865,6 +873,9 @@ Deno.serve(async (req) => {
   // Solo paneles: el pequeño material de conexión, uno por panel.
   // deno-lint-ignore no-explicit-any
   if (ampliacion) extrasAmpliacion(datos).forEach((x: any) => extrasBrutos.push(x));
+  // Aislada: el pequeño material por panel y los equipos (inversor, regulador, batería, control, grupo).
+  // deno-lint-ignore no-explicit-any
+  if (aislada) extrasAislada(datos).forEach((x: any) => extrasBrutos.push(x));
   // deno-lint-ignore no-explicit-any
   const productosExtra: Record<string, any> = {};
   const refsExtra = [...new Set(extrasBrutos.map((l) => String(l.producto_ref || '')).filter(Boolean))];
@@ -878,14 +889,15 @@ Deno.serve(async (req) => {
   // que no esté en el catálogo (o esté inactivo) no entra a cero: se avisa.
   // deno-lint-ignore no-explicit-any
   let extrasOrden: any[] = extrasBrutos;
-  if (ampliacion) {
-    const faltan = extrasBrutos.filter((l) => (l._auto === 'solo_bateria' || l._auto === 'solo_paneles') && !(productosExtra[String(l.producto_ref)] && productosExtra[String(l.producto_ref)].activo !== false));
-    faltan.forEach((l) => res.incidencias.push({ nivel: 'error', codigo: l._auto + '_sin_producto', mensaje: (l._auto === 'solo_paneles' ? 'Añadir paneles' : 'Solo batería') + ': «' + String(l.producto_ref) + '» no está en el catálogo (o está inactivo) y no se ha incluido. Añádelo a mano.', campo: null }));
+  const AUTO_CATALOGO = ['solo_bateria', 'solo_paneles', 'aislada'];
+  if (ampliacion || aislada) {
+    const faltan = extrasBrutos.filter((l) => AUTO_CATALOGO.includes(l._auto) && !(productosExtra[String(l.producto_ref)] && productosExtra[String(l.producto_ref)].activo !== false));
+    faltan.forEach((l) => res.incidencias.push({ nivel: 'error', codigo: l._auto + '_sin_producto', mensaje: (l._auto === 'aislada' ? 'Aislada' : l._auto === 'solo_paneles' ? 'Añadir paneles' : 'Solo batería') + ': «' + String(l.producto_ref) + '» no está en el catálogo (o está inactivo) y no se ha incluido. Añádelo a mano.', campo: null }));
     extrasOrden = extrasBrutos.filter((l) => l._auto && !faltan.includes(l)).concat(extrasBrutos.filter((l) => !l._auto));
   }
   const extra = extrasOrden.map((l) => {
     const prod = productosExtra[String(l.producto_ref || '')] || null;
-    if ((l._auto === 'solo_bateria' || l._auto === 'solo_paneles') && prod) { l.descripcion = prod.nombre; l.unidad = prod.unidad || 'ud'; }
+    if (AUTO_CATALOGO.includes(l._auto) && prod) { l.descripcion = prod.nombre; l.unidad = prod.unidad || 'ud'; }
     if (l._auto === 'bateria' && prod) {
       const cap = Number((prod.atributos || {}).capacidad_kwh) || 0;
       const kwh = Number(datos.baterias_kwh) || 0;
@@ -896,10 +908,12 @@ Deno.serve(async (req) => {
     const linea = lineaManual(l, prod, cfg.lookup);
     // deno-lint-ignore no-explicit-any
     if (!l._auto && extrasDeLaApp.indexOf(l) >= 0) (linea as any).extra_n = extrasDeLaApp.indexOf(l);
-    if (l._auto === 'bateria' || l._auto === 'bateria_base' || l._auto === 'solo_bateria' || l._auto === 'solo_paneles') linea.origen_inputs = { auto: l._auto, ref: String(l.producto_ref || '') };
+    if (l._auto === 'bateria' || l._auto === 'bateria_base' || AUTO_CATALOGO.includes(l._auto)) linea.origen_inputs = { auto: l._auto, ref: String(l.producto_ref || '') };
     return linea;
   });
   res.lineas = res.lineas.concat(extra);
+  // Aislada: por bloques (campo, inversor y regulador, batería, control, grupo, lo añadido a mano e instalación).
+  if (aislada) res.lineas = ordenarAislada(res.lineas);
   // Líneas quitadas desde la pantalla mientras se genera (Enzo, 21-10-2026): se
   // identifican por descripción (y referencia), así siguen fuera al recalcular.
   const quitar = new Set((Array.isArray(b.lineas_quitar) ? b.lineas_quitar : []).map((x) => String(x || '')).filter(Boolean));
@@ -1007,6 +1021,8 @@ Deno.serve(async (req) => {
     categoria,
     opciones_fv: bateriasCatalogo ? { baterias: bateriasCatalogo } : null,
     opciones_aero: opcionesAerotermia,
+    // Aislada: inversor, regulador, strings, batería y jornadas con los que se ha calculado.
+    aislada: aislada ? (res.aislada || null) : null,
     visita_id: visitaId,
     motor_version: motorVersion,
     conjunto_version: conjunto ? conjunto.version : null,
@@ -1073,6 +1089,15 @@ Deno.serve(async (req) => {
       cabecera = cli?.nombre || null;
     }
     titulo = ((cabecera ? cabecera + ' · ' : '') + detalle).slice(0, 200);
+  }
+  // Aislada: «cliente · Aislada monofásica 24 paneles (12,24 kWp)».
+  if (aislada) {
+    let cabecera = titulo;
+    if (!cabecera && clienteId) {
+      const { data: cli } = await sb.from('clientes_cache').select('nombre').eq('id', clienteId).maybeSingle();
+      cabecera = cli?.nombre || null;
+    }
+    titulo = ((cabecera ? cabecera + ' · ' : '') + tituloAislada(datos, res.variables && res.variables.ais_kwp)).slice(0, 200);
   }
   // Solo paneles: «cliente · Ampliación 4 paneles (2,04 kWp)»; con batería, detrás de ella: «… + 4 paneles».
   if (soloPaneles) {
