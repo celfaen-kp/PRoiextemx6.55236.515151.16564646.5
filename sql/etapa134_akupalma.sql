@@ -1,0 +1,37 @@
+-- =============================================================================
+-- Sysefen · etapa 134 · precios de akuPalma (Enzo, 2-12-2026)
+--
+-- Enzo: «cárgame estos precios de este proveedor». Dos presupuestos de
+-- Acumuladores Palma S.L. (akuPalma) del 2-12-2026, válidos hasta el
+-- 12-12-2026: SO/2026/49933 (monofásico) y SO/2026/49934 (trifásico), los dos
+-- para una instalación aislada con Victron, BYD y grupo electrógeno.
+--
+-- ESTE ARCHIVO NO LLEVA PRECIOS: el repositorio es público. El SQL que se
+-- ejecutó está en subir-a-supabase/etapa134_akupalma_completo.sql (fuera de
+-- Git) y los dos PDF, en el Drive («SYSEFEN DATA/07-Tarifas para app»).
+--
+-- QUÉ HIZO (ya ejecutado):
+--   1) Proveedor nuevo «akuPalma (Acumuladores Palma)» (código akupalma), con
+--      el contacto y la forma de pago del presupuesto.
+--   2) En la lista de compra (proveedor_marcas), Victron y Alfa Generators se
+--      le piden a él. Antes Victron no tenía proveedor asignado.
+--   3) Nueve productos nuevos en la tarifa «Fotovoltaica 2026»: Victron
+--      MultiPlus 48/20k, Quattro 48/10000, SmartSolar MPPT RS 450/200, Lynx
+--      Distributor y Lynx Power In, MEGA-fuse de 225 A y 500 A; y dos grupos
+--      electrógenos Alfa Generators (AGWF-22MI-AUT y AGWB-35TI-AUT).
+--      Coste = precio del presupuesto menos su descuento; recargo 1,30, el de
+--      por defecto de fotovoltaica (sin margen decidido). Familia «equipo» o
+--      «accesorio» y atributos.aislada = true: nunca «inversor» ni «bateria»,
+--      que el presupuestador fotovoltaico usa para elegir solo.
+--   4) Seis que ya estaban (ofertas del 19-11-2026: Cerbo GX MK2, tres cables,
+--      MEGA-fuse de 400 A y el BMU IP55 de BYD) pasan al precio de este
+--      presupuesto: cuatro suben y dos bajan. Cada cambio queda en
+--      precios_cambios (se deshace desde Ajustes → Precios) y el coste anterior,
+--      en atributos.coste_anterior.
+--   Todos llevan atributos.proveedor = 'akupalma' y el PVP y el descuento.
+--
+-- QUÉ NO SE TOCÓ:
+--   · El módulo BYD LVL 15.4 kWh: ya está en el catálogo con el precio de BayWa
+--     (23-11-2026), más bajo que el de este presupuesto.
+-- =============================================================================
+select 1;
