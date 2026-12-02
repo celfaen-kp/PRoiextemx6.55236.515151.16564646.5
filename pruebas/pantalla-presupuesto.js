@@ -152,3 +152,48 @@ setTimeout(function () {
   igual('zanja a 0 si no va enterrado', d2.zanja_m, 0);
   resultado();
 }, 10);
+
+/* V35.2 (Enzo, 2-12-2026: «mira, están todos en 30 €»). En un presupuesto de
+ * añadir paneles el servidor pone delante su línea de pequeño material (30 €),
+ * que también vuelve como «manual». Al copiar a lo añadido el precio de venta
+ * que calcula el servidor se emparejaba por posición contando esa línea, y cada
+ * producto añadido se quedaba con sus 30 €. */
+titulo('lo añadido del catálogo recibe su precio de venta, no el de otra línea');
+(function () {
+  var extra = function () { return [
+    { producto_ref: 'INV-1', precio_tarifa: 3048, precio_catalogo: 3048 },
+    { producto_ref: 'MPPT-1', precio_tarifa: 1218.92, precio_catalogo: 1218.92 },
+  ]; };
+  var auto = { origen: 'manual', producto_ref: 'SY-PEQUENO-MATERIAL', precio_tarifa: 30, origen_inputs: { auto: 'solo_paneles', ref: 'SY-PEQUENO-MATERIAL' } };
+  var motor = { origen: 'regla', producto_ref: 'PANEL', precio_tarifa: 120 };
+  var l1 = { origen: 'manual', producto_ref: 'INV-1', precio_tarifa: 3048, origen_inputs: { catalogo: 3048 } };
+  var l2 = { origen: 'manual', producto_ref: 'MPPT-1', precio_tarifa: 1584.6, origen_inputs: { catalogo: 1218.92 } };
+
+  var e = extra(); presuReflejarVenta(e, [motor, auto, l1, l2]);
+  igual('añadir paneles: el primero no se queda con los 30 € del pequeño material', e[0].precio_tarifa, 3048);
+  igual('y el segundo recibe su venta con recargo', e[1].precio_tarifa, 1584.6);
+
+  e = extra(); presuReflejarVenta(e, [motor, l1, l2, { origen: 'manual', producto_ref: 'BAT', precio_tarifa: 4000, origen_inputs: { auto: 'bateria', ref: 'BAT' } }]);
+  igual('con la batería del desplegable detrás, igual', e[1].precio_tarifa, 1584.6);
+
+  e = extra(); presuReflejarVenta(e, [motor, l1, l2]);
+  igual('sin líneas automáticas, como siempre', e[1].precio_tarifa, 1584.6);
+
+  e = extra(); presuReflejarVenta(e, [auto, l2, l1]);
+  igual('si el orden no casa, no se copia el precio de otro producto', e[0].precio_tarifa, 3048);
+  igual('ni al segundo', e[1].precio_tarifa, 1218.92);
+
+  e = extra(); presuReflejarVenta(e, [auto, l1]);
+  igual('si falta alguna, no se toca nada', e[1].precio_tarifa, 1218.92);
+
+  e = extra(); e[1].precio_tarifa = 1500; presuReflejarVenta(e, [auto, l1, l2]);
+  igual('el precio escrito a mano se respeta', e[1].precio_tarifa, 1500);
+
+  e = [{ descripcion: 'Trabajo suelto', precio_tarifa: 80, precio_catalogo: undefined }].concat(extra());
+  presuReflejarVenta(e, [auto, { origen: 'manual', descripcion: 'Trabajo suelto', precio_tarifa: 80 }, l1, l2]);
+  igual('una línea libre en medio no descoloca a las demás', e[2].precio_tarifa, 1584.6);
+  igual('y la libre se queda como estaba', e[0].precio_tarifa, 80);
+
+  presuReflejarVenta([], null); presuReflejarVenta(null, []);
+  comprueba('sin nada que copiar no falla', true);
+})();
