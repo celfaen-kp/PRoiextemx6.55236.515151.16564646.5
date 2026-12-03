@@ -38,7 +38,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { calcular, resumenDe, lineaManual, preciosProducto, MOTOR_VERSION } from './motor.js';
-import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado, ordenarLineas, incrementoEnGuardada } from './cadena.js';
+import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado, ordenarLineas, incrementoEnGuardada, quedaConfirmada, sinAvisosDePrecioPuesto } from './cadena.js';
 // El cálculo híbrido de fotovoltaica (v2 de Ramón + capítulos) vive en
 // hibrido.js, compartido con las pruebas y los informes.
 import { esAislada, presupuestarAislada, extrasAislada, ordenarAislada, tituloAislada } from './aislada.js';
@@ -939,6 +939,7 @@ async function atender(req: Request): Promise<Response> {
   const ajustes: any[] = Array.isArray(b.lineas_ajustar) ? b.lineas_ajustar : [];
   if (ajustes.length) {
     const numOk = (v: unknown) => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+    const confirmadasAMano: string[] = [];
     res.lineas.forEach((l) => {
       const a = ajustes.find((x) => String(x.clave || '') === claveLinea(l));
       if (!a) return;
@@ -950,7 +951,16 @@ async function atender(req: Request): Promise<Response> {
       if (numOk(a.dto_linea_pct) != null) nuevo.dto_linea_pct = Math.max(0, Math.min(100, numOk(a.dto_linea_pct)!));
       if (a.precio_coste === '' || a.precio_coste === null) nuevo.precio_coste = null;
       else if (numOk(a.precio_coste) != null) nuevo.precio_coste = Math.round(numOk(a.precio_coste)! * 100) / 100;
+      // Pendiente de confirmar con el precio ya corregido: confirmada (3-12-2026).
+      // deno-lint-ignore no-explicit-any
+      const eraPendiente = (l as any).confirmada === false;
+      const antesPrecio = { confirmada: (l as any).confirmada, precio_tarifa: l.precio_tarifa, precio_coste: l.precio_coste };
       Object.assign(l, nuevo);
+      if (eraPendiente && quedaConfirmada(antesPrecio, l)) {
+        // deno-lint-ignore no-explicit-any
+        (l as any).confirmada = true;
+        if (l.producto_ref) confirmadasAMano.push(String(l.producto_ref));
+      }
       l.origen_inputs = Object.assign({}, l.origen_inputs || {}, { ajustada: Object.keys(nuevo) });
       // Desglose FV v2 editado a mano en la app (28-10-2026): partidas cambiadas,
       // quitadas o añadidas. La app ya ha repreciado (coste y PVP vienen arriba);
@@ -982,6 +992,7 @@ async function atender(req: Request): Promise<Response> {
           bloques: a.fv2.bloques && typeof a.fv2.bloques === 'object' ? a.fv2.bloques : oi.bloques });
       }
     });
+    if (confirmadasAMano.length) res.incidencias = sinAvisosDePrecioPuesto(res.incidencias, confirmadasAMano);
   }
   // Incremento oculto (Enzo, 2-12-2026): «quiero poder incrementar el presupuesto
   // en todas las partidas, camuflado». Un % que sube el precio de CADA línea, la

@@ -150,6 +150,36 @@ export function ordenarLineas(lineas, orden, claveDe) {
 }
 
 /**
+ * Una línea «pendiente de confirmar» (el motor no tenía precio) queda confirmada
+ * cuando la persona le pone precio o coste con «Editar» ANTES de guardar el
+ * presupuesto (Enzo, 3-12-2026: «cuando corrijo el precio, sigue en pendiente de
+ * confirmar, esa cosa en amarillo no se va jamás»). Es la misma regla que ya se
+ * aplicaba al corregir un presupuesto guardado (4-11-2026): tiene que haber
+ * cambiado el precio o el coste y quedar un precio mayor que cero. Retocar solo
+ * el texto o la cantidad no confirma nada.
+ *   antes   { confirmada, precio_tarifa, precio_coste }  lo que calculó el motor
+ *   despues { precio_tarifa, precio_coste }              cómo queda tras el retoque
+ */
+export function quedaConfirmada(antes, despues) {
+  if (!antes || antes.confirmada !== false) return true;
+  const n = (v) => Number(v) || 0;
+  const c = (v) => (v == null || v === '' ? null : n(v));
+  const precio = n(despues && despues.precio_tarifa);
+  return precio > 0 && (precio !== n(antes.precio_tarifa) || c(despues && despues.precio_coste) !== c(antes.precio_coste));
+}
+
+/**
+ * Los avisos «Falta el precio de REF · …» de las líneas a las que la persona ya
+ * les ha puesto precio sobran: se quitan de la lista (si no, el aviso amarillo
+ * se queda aunque el precio esté puesto). `refs`: referencias ya confirmadas.
+ */
+export function sinAvisosDePrecioPuesto(incidencias, refs) {
+  const lista = (refs || []).filter(Boolean).map((r) => 'Falta el precio de ' + r + ' ');
+  if (!lista.length) return incidencias || [];
+  return (incidencias || []).filter((i) => !(i && i.codigo === 'precio_pendiente' && lista.some((t) => String(i.mensaje || '').indexOf(t) === 0)));
+}
+
+/**
  * Lo que cuesta el presupuesto a Sysefen: suma de cantidad × precio_coste de
  * cada línea, al céntimo. Una línea sin coste conocido (precio_coste nulo:
  * la puso la persona a mano) no suma y se dice cuántas hay, para que el margen

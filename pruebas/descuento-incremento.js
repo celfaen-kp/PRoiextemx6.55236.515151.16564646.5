@@ -134,3 +134,27 @@ igual('todo junto, por si es una referencia', pb('FV-BYD premium').ref, 'fvbydpr
 igual('una cifra suelta no se busca como referencia', pb('8').ref, null);
 igual('palabras repetidas, una vez', pb('byd BYD').palabras.join(), 'byd');
 igual('solo signos: nada que buscar', pb(' - / ').palabras.length, 0);
+
+titulo('pendiente de confirmar: se va al corregir el precio antes de guardar (Enzo, 3-12-2026)');
+(function () {
+  var pend = { confirmada: false, precio_tarifa: 0, precio_coste: 0 };
+  comprueba('con precio puesto, confirmada', quedaConfirmada(pend, { precio_tarifa: 685, precio_coste: 0 }) === true);
+  comprueba('solo texto o cantidad (precio a cero): sigue pendiente', quedaConfirmada(pend, { precio_tarifa: 0, precio_coste: 0 }) === false);
+  comprueba('solo el coste, sin precio: sigue pendiente', quedaConfirmada(pend, { precio_tarifa: 0, precio_coste: 300 }) === false);
+  var parcial = { confirmada: false, precio_tarifa: 120, precio_coste: 80 };
+  comprueba('una partida con precio parcial que no se toca: sigue pendiente', quedaConfirmada(parcial, { precio_tarifa: 120, precio_coste: 80 }) === false);
+  comprueba('si se le cambia el precio, confirmada', quedaConfirmada(parcial, { precio_tarifa: 150, precio_coste: 80 }) === true);
+  comprueba('o el coste, con precio', quedaConfirmada(parcial, { precio_tarifa: 120, precio_coste: 95 }) === true);
+  comprueba('quitar el coste (en blanco) también cuenta como cambio', quedaConfirmada(parcial, { precio_tarifa: 120, precio_coste: null }) === true);
+  comprueba('la que ya estaba confirmada, sigue', quedaConfirmada({ confirmada: true, precio_tarifa: 10 }, { precio_tarifa: 10 }) === true && quedaConfirmada({ precio_tarifa: 10 }, { precio_tarifa: 0 }) === true);
+  var inc = [
+    { nivel: 'aviso', codigo: 'precio_pendiente', mensaje: 'Falta el precio de FV-14-004 · Subcuadro para backup: pendiente de confirmar.' },
+    { nivel: 'aviso', codigo: 'precio_pendiente', mensaje: 'Falta el precio de FV-14-0041 · Otro: pendiente de confirmar.' },
+    { nivel: 'aviso', codigo: 'precio_pendiente', mensaje: 'Falta el precio de FV-09-001 (dentro de Zanja): pendiente de confirmar.' },
+    { nivel: 'aviso', codigo: 'otro', mensaje: 'Falta el precio de FV-14-004 · no es de este tipo' },
+  ];
+  var q = sinAvisosDePrecioPuesto(inc, ['FV-14-004']);
+  igual('se va el aviso amarillo de esa referencia y solo ese', q.length + '|' + q.map(function (i) { return i.codigo; }).join(','), '3|precio_pendiente,precio_pendiente,otro');
+  comprueba('otra referencia que empieza igual no se toca', q[0].mensaje.indexOf('FV-14-0041') > -1);
+  igual('sin referencias, la lista igual', sinAvisosDePrecioPuesto(inc, []).length, 4);
+})();

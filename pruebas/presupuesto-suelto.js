@@ -144,7 +144,7 @@ setTimeout(function () {
   igual('con 2 por fila, dos filas de 2; y los días de montaje puestos a mano', ds.filas_paneles.map(function (x) { return x.paneles; }).join('+') + '|' + ds.jornadas_montaje, '2+2|0.5');
   V.suelto.por_fila = ''; V.suelto.jornadas_amp = '';
   A.presuSueltoChip('cubierta', 'plana_transitable');
-  comprueba('en plana: lastres y elevador', vPresuNuevo().indexOf('Lastres de hormigón Sun Ballast') > -1 && vPresuNuevo().indexOf('4 h de elevador') > -1);
+  comprueba('en plana: lastres, y el elevador ya no entra solo (Enzo, 3-12-2026: «sácame el elevador por defecto»)', vPresuNuevo().indexOf('Lastres de hormigón Sun Ballast') > -1 && vPresuNuevo().indexOf('4 h de elevador') < 0 && vPresuNuevo().indexOf('El elevador no entra solo') > -1);
   A.presuSueltoChip('cubierta', 'chapa_sandwich');
   comprueba('en chapa avisa de que sale de las reglas antiguas', vPresuNuevo().indexOf('reglas antiguas') > -1);
   A.presuSueltoChip('cubierta', 'teja_arabe');

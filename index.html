@@ -569,7 +569,7 @@ import * as idiomas from './presu-idiomas.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.7'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.8'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -12548,7 +12548,7 @@ function camposSolarHTML(f) {
       <div class="lbl" style="margin:16px 0 8px">Dónde van</div>
       <div class="wrap">${chip('cubierta', 'teja_arabe', 'Teja')}${chip('cubierta', 'plana_transitable', 'Plana (lastres)')}${chip('cubierta', 'suelo', 'Suelo (lastres)')}${chip('cubierta', 'chapa_sandwich', 'Chapa / sándwich')}${chip('cubierta', 'pergola', 'Pérgola')}</div>
       <div class="tiny" style="margin-top:8px${f.cubierta === 'chapa_sandwich' || f.cubierta === 'pergola' ? ';color:var(--ambar-o)' : ''}">${f.cubierta === 'chapa_sandwich' || f.cubierta === 'pergola' ? 'Chapa y pérgola no están en el presupuestador nuevo: la estructura sale de las reglas antiguas, pendiente de confirmar.'
-        : esPlana ? 'Lastres de hormigón Sun Ballast, sin perforar. Entran 4 h de elevador para subirlos, como en una instalación completa; se quitan al calcular si no hacen falta.'
+        : esPlana ? 'Lastres de hormigón Sun Ballast, sin perforar. El elevador no entra solo: pon las horas más abajo si hace falta.'
         : 'Estructura coplanar de aluminio: perfiles, presores y anclajes químicos.'}</div>
       <div class="lbl" style="margin:14px 0 8px">Panel en</div>
       <div class="wrap">${chip('orientacion', 'vertical', 'Vertical')}${chip('orientacion', 'horizontal', 'Horizontal')}</div>
@@ -12617,7 +12617,7 @@ function camposSolarHTML(f) {
       <div class="lbl" style="margin:14px 0 8px">Cubierta</div>
       <div class="wrap">${chip('cubierta', 'teja_arabe', 'Teja')}${chip('cubierta', 'chapa_sandwich', 'Chapa / sándwich')}${chip('cubierta', 'plana_transitable', 'Plana')}${chip('cubierta', 'suelo', 'Suelo')}${chip('cubierta', 'pergola', 'Pérgola')}</div>
       ${esPlana ? `<div class="wrap" style="margin-top:8px">${chip('anclaje', 'lastre', 'Con lastre')}${chip('anclaje', 'anclaje_quimico', 'Anclaje químico')}</div>
-      <div class="tiny" style="margin-top:6px">En plana el presupuestador pone lastres Sun Ballast y al menos 4 h de elevador.</div>` : ''}
+      <div class="tiny" style="margin-top:6px">En plana el presupuestador pone lastres Sun Ballast. El elevador no entra solo: pon las horas más abajo si hace falta.</div>` : ''}
       ${f.cubierta === 'chapa_sandwich' || f.cubierta === 'pergola' ? `<div class="tiny" style="margin-top:6px;color:var(--ambar-o)">Chapa y pérgola no están en el presupuestador nuevo: la estructura sale de las reglas antiguas, pendiente de confirmar.</div>` : ''}
       <div class="lbl" style="margin:14px 0 8px">Panel en</div>
       <div class="wrap">${chip('orientacion', 'vertical', 'Vertical')}${chip('orientacion', 'horizontal', 'Horizontal')}</div>
