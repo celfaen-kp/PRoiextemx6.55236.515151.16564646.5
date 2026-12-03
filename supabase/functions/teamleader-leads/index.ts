@@ -30,6 +30,12 @@
 //      allí (con la etiqueta `sysefen-app`), unos pocos por pasada. Si falla,
 //      el motivo queda en la ficha (tl_error) y se reintenta durante tres días;
 //      después, con el botón «Crearlo en el CRM» de la ficha.
+//   3. Si la entrada pedía una OPORTUNIDAD (lo que hacía la web por su cuenta en
+//      Teamleader; Ramón, 3-12-2026), se abre para ese cliente: en la primera
+//      fase del embudo que toca, con su fuente, su valor, su probabilidad y su
+//      comercial. Una por entrada, también cuando el cliente ya existía. Queda
+//      apuntada en la entrada (lead_entradas.tl_deal_id, sql/etapa141) y en el
+//      seguimiento del cliente. Si falla, se reintenta los mismos tres días.
 //
 // SECRETOS (Supabase → Edge Functions → Secrets):
 //   TEAMLEADER_CLIENT_ID, TEAMLEADER_CLIENT_SECRET
@@ -68,8 +74,16 @@ const limpio = (s: unknown) => String(s ?? '').trim();
 // --- PURO: inicio (pruebas/leads-teamleader.js carga este trozo tal cual) -----
 // Cuántos se crean en el CRM por pasada, y durante cuántos días se reintenta.
 const MAX_ALTAS = 5;
+const MAX_OPORTUNIDADES = 5;
 const DIAS_REINTENTO = 3;
 const ORIGENES = { meta: 'Meta', vaillant: 'Vaillant', saunier: 'Saunier Duval', web: 'la web' };
+// Cómo se llaman en Teamleader el embudo y la fuente de cada cosa. Se buscan
+// por el NOMBRE (como en `teamleader-visita`), no por ids que cambian si alguien
+// los rehace. Mirado el 3-12-2026: embudos OTROS, FOTOVOLTAICA y AEROTERMIA;
+// fuentes form, Meta, PROPIA, RECOMENDADO, Saunier Duval, Vaillant y web.
+const EMBUDOS_CRM = { fotovoltaica: /fotovolt|solar|placas|paneles/i, aerotermia: /aerot/i, otros: /otros|varios|general/i };
+const FUENTES_CRM = { meta: 'Meta', vaillant: 'Vaillant', saunier: 'Saunier Duval', web: 'web' };
+const IDIOMAS_CRM = ['es', 'ca', 'en', 'de'];
 
 // La misma regla que `crear_lead` (sql/etapa114): del teléfono, las nueve
 // últimas cifras; del correo, en minúsculas.
@@ -94,8 +108,15 @@ function fichaSinAlta(fichas, telefonos, correos) {
 // Lo que se le manda a Teamleader para crear al cliente que entró por
 // `crear-lead`. Igual que `teamleader-cliente`: particular -> contacto; empresa
 // o comunidad -> empresa. En las observaciones va por dónde entró y qué pidió.
-function altaCRM(cli) {
+// `crm` es lo que mandó la entrada para el CRM (idioma y etiquetas), si mandó.
+function altaCRM(cli, crm) {
   const uno = (s) => String(s == null ? '' : s).trim();
+  const idioma = crm && IDIOMAS_CRM.indexOf(uno(crm.idioma)) >= 0 ? uno(crm.idioma) : 'es';
+  const etiquetas = ['sysefen-app'];
+  ((crm && Array.isArray(crm.etiquetas)) ? crm.etiquetas : []).forEach((e) => {
+    const x = uno(e).slice(0, 40);
+    if (x && etiquetas.indexOf(x) < 0 && etiquetas.length < 13) etiquetas.push(x);
+  });
   const esEmpresa = cli.tipo === 'empresa' || cli.tipo === 'comunidad';
   const nombre = uno(cli.nombre).replace(/\s+/g, ' ');
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(uno(cli.email)) ? uno(cli.email).toLowerCase() : '';
@@ -107,10 +128,10 @@ function altaCRM(cli) {
     addresses: direccion || poblacion
       ? [{ type: 'primary', address: { line_1: direccion || poblacion, postal_code: null, city: poblacion || null, country: 'ES' } }]
       : undefined,
-    language: 'es',
+    language: idioma,
     remarks: ['Alta desde la app de Sysefen' + (origen ? ': entró por ' + origen : '') + '.', uno(cli.motivo_web)]
       .filter(Boolean).join('\n').slice(0, 3000),
-    tags: ['sysefen-app'],
+    tags: etiquetas,
   };
   if (esEmpresa) {
     return { esEmpresa: true, nombre: nombre, email: email, lista: 'companies.list', metodo: 'companies.add',
@@ -124,6 +145,61 @@ function altaCRM(cli) {
       last_name: trozos.length > 1 ? trozos.slice(1).join(' ') : nombre,
       national_identification_number: uno(cli.nif) || undefined,
     }, comun) };
+}
+
+// La oportunidad que pidió una entrada de `crear-lead`, lista para buscarle en
+// Teamleader su fase, su fuente y su comercial. `datos` es la entrada tal como
+// se guardó (lead_entradas.datos); null si no pedía oportunidad.
+function oportunidadCRM(datos) {
+  const uno = (s) => String(s == null ? '' : s).trim();
+  const o = datos && datos.crm && datos.crm.oportunidad;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const nombre = uno(datos.nombre), poblacion = uno(datos.poblacion);
+  const origen = ORIGENES[uno(datos.fuente)] || '';
+  const titulo = (uno(o.titulo) || ('Solicitud – ' + nombre + (poblacion ? ' (' + poblacion + ')' : ''))).slice(0, 200);
+  // El resumen: el que mande la entrada; si no, lo que pidió, con sus señas.
+  const resumen = (uno(o.resumen) || [
+    'Solicitud recibida en la app de Sysefen' + (origen ? ': entró por ' + origen : '') + '.',
+    poblacion ? 'Municipio: ' + poblacion : '',
+    uno(datos.telefono) ? 'Teléfono: ' + uno(datos.telefono) : '',
+    uno(datos.crm.idioma) ? 'Idioma: ' + uno(datos.crm.idioma) : '',
+    uno(datos.motivo),
+  ].filter(Boolean).join('\n')).slice(0, 12000);
+  const valor = Number(o.valor), prob = Number(o.probabilidad);
+  return {
+    titulo: titulo,
+    resumen: resumen,
+    embudo: EMBUDOS_CRM[uno(o.embudo)] ? uno(o.embudo) : 'otros',
+    fuente: FUENTES_CRM[uno(o.fuente)] || FUENTES_CRM[uno(datos.fuente)] || '',
+    valor: o.valor != null && Number.isFinite(valor) && valor > 0 ? Math.round(valor * 100) / 100 : null,
+    probabilidad: o.probabilidad != null && Number.isFinite(prob) && prob >= 0 && prob <= 1 ? prob : null,
+    comercial: uno(o.comercial),
+  };
+}
+
+// Lo que se manda a `deals.create`. `ids` son los de Teamleader ya buscados
+// (fase, fuente, comercial); el que falte no se manda y Teamleader pone lo suyo
+// (su embudo por defecto, sin fuente, sin comercial).
+function cuerpoOportunidad(op, cliente, ids) {
+  const c = { lead: { customer: { type: cliente.tipo, id: cliente.id } }, title: op.titulo, summary: op.resumen };
+  if (ids && ids.fase) c.phase_id = ids.fase;
+  if (ids && ids.fuente) c.source_id = ids.fuente;
+  if (ids && ids.comercial) c.responsible_user_id = ids.comercial;
+  if (op.valor != null) c.estimated_value = { amount: op.valor, currency: 'EUR' };
+  if (op.probabilidad != null) c.estimated_probability = op.probabilidad;
+  return c;
+}
+
+// ¿Quién de los usuarios de Teamleader es ese comercial? Por su correo o por su
+// nombre (de pila o entero), sin mirar mayúsculas. Solo los que están activos.
+function usuarioCRM(usuarios, comercial) {
+  const q = String(comercial == null ? '' : comercial).trim().toLowerCase();
+  if (!q) return null;
+  const activos = (usuarios || []).filter((u) => u && u.id && (!u.status || u.status === 'active'));
+  const de = (u, k) => String(u[k] == null ? '' : u[k]).trim().toLowerCase();
+  return activos.find((u) => de(u, 'email') === q)
+    || activos.find((u) => (de(u, 'first_name') + ' ' + de(u, 'last_name')).trim() === q)
+    || activos.find((u) => de(u, 'first_name') === q) || null;
 }
 // --- PURO: fin ------------------------------------------------------------------
 
@@ -294,7 +370,7 @@ function señas(x: any) {
 async function leadsPorSubir(sb: any, menos: string[]): Promise<any[]> {
   try {
     const desde = new Date(Date.now() - DIAS_REINTENTO * 86400000).toISOString();
-    const { data: ent } = await sb.from('lead_entradas').select('cliente_id')
+    const { data: ent } = await sb.from('lead_entradas').select('cliente_id, datos')
       .eq('resultado', 'nuevo').not('cliente_id', 'is', null).gte('at', desde).limit(300);
     // deno-lint-ignore no-explicit-any
     const ids = [...new Set((ent || []).map((e: any) => String(e.cliente_id)))].filter((id) => !menos.includes(id as string));
@@ -303,8 +379,76 @@ async function leadsPorSubir(sb: any, menos: string[]): Promise<any[]> {
       .select('id, nombre, tipo, nif, telefono, email, direccion, poblacion, origen, motivo_web')
       .in('id', ids).is('tl_id', null).eq('pendiente_alta', true)
       .order('created_at', { ascending: true }).limit(MAX_ALTAS);
-    return data || [];
+    // Con el idioma y las etiquetas que mandó su entrada, si los mandó.
+    // deno-lint-ignore no-explicit-any
+    return (data || []).map((c: any) => ({ ...c,
+      // deno-lint-ignore no-explicit-any
+      crm: ((ent || []).find((e: any) => String(e.cliente_id) === String(c.id)) as any)?.datos?.crm || null }));
   } catch (_) { return []; }   // sin la etapa 114 no hay tabla: no hay nada que subir
+}
+
+// Las entradas de `crear-lead` que pedían una oportunidad y aún no la tienen,
+// de clientes que ya están en el CRM. Las más antiguas primero, unas pocas por
+// pasada y solo las de los últimos días (como las altas).
+// deno-lint-ignore no-explicit-any
+async function oportunidadesPorCrear(sb: any): Promise<any[]> {
+  try {
+    const desde = new Date(Date.now() - DIAS_REINTENTO * 86400000).toISOString();
+    const { data: ent, error } = await sb.from('lead_entradas')
+      .select('id, cliente_id, datos, tl_deal_at, tl_deal_error')
+      .is('tl_deal_id', null).not('cliente_id', 'is', null).gte('at', desde)
+      .order('at', { ascending: true }).limit(300);
+    if (error) return [];   // sin la etapa 141 no hay columnas: no se abre ninguna
+    // deno-lint-ignore no-explicit-any
+    const piden = (ent || []).filter((e: any) => oportunidadCRM(e.datos));
+    if (!piden.length) return [];
+    // deno-lint-ignore no-explicit-any
+    const ids = [...new Set(piden.map((e: any) => String(e.cliente_id)))];
+    const { data: clis } = await sb.from('clientes_cache').select('id, nombre, tl_id, tl_tipo').in('id', ids).not('tl_id', 'is', null);
+    // deno-lint-ignore no-explicit-any
+    const porId: Record<string, any> = {};
+    // deno-lint-ignore no-explicit-any
+    (clis || []).forEach((c: any) => { porId[String(c.id)] = c; });
+    // deno-lint-ignore no-explicit-any
+    return piden.filter((e: any) => porId[String(e.cliente_id)]).slice(0, MAX_OPORTUNIDADES)
+      // deno-lint-ignore no-explicit-any
+      .map((e: any) => ({ entrada: e, cliente: porId[String(e.cliente_id)], op: oportunidadCRM(e.datos) }));
+  } catch (_) { return []; }
+}
+
+// Los ids de Teamleader que hacen falta para abrir oportunidades: embudos,
+// fuentes y usuarios, una vez por pasada; y la primera fase de cada embudo.
+async function catalogoCRM(token: string) {
+  // deno-lint-ignore no-explicit-any
+  const lista = async (metodo: string, cuerpo: unknown = {}): Promise<any[]> => {
+    try { return ((await crm(token, metodo, cuerpo))?.data || []) as any[]; } catch (_) { return []; }
+  };
+  const embudos = await lista('dealPipelines.list');
+  const fuentes = await lista('dealSources.list', { page: { size: 100, number: 1 } });
+  const usuarios = await lista('users.list', { page: { size: 100, number: 1 } });
+  const todas = await lista('dealPhases.list', { page: { size: 100, number: 1 } });
+  const fases: Record<string, string | null> = {};
+  return {
+    usuarios,
+    fuente: (nombre: string) => nombre
+      ? String(fuentes.find((f) => String(f.name || '').trim().toLowerCase() === nombre.toLowerCase())?.id || '') : '',
+    // La primera fase de ese embudo («Nuevo»). El filtro por embudo se comprueba:
+    // si devuelve todas las fases es que no ha filtrado, y entonces no se manda
+    // ninguna (vale más el embudo por defecto que uno equivocado).
+    fase: async (clave: string) => {
+      if (clave in fases) return fases[clave];
+      // deno-lint-ignore no-explicit-any
+      const patron = (EMBUDOS_CRM as any)[clave] as RegExp | undefined;
+      const embudo = patron ? embudos.find((x) => patron.test(String(x.name || ''))) : null;
+      let id: string | null = null;
+      if (embudo) {
+        const suyas = await lista('dealPhases.list', { filter: { deal_pipeline_id: embudo.id }, page: { size: 100, number: 1 } });
+        if (suyas.length && (!todas.length || suyas.length < todas.length)) id = String(suyas[0].id || '') || null;
+      }
+      fases[clave] = id;
+      return id;
+    },
+  };
 }
 
 Deno.serve(async (req) => {
@@ -470,9 +614,11 @@ Deno.serve(async (req) => {
 
     if (soloVer) {
       const porSubir = await leadsPorSubir(sb, enlazar.map((e) => e.id));
+      const porAbrir = await oportunidadesPorCrear(sb);
       return json({ ok: true, desde, mirados: contactos.length + empresas.length, traeria: nuevas.length,
         nombres: nuevas.map((n) => n.nombre + (n.motivo_web ? ' — ' + n.motivo_web : '')),
-        enlazaria: enlazar.map((e) => e.nombre), subiria: porSubir.map((c) => c.nombre) });
+        enlazaria: enlazar.map((e) => e.nombre), subiria: porSubir.map((c) => c.nombre),
+        abriria_oportunidades: porAbrir.map((x) => x.op.titulo) });
     }
 
     // Los que ya estaban en la app sin ficha en el CRM: se enlazan.
@@ -507,7 +653,7 @@ Deno.serve(async (req) => {
     const subidos: string[] = [];
     for (const c of await leadsPorSubir(sb, [])) {
       try {
-        const a = altaCRM(c);
+        const a = altaCRM(c, c.crm);
         if (!a.nombre) throw new Error('No tiene nombre.');
         let tlId = '';
         let creado = false;
@@ -529,7 +675,14 @@ Deno.serve(async (req) => {
           }
         }
         if (!tlId) {
-          const r = await crm(token, a.metodo, a.cuerpo);
+          // deno-lint-ignore no-explicit-any
+          let r: any;
+          try { r = await crm(token, a.metodo, a.cuerpo); }
+          catch (e) {
+            // Si Teamleader no quiere ese idioma, el cliente no se pierde por eso.
+            if (a.cuerpo.language === 'es' || !/language|idioma/i.test((e as Error).message)) throw e;
+            r = await crm(token, a.metodo, { ...a.cuerpo, language: 'es' });
+          }
           tlId = String(r?.data?.id || '');
           if (!tlId) throw new Error('El CRM no devolvió el id del cliente creado.');
           creado = true;
@@ -544,6 +697,56 @@ Deno.serve(async (req) => {
         const msg = (e as Error).message;
         avisos.push(c.nombre + ': ' + msg);
         await sb.from('clientes_cache').update({ tl_error: msg }).eq('id', c.id);
+      }
+    }
+
+    // Las oportunidades que pedían las entradas de `crear-lead` (lo que antes
+    // hacía la web en Teamleader). Después de las altas: el cliente que acaba de
+    // subir ya tiene su oportunidad en esta misma pasada.
+    const oportunidades: string[] = [];
+    const porAbrir = await oportunidadesPorCrear(sb);
+    if (porAbrir.length) {
+      const cat = await catalogoCRM(token);
+      for (const x of porAbrir) {
+        const en = x.entrada, cli = x.cliente, op = x.op;
+        try {
+          // Se reserva antes de crear: si la tarea y alguien con «Mirar ahora»
+          // coinciden, solo uno la abre. La reserva caduca a los diez minutos.
+          const hace10 = new Date(Date.now() - 10 * 60000).toISOString();
+          const { data: mia, error: errR } = await sb.from('lead_entradas')
+            .update({ tl_deal_at: new Date().toISOString() }).eq('id', en.id).is('tl_deal_id', null)
+            .or('tl_deal_at.is.null,tl_deal_at.lt."' + hace10 + '"').select('id');
+          if (errR) throw new Error('No se pudo reservar la entrada: ' + errR.message);
+          if (!mia || !mia.length) continue;
+          const usuario = usuarioCRM(cat.usuarios, op.comercial);
+          const cuerpo = cuerpoOportunidad(op, { tipo: cli.tl_tipo === 'company' ? 'company' : 'contact', id: String(cli.tl_id) },
+            { fase: await cat.fase(op.embudo), fuente: cat.fuente(op.fuente), comercial: usuario ? String(usuario.id) : '' });
+          const r = await crm(token, 'deals.create', cuerpo);
+          const dealId = String(r?.data?.id || '');
+          if (!dealId) throw new Error('El CRM no devolvió el id de la oportunidad.');
+          const { error } = await sb.from('lead_entradas')
+            .update({ tl_deal_id: dealId, tl_deal_at: new Date().toISOString(), tl_deal_error: null }).eq('id', en.id);
+          if (error) throw new Error('Se abrió la oportunidad en el CRM pero no se pudo apuntar: ' + error.message);
+          oportunidades.push(op.titulo);
+          const falta = [cuerpo.phase_id ? '' : 'sin fase de su embudo', op.fuente && !cuerpo.source_id ? 'sin fuente' : '',
+            op.comercial && !cuerpo.responsible_user_id ? 'sin comercial (no se encuentra «' + op.comercial + '»)' : ''].filter(Boolean).join(', ');
+          if (falta) avisos.push(op.titulo + ': oportunidad abierta ' + falta + '.');
+          try {
+            await sb.from('cliente_bitacora').insert({ cliente_id: cli.id, tipo: 'sistema', por: null,
+              texto: 'Oportunidad abierta en Teamleader: ' + op.titulo + (falta ? ' (' + falta + ')' : '') + '.' });
+          } catch (_) { /* sin bitácora se sigue */ }
+        } catch (e) {
+          const msg = (e as Error).message;
+          avisos.push(op.titulo + ': ' + msg);
+          await sb.from('lead_entradas').update({ tl_deal_error: msg }).eq('id', en.id);
+          // La primera vez que falla se deja dicho en el seguimiento del cliente.
+          if (!en.tl_deal_error) {
+            try {
+              await sb.from('cliente_bitacora').insert({ cliente_id: cli.id, tipo: 'sistema', por: null,
+                texto: 'No se pudo abrir su oportunidad en Teamleader (' + msg.slice(0, 300) + '). Se reintenta durante ' + DIAS_REINTENTO + ' días.' });
+            } catch (_) { /* sin bitácora se sigue */ }
+          }
+        }
       }
     }
 
@@ -565,7 +768,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, desde, mirados: contactos.length + empresas.length, nuevos: guardados,
       nombres: nuevas.map((n) => n.nombre), motivos_refrescados: refrescados,
-      enlazados, subidos_al_crm: subidos, avisos, hoja });
+      enlazados, subidos_al_crm: subidos, oportunidades, avisos, hoja });
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }

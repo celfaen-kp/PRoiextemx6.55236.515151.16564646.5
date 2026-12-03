@@ -65,6 +65,63 @@ igual('Saunier Duval por su nombre', e.cuerpo.remarks, 'Alta desde la app de Sys
 igual('una comunidad también es empresa', tlAlta({ nombre: 'CP Mar 3', tipo: 'comunidad' }).metodo, 'companies.add');
 igual('observaciones sin pasarse', tlAlta({ nombre: 'Ana Pons', motivo_web: new Array(5000).join('x') }).cuerpo.remarks.length, 3000);
 
+titulo('el contacto con el idioma y las etiquetas de la web');
+var w = tlAlta({ nombre: 'Hans Meier', tipo: 'particular', telefono: '600000000', origen: 'web' }, { idioma: 'de', etiquetas: ['web', 'web-de', 'sysefen-app', 'web'] });
+igual('idioma del contacto', w.cuerpo.language, 'de');
+igual('etiquetas: la de la app primero y sin repetir', w.cuerpo.tags.join(), 'sysefen-app,web,web-de');
+igual('un idioma raro: español', tlAlta({ nombre: 'Ana Pons' }, { idioma: 'xx' }).cuerpo.language, 'es');
+igual('sin nada: español y solo la etiqueta de la app', tlAlta({ nombre: 'Ana Pons' }, null).cuerpo.language + ' ' + tlAlta({ nombre: 'Ana Pons' }, null).cuerpo.tags.join(), 'es sysefen-app');
+
+titulo('la oportunidad que pidió la entrada');
+var tlOp = LEADS_TL.oportunidadCRM, tlCuerpo = LEADS_TL.cuerpoOportunidad, tlUsuario = LEADS_TL.usuarioCRM;
+igual('una entrada sin oportunidad no abre nada', tlOp({ fuente: 'web', nombre: 'Ana Pons' }), null);
+igual('ni una entrada de antes, sin lo del CRM', tlOp({ fuente: 'meta', nombre: 'Ana Pons', crm: { idioma: 'es' } }), null);
+igual('ni sin datos', tlOp(null), null);
+var ENT = { fuente: 'web', nombre: 'Marta Riera', telefono: '600112233', poblacion: 'Palma', motivo: 'Interés: Placas solares vivienda\nFactura al mes: 120 €',
+  crm: { idioma: 'ca', oportunidad: { titulo: '[A] Estudio solar 4,5 kWp – Marta Riera (Palma)', embudo: 'fotovoltaica', fuente: 'meta', valor: 12915, probabilidad: 0.6, comercial: 'Sysefen' } } };
+var op = tlOp(ENT);
+igual('título', op.titulo, '[A] Estudio solar 4,5 kWp – Marta Riera (Palma)');
+igual('embudo', op.embudo, 'fotovoltaica');
+igual('la fuente, con su nombre de Teamleader', op.fuente, 'Meta');
+igual('valor', op.valor, 12915);
+igual('probabilidad', op.probabilidad, 0.6);
+igual('el resumen empieza por dónde entró', op.resumen.split('\n')[0], 'Solicitud recibida en la app de Sysefen: entró por la web.');
+igual('lleva municipio, teléfono e idioma', op.resumen.split('\n').slice(1, 4).join(' | '), 'Municipio: Palma | Teléfono: 600112233 | Idioma: ca');
+igual('y lo que pidió', op.resumen.indexOf('Factura al mes: 120 €') > 0, true);
+var min = tlOp({ fuente: 'web', nombre: 'Ana Pons', crm: { oportunidad: {} } });
+igual('lo mínimo: título con el nombre', min.titulo, 'Solicitud – Ana Pons');
+igual('lo mínimo: a OTROS', min.embudo, 'otros');
+igual('lo mínimo: fuente web', min.fuente, 'web');
+igual('lo mínimo: sin valor ni probabilidad', String(min.valor) + ' ' + String(min.probabilidad), 'null null');
+igual('si la entrada trae su resumen, es ése', tlOp({ fuente: 'web', nombre: 'Ana Pons', crm: { oportunidad: { resumen: 'Solicitud desde la web\nServicio: Aerotermia' } } }).resumen, 'Solicitud desde la web\nServicio: Aerotermia');
+igual('una probabilidad fuera de 0 a 1 no se manda', tlOp({ fuente: 'web', nombre: 'Ana', crm: { oportunidad: { probabilidad: 60 } } }).probabilidad, null);
+igual('fuente Saunier por su nombre', tlOp({ fuente: 'saunier', nombre: 'Ana', crm: { oportunidad: {} } }).fuente, 'Saunier Duval');
+
+titulo('lo que se manda a Teamleader para abrirla');
+var cu = tlCuerpo(op, { tipo: 'contact', id: 'c-1' }, { fase: 'f-1', fuente: 's-1', comercial: 'u-1' });
+igual('el cliente', cu.lead.customer.type + ' ' + cu.lead.customer.id, 'contact c-1');
+igual('fase', cu.phase_id, 'f-1');
+igual('fuente', cu.source_id, 's-1');
+igual('comercial', cu.responsible_user_id, 'u-1');
+igual('valor en euros', cu.estimated_value.amount + ' ' + cu.estimated_value.currency, '12915 EUR');
+igual('probabilidad', cu.estimated_probability, 0.6);
+var cu2 = tlCuerpo(min, { tipo: 'company', id: 'e-1' }, { fase: null, fuente: '', comercial: '' });
+igual('sin fase segura no se manda fase', 'phase_id' in cu2, false);
+igual('sin fuente ni comercial, no se mandan', ('source_id' in cu2) || ('responsible_user_id' in cu2), false);
+igual('sin valor ni probabilidad, no se mandan', ('estimated_value' in cu2) || ('estimated_probability' in cu2), false);
+igual('una empresa es una empresa', cu2.lead.customer.type, 'company');
+
+titulo('quién es el comercial');
+var US = [{ id: 'u1', first_name: 'Sysefen', last_name: 'Oficina', email: 'Oficina@Ejemplo.es', status: 'active' },
+  { id: 'u2', first_name: 'Xavier', last_name: 'Pons', email: 'xavier@ejemplo.es', status: 'active' },
+  { id: 'u3', first_name: 'Antiguo', last_name: 'Uno', email: 'antiguo@ejemplo.es', status: 'deactivated' }];
+igual('por correo, sin mirar mayúsculas', tlUsuario(US, ' oficina@ejemplo.ES ').id, 'u1');
+igual('por nombre de pila', tlUsuario(US, 'xavier').id, 'u2');
+igual('por nombre entero', tlUsuario(US, 'Xavier Pons').id, 'u2');
+igual('uno que ya no está activo no vale', tlUsuario(US, 'antiguo@ejemplo.es'), null);
+igual('uno que no existe', tlUsuario(US, 'Marta'), null);
+igual('sin comercial', tlUsuario(US, ''), null);
+
 titulo('la función, por dentro');
 var TS = read(RUTA_TMP + '/teamleader-leads.ts');
 igual('pocos por pasada', LEADS_TL.MAX_ALTAS <= 10, true);
@@ -76,3 +133,12 @@ igual('y no enlaza encima de otro enlace', /eq\('id', e\.id\)\.is\('tl_id', null
 igual('solo ver no toca nada: sale antes de enlazar', TS.indexOf('if (soloVer) {\n      const porSubir') < TS.indexOf('for (const e of enlazar)'), true);
 igual('si falla, el motivo queda en la ficha', /update\(\{ tl_error: msg \}\)\.eq\('id', c\.id\)/.test(TS), true);
 igual('no cambia el motivo de las que nacieron en la app', /if \(deLaApp\.has\(String\(c\.id\)\)\) continue;/.test(TS), true);
+igual('pocas oportunidades por pasada', LEADS_TL.MAX_OPORTUNIDADES <= 10, true);
+igual('las oportunidades, después de las altas (el que acaba de subir ya la tiene)', TS.indexOf('for (const c of await leadsPorSubir(sb, []))') < TS.indexOf('for (const x of porAbrir)'), true);
+igual('solo de clientes que ya están en el CRM', /from\('clientes_cache'\)\.select\('id, nombre, tl_id, tl_tipo'\)\.in\('id', ids\)\.not\('tl_id', 'is', null\)/.test(TS), true);
+igual('se reserva antes de abrirla (dos pasadas a la vez no abren dos)', TS.indexOf(".or('tl_deal_at.is.null") > 0 && TS.indexOf(".or('tl_deal_at.is.null") < TS.indexOf("crm(token, 'deals.create', cuerpo)"), true);
+igual('queda apuntada en la entrada', /update\(\{ tl_deal_id: dealId/.test(TS), true);
+igual('si falla, el motivo queda en la entrada', /update\(\{ tl_deal_error: msg \}\)\.eq\('id', en\.id\)/.test(TS), true);
+igual('solo ver tampoco abre oportunidades', TS.indexOf('abriria_oportunidades') > 0 && TS.indexOf('abriria_oportunidades') < TS.indexOf('for (const e of enlazar)'), true);
+igual('si el filtro de fases no filtra, no se manda fase', /suyas\.length < todas\.length/.test(TS), true);
+resultado();

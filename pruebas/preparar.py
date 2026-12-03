@@ -69,7 +69,8 @@ if ruta.exists():
     m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
     # Dentro de una función: sus nombres (esCorreo, texto…) no chocan con los de la app.
     (FUERA / 'crear-lead.js').write_text('var LEAD = (function () {\n' + (m.group(1) if m else '')
-        + '\nreturn { FUENTES: FUENTES, preparar: preparar, motivoDe: motivoDe };\n})();\n')
+        + '\nreturn { FUENTES: FUENTES, preparar: preparar, motivoDe: motivoDe, crmDe: crmDe, embudoDe: embudoDe };\n})();\n')
+    (FUERA / 'crear-lead.ts').write_text(ruta.read_text())
 
 # La parte de `teamleader-leads` que decide si un contacto del CRM es una ficha
 # que ya estaba en la app, y qué se manda al CRM para crear un lead.
@@ -77,7 +78,7 @@ ruta = BASE / 'supabase' / 'functions' / 'teamleader-leads' / 'index.ts'
 if ruta.exists():
     m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
     (FUERA / 'leads-teamleader.js').write_text('var LEADS_TL = (function () {\n' + (m.group(1) if m else '')
-        + '\nreturn { telClave: telClave, fichaSinAlta: fichaSinAlta, altaCRM: altaCRM, MAX_ALTAS: MAX_ALTAS, DIAS_REINTENTO: DIAS_REINTENTO };\n})();\n')
+        + '\nreturn { telClave: telClave, fichaSinAlta: fichaSinAlta, altaCRM: altaCRM, MAX_ALTAS: MAX_ALTAS, DIAS_REINTENTO: DIAS_REINTENTO, oportunidadCRM: oportunidadCRM, cuerpoOportunidad: cuerpoOportunidad, usuarioCRM: usuarioCRM, MAX_OPORTUNIDADES: MAX_OPORTUNIDADES };\n})();\n')
     (FUERA / 'teamleader-leads.ts').write_text(ruta.read_text())
 
 # El número del presupuesto (teamleader-presupuesto): del nombre de la oferta en
