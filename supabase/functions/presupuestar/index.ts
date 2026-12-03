@@ -452,7 +452,7 @@ async function accionPrecios(sb: any, yo: any, b: any): Promise<Response> {
 
 const COLS_CATALOGAR = 'id, descripcion, detalle_tecnico, unidad, precio_tarifa, precio_venta, precio_coste, iva, origen_inputs';
 
-Deno.serve(async (req) => {
+async function atender(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
 
@@ -1239,4 +1239,19 @@ Deno.serve(async (req) => {
   if (res.incidencias.length) await sb.from('presupuesto_incidencias').insert(incidenciasDe(creado.id));
 
   return json(Object.assign({ presupuesto_id: creado.id, estado: creado.estado }, salida));
+}
+
+// Una excepción sin capturar salía de la función como un 500 sin cabeceras CORS:
+// el navegador no deja leerla y la app solo podía decir «no se pudo llamar a la
+// función (sin conexión…)», que manda a mirar la red cuando el fallo es del
+// programa (3-12-2026: faltaba aislada.js en el empaquetado y cada cálculo de
+// fotovoltaica daba «esAislada is not defined»). Ahora se contesta con el fallo.
+Deno.serve(async (req) => {
+  try {
+    return await atender(req);
+  } catch (e) {
+    console.error(e);
+    const que = e instanceof Error ? (e.name + ': ' + e.message) : String(e);
+    return json({ error: 'Fallo del programa en el servidor, no de tu conexión (' + que.slice(0, 200) + '). Avisa para que se arregle.' }, 500);
+  }
 });

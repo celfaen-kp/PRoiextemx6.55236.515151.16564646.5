@@ -19,6 +19,16 @@ else
   ARCHIVO="$RAIZ/supabase/functions/$SLUG/index.ts"
 fi
 [ -f "$ARCHIVO" ] || { echo "No existe $ARCHIVO"; exit 2; }
+# Antes de subir: que no quede ningún nombre sin declarar (3-12-2026, «esAislada is not
+# defined»: el arranque no lo ve, solo falla cuando una petición llega a esa línea).
+# SIN_COMPROBAR=1 se lo salta. Si no hay node, se avisa y se sigue.
+if [ -z "${SIN_COMPROBAR:-}" ]; then
+  if command -v node >/dev/null 2>&1; then
+    node --expose-internals "$RAIZ/herramientas/nombres-sin-declarar.cjs" "$ARCHIVO" 2>/dev/null || { echo "NO SE SUBE $SLUG: hay nombres sin declarar (arriba). SIN_COMPROBAR=1 para subir igualmente."; exit 1; }
+  else
+    echo "Aviso: no hay node, no se comprueban los nombres sin declarar."
+  fi
+fi
 # El ajuste actual de la función (404 si es nueva).
 ACTUAL=$(curl -sS -o /tmp/sysefen-fn.json -w '%{http_code}' "https://api.supabase.com/v1/projects/$REF/functions/$SLUG" -H "Authorization: Bearer $TOKEN")
 VERIFY="false"
