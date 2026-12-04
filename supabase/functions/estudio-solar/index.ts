@@ -1,0 +1,364 @@
+// =============================================================================
+// Sysefen · Edge Function `estudio-solar`
+//
+// Los cálculos del estudio solar de la app (pestaña «Solar»): cómo se reparten
+// los paneles en strings para un inversor, qué inversores del catálogo sirven y
+// cuánto produce cada faldón (PVGIS). La app dibuja el tejado y coloca los
+// paneles; aquí llega solo cuántos hay en cada faldón y hacia dónde miran.
+//
+// REGLA DE LA CASA: los cálculos van en el servidor, no en el navegador.
+//
+// DE DÓNDE SALEN LOS DATOS: de las fichas del fabricante, con su documento al
+// lado de cada equipo (campo `fuente`). Lo que la ficha no dice no se pone: el
+// equipo sale con el dato en blanco y la función avisa.
+//
+// QUIÉN PUEDE: presupuestos y Administración.
+// DESPLIEGUE: «Verify JWT» apagado; la sesión se comprueba aquí.
+//
+// USO (POST con JSON):
+//   { "accion": "catalogo" }
+//       → { paneles: [...], inversores: [...], temperaturas, perdidas_pct }
+//   { "accion": "calcular", "lat": 39.57, "lng": 2.65, "panel": "TSM-510NEG18R.28",
+//     "faldones": [{ "id": "a", "nombre": "Sur", "n": 12, "azimut": 0, "inclinacion": 25 }],
+//     "inversor": "fronius-primo-gen24-6.0", "fases": 1 }
+//       → { panel, produccion: { faldones: [...], kwh, mensual }, reparto, candidatos, avisos }
+// =============================================================================
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
+
+// --- PURO: inicio (strings y producción del estudio solar)
+// Temperaturas de cálculo: las mismas de la fotovoltaica aislada (presupuestar/aislada.js).
+const ES_TEMPERATURAS = { minima: -10, celula_max: 70 };
+// Pérdidas del sistema para PVGIS: las mismas de la calculadora de la web (solar-config.php).
+const ES_PERDIDAS_PCT = 14;
+const ES_MAX_FALDONES = 12, ES_MAX_PANELES = 600;
+const esN = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+const esR = (x, d) => { const k = Math.pow(10, d || 0); return Math.round(x * k) / k; };
+const esTxt = (x, d) => esR(x, d == null ? 1 : d).toFixed(d == null ? 1 : d).replace('.', ',');
+
+// Paneles. Fuente: ficha del fabricante (documento en `fuente`).
+const PANELES_ESTUDIO = {
+  'TSM-510NEG18R.28': { clave: 'TSM-510NEG18R.28', marca: 'Trina Solar', modelo: 'Vertex S+ TSM-510NEG18R.28', wp: 510, largo_m: 1.961, ancho_m: 1.134,
+    voc: 40.6, vmpp: 33.7, isc: 15.93, impp: 15.14, coef_voc: -0.24, coef_pmax: -0.29, coef_isc: 0.04, v_sistema: 1500, fusible_a: 30, bifacial: false,
+    fuente: 'Trina Solar, ficha TSM_ESP_2024_C (485–510 W)' },
+  'TSM-500NEG18R.28': { clave: 'TSM-500NEG18R.28', marca: 'Trina Solar', modelo: 'Vertex S+ TSM-500NEG18R.28', wp: 500, largo_m: 1.961, ancho_m: 1.134,
+    voc: 40.1, vmpp: 33.3, isc: 15.86, impp: 15.03, coef_voc: -0.24, coef_pmax: -0.29, coef_isc: 0.04, v_sistema: 1500, fusible_a: 30, bifacial: false,
+    fuente: 'Trina Solar, ficha TSM_ESP_2024_C (485–510 W)' },
+  'JAM60D42-540/LB': { clave: 'JAM60D42-540/LB', marca: 'JA Solar', modelo: 'JAM60D42-540/LB (bifacial, marco negro)', wp: 540, largo_m: 2.063, ancho_m: 1.134,
+    voc: 44.33, vmpp: 37.25, isc: 15.36, impp: 14.5, coef_voc: -0.25, coef_pmax: -0.29, coef_isc: 0.045, v_sistema: 1500, fusible_a: 30, bifacial: true,
+    fuente: 'JA Solar, ficha Global-EN-20250110A (515–540 W)' },
+};
+const PANEL_ESTUDIO_DEFECTO = 'TSM-510NEG18R.28';
+
+// Inversores: entrada de CC según la ficha del fabricante. `mppt`: un elemento por seguidor, con sus entradas
+// de string, la corriente que aprovecha (idc_max) y la de cortocircuito que admite (isc_max).
+// `isc_factor`: la ficha da la corriente de cortocircuito admitida como «ISC PV ≥ ISC (STC) × 1,25» (nota 8 del manual
+// del Verto). En los GEN24 el manual da el mismo dato sin esa nota: se aplica igual, por prudencia.
+// Donde el manual y la página de producto de Fronius no coinciden (ISC de FV2 en el Primo 8.0/10.0 y en el Symo 12.0 SC),
+// va el valor más bajo.
+const ES_INV = (clave, nombre, marca, kw, fases, hibrido, o) => Object.assign({ clave, nombre, marca, kw, fases, hibrido }, o);
+const ES_F = 'Fronius, manual de instrucciones ';
+const ES_MPPT = (entradas, idc, isc) => ({ entradas, idc_max: idc, isc_max: isc });
+const esFroniusPrimo = (kw, wp, vmax, refs) => ES_INV('fronius-primo-gen24-' + kw.toFixed(1), 'Fronius Primo GEN24 ' + kw.toFixed(1) + ' (Plus)', 'fronius', kw, 1, true, {
+  vdc_max: 600, v_mpp_min: 65, v_mpp_max: vmax, v_arranque: 80, wp_max: wp, isc_factor: 1.25, refs,
+  mppt: kw >= 8 ? [ES_MPPT(2, 22, 41.25), ES_MPPT(2, 22, 36)] : [ES_MPPT(2, 22, 41.25), ES_MPPT(2, 12, 22)],
+  fuente: ES_F + (kw >= 8 ? '42,0426,0419 (rev. 043, 2-9-2026)' : '42,0426,0302 (rev. 044, 30-11-2026)') + ' y página de producto' });
+const esFroniusPrimoSC = (kw, wp) => ES_INV('fronius-primo-gen24-sc-' + kw.toFixed(1), 'Fronius Primo GEN24 SC ' + kw.toFixed(1) + ' (Plus)', 'fronius', kw, 1, true, {
+  vdc_max: 600, v_mpp_min: 65, v_mpp_max: 480, v_arranque: 80, wp_max: wp, isc_factor: 1.25,
+  refs: ['FV-FRONIUS-PRIMO-GEN24-SC-' + kw.toFixed(1) + '-PLUS', 'FV-FRONIUS-PRIMO-GEN24-SC-' + kw.toFixed(1)],
+  mppt: [ES_MPPT(2, 22, 44), ES_MPPT(2, 16, 32)], fuente: ES_F + '42,0426,0302 (rev. 044, 30-11-2026)' });
+const esFroniusSymoSC = (kw, wp) => ES_INV('fronius-symo-gen24-sc-' + kw.toFixed(1), 'Fronius Symo GEN24 SC ' + kw.toFixed(1) + ' (Plus)', 'fronius', kw, 3, true, {
+  vdc_max: 1000, v_mpp_min: 80, v_mpp_max: 800, v_arranque: 80, wp_max: wp, isc_factor: 1.25,
+  refs: ['FV-FRONIUS-SYMO-GEN24-SC-' + kw.toFixed(1) + '-PLUS', 'FV-FRONIUS-SYMO-GEN24-SC-' + kw.toFixed(1)],
+  mppt: kw <= 5 ? [ES_MPPT(2, 14, 24), ES_MPPT(1, 14, 24)] : kw >= 12 ? [ES_MPPT(2, 28, 40), ES_MPPT(1, 14, 20)] : [ES_MPPT(2, 28, 47), ES_MPPT(1, 14, 24)],
+  fuente: ES_F + (kw <= 5 ? '42,0426,0388' : '42,0426,0315') + ' (rev. 043, 30-11-2026)' });
+const esFroniusVertoPlus = (kw, wp) => ES_INV('fronius-verto-plus-' + kw.toFixed(1), 'Fronius Verto ' + kw.toFixed(1) + ' Plus', 'fronius', kw, 3, true, {
+  vdc_max: 1000, v_mpp_min: 150, v_mpp_max: 870, v_arranque: 150, wp_max: wp, isc_factor: 1.25, refs: ['FV-FRONIUS-VERTO-' + kw.toFixed(1) + '-PLUS-SPD'],
+  mppt: [ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50)], fuente: ES_F + '42,0426,0552 (rev. 019, 1-12-2026)' });
+const esFroniusVerto = (kw, wp) => ES_INV('fronius-verto-' + kw.toFixed(1), 'Fronius Verto ' + kw.toFixed(1), 'fronius', kw, 3, false, {
+  vdc_max: 1000, v_mpp_min: 150, v_mpp_max: 870, v_arranque: 150, wp_max: wp, isc_factor: 1.25, refs: ['FV-FRONIUS-VERTO-' + kw.toFixed(1) + '-SPD'],
+  // 15–20 kW: tres seguidores; las entradas (2/1/1) son las del dibujo del manual, que no cuadra con su texto del detector de arco: van las menos.
+  mppt: kw >= 25 ? [ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50)] : [ES_MPPT(2, 28, 50), ES_MPPT(1, 28, 50), ES_MPPT(1, 28, 50)],
+  fuente: ES_F + (kw >= 25 ? '42,0426,0490' : '42,0426,0531') + ' (rev. 019, 1-12-2026)' });
+
+const INVERSORES_ESTUDIO = [
+  esFroniusPrimoSC(3.0, 4500), esFroniusPrimoSC(3.6, 5600), esFroniusPrimoSC(4.0, 6000), esFroniusPrimoSC(4.6, 6900), esFroniusPrimoSC(5.0, 7500), esFroniusPrimoSC(6.0, 9000),
+  esFroniusPrimo(3.6, 5520, 530, ['FV-FRONIUS-PRIMO-GEN24-3.6-PLUS']),
+  esFroniusPrimo(8.0, 12000, 480, ['FV-FRONIUS-PRIMO-GEN24-8.0-PLUS', 'FV-FRONIUS-PRIMO-GEN24-8.0KW']),
+  esFroniusPrimo(10.0, 15000, 480, ['FV-FRONIUS-PRIMO-GEN24-10.0-PLUS', 'FV-FRONIUS-PRIMO-GEN24-10.0KW']),
+  ES_INV('fronius-symo-gen24-4.0', 'Fronius Symo GEN24 4.0 Plus', 'fronius', 4, 3, true, { vdc_max: 1000, v_mpp_min: 80, v_mpp_max: 800, v_arranque: 80, wp_max: 6000, isc_factor: 1.25,
+    refs: ['FV-FRONIUS-SYMO-GEN24-4.0-PLUS'], mppt: [ES_MPPT(2, 12.5, 20), ES_MPPT(1, 12.5, 20)], fuente: ES_F + '42,0426,0388 (rev. 043, 30-11-2026)' }),
+  esFroniusSymoSC(3.0, 4500), esFroniusSymoSC(4.0, 6000), esFroniusSymoSC(5.0, 7500), esFroniusSymoSC(6.0, 9000), esFroniusSymoSC(8.0, 12000), esFroniusSymoSC(10.0, 15000), esFroniusSymoSC(12.0, 18000),
+  esFroniusVerto(15.0, 22500), esFroniusVerto(17.5, 26250), esFroniusVerto(20.0, 30000), esFroniusVerto(27.0, 40500), esFroniusVerto(30.0, 45000), esFroniusVerto(33.3, 50000),
+  esFroniusVertoPlus(15.0, 22500), esFroniusVertoPlus(17.5, 26250), esFroniusVertoPlus(20.0, 30000), esFroniusVertoPlus(25.0, 37500), esFroniusVertoPlus(30.0, 45000), esFroniusVertoPlus(33.3, 50000),
+  //HUAWEI//
+];
+
+/** Las tensiones y corrientes del panel en frío y en caliente. La de máxima potencia se corrige con el coeficiente de potencia (la ficha no da otro). */
+function esPanelExtremos(p, t) {
+  const T = t || ES_TEMPERATURAS;
+  return {
+    voc_frio: p.voc * (1 + p.coef_voc / 100 * (T.minima - 25)),
+    voc_calor: p.voc * (1 + p.coef_voc / 100 * (T.celula_max - 25)),
+    vmpp_calor: p.vmpp * (1 + p.coef_pmax / 100 * (T.celula_max - 25)),
+    isc_calor: p.isc * (1 + esN(p.coef_isc) / 100 * (T.celula_max - 25)),
+  };
+}
+/** Cuántos paneles en serie y cuántos strings en paralelo admite cada seguidor de ese inversor con ese panel. */
+function esLimites(p, inv, t) {
+  const x = esPanelExtremos(p, t);
+  const serieMax = Math.floor(Math.min(esN(inv.vdc_max), esN(p.v_sistema) || Infinity) / x.voc_frio + 1e-9);
+  const serieMin = Math.max(1, inv.v_arranque ? Math.ceil(inv.v_arranque / x.voc_calor - 1e-9) : 1, inv.v_mpp_min ? Math.ceil(inv.v_mpp_min / x.vmpp_calor - 1e-9) : 1);
+  const mppt = (inv.mppt || []).map((m) => {
+    const tope = m.isc_max ? m.isc_max / (inv.isc_factor ? p.isc * inv.isc_factor : x.isc_calor) : m.idc_max ? m.idc_max / p.impp : 0;
+    return { entradas: esN(m.entradas) || 1, idc_max: m.idc_max || null, isc_max: m.isc_max || null, paralelo: Math.max(0, Math.min(esN(m.entradas) || 1, Math.floor(tope + 1e-9))) };
+  });
+  return { serie_min: serieMin, serie_max: serieMax, mppt, extremos: x };
+}
+
+/* Lo mejor que se puede hacer con `n` paneles iguales en una lista de seguidores (cada uno con su tope de strings en
+ * paralelo): los más paneles conectados, con los menos strings, mejor uno por seguidor que dos en paralelo, y parejos. */
+function esMejorGrupo(n, paralelos, smin, smax) {
+  let dp = new Array(n + 1).fill(null);
+  dp[0] = { coste: 0, elec: [] };
+  paralelos.forEach((par, k) => {
+    const sig = dp.slice();
+    for (let c = 0; c <= n; c++) {
+      if (!dp[c]) continue;
+      for (let p = 1; p <= par; p++) {
+        for (let L = smin; L <= smax; L++) {
+          const c2 = c + p * L;
+          if (c2 > n) break;
+          const coste = dp[c].coste + p * 1000 + (p - 1) * 10 + p * L * L * 0.0001;
+          if (!sig[c2] || coste < sig[c2].coste - 1e-9) sig[c2] = { coste, elec: dp[c].elec.concat([{ k, p, L }]) };
+        }
+      }
+    }
+    dp = sig;
+  });
+  for (let c = n; c >= 0; c--) if (dp[c]) return { c, coste: dp[c].coste, elec: dp[c].elec };
+  return { c: 0, coste: 0, elec: [] };
+}
+
+/**
+ * Reparte los paneles de cada faldón en los seguidores de un inversor.
+ *   grupos  [{ id, nombre, n, azimut, inclinacion }]   (cada faldón, con su orientación)
+ * Cada seguidor lleva paneles de un solo faldón (misma orientación e inclinación) y strings iguales.
+ * Devuelve { ok, total, conectados, sobran, kwp, kw_ca, ratio, serie_min, serie_max, mppt: [...], strings: [...], avisos }.
+ */
+function esReparto(grupos, panel, inv, t) {
+  const G = (grupos || []).filter((g) => esN(g.n) > 0).map((g) => ({ id: String(g.id), nombre: g.nombre || '', n: Math.round(esN(g.n)) }));
+  const lim = esLimites(panel, inv, t), x = lim.extremos, M = lim.mppt.length;
+  const total = G.reduce((s, g) => s + g.n, 0), kwp = total * panel.wp / 1000;
+  const fuera = { ok: false, inversor: inv.clave, total, conectados: 0, sobran: total, kwp: esR(kwp, 2), kw_ca: inv.kw, ratio: inv.kw ? esR(kwp / inv.kw, 2) : null,
+    serie_min: lim.serie_min, serie_max: lim.serie_max, voc_frio_panel: esR(x.voc_frio, 2), vmpp_calor_panel: esR(x.vmpp_calor, 2), mppt: [], strings: [], avisos: [] };
+  if (!total) return fuera;
+  if (lim.serie_max < lim.serie_min || lim.serie_max < 1) { fuera.avisos.push('Este panel no entra en ' + inv.nombre + ': la tensión no cuadra con su entrada.'); return fuera; }
+  if (!lim.mppt.some((m) => m.paralelo >= 1)) { fuera.avisos.push('Este panel da más corriente de la que admite la entrada de ' + inv.nombre + '.'); return fuera; }
+
+  // Seguidores iguales son intercambiables: se prueban los repartos sin repetir los que solo cambian el orden.
+  const clase = lim.mppt.map((m) => m.paralelo + '/' + m.entradas + '/' + m.idc_max + '/' + m.isc_max);
+  const memo = {};
+  const mejorDe = (gi, lista) => {
+    const clave = gi + ':' + lista.map((i) => clase[i]).join(',');
+    if (!memo[clave]) memo[clave] = esMejorGrupo(G[gi].n, lista.map((i) => lim.mppt[i].paralelo), lim.serie_min, lim.serie_max);
+    return memo[clave];
+  };
+  let mejor = null;
+  const asig = new Array(M).fill(-1);
+  const probar = () => {
+    let conectados = 0, coste = 0;
+    const partes = [];
+    for (let gi = 0; gi < G.length; gi++) {
+      const lista = []; for (let i = 0; i < M; i++) if (asig[i] === gi) lista.push(i);
+      if (!lista.length) continue;
+      const r = mejorDe(gi, lista);
+      conectados += r.c; coste += r.coste;
+      r.elec.forEach((e) => partes.push({ i: lista[e.k], gi, p: e.p, L: e.L }));
+    }
+    if (!mejor || conectados > mejor.conectados || (conectados === mejor.conectados && coste < mejor.coste - 1e-9)) mejor = { conectados, coste, partes };
+  };
+  const bajar = (i) => {
+    if (i === M) return probar();
+    if (lim.mppt[i].paralelo < 1) { asig[i] = -1; return bajar(i + 1); }
+    // -1 (sin usar) va el último: G.length. Entre seguidores iguales seguidos, el orden no baja.
+    const desde = i > 0 && clase[i] === clase[i - 1] && lim.mppt[i - 1].paralelo >= 1 ? (asig[i - 1] === -1 ? G.length : asig[i - 1]) : 0;
+    for (let g = desde; g <= G.length; g++) { asig[i] = g === G.length ? -1 : g; bajar(i + 1); }
+  };
+  bajar(0);
+
+  const partes = (mejor ? mejor.partes : []).sort((a, b) => a.i - b.i);
+  const mppt = lim.mppt.map((m, i) => {
+    const e = partes.find((q) => q.i === i);
+    if (!e) return { mppt: i + 1, faldon: null, strings: 0, paneles: 0, n: 0, idc_max: m.idc_max, isc_max: m.isc_max, entradas: m.entradas };
+    return {
+      mppt: i + 1, faldon: G[e.gi].id, faldon_nombre: G[e.gi].nombre, strings: e.p, paneles: e.L, n: e.p * e.L, wp: e.p * e.L * panel.wp,
+      voc_frio: esR(e.L * x.voc_frio, 1), vmpp_stc: esR(e.L * panel.vmpp, 1), vmpp_calor: esR(e.L * x.vmpp_calor, 1),
+      impp: esR(e.p * panel.impp, 2), isc: esR(e.p * x.isc_calor, 2), idc_max: m.idc_max, isc_max: m.isc_max, entradas: m.entradas,
+      recorta: !!(m.idc_max && e.p * panel.impp > m.idc_max + 1e-9),
+    };
+  });
+  // Los strings uno a uno, en el orden en que se cablean, con su etiqueta «seguidor.string».
+  const strings = [];
+  mppt.forEach((m) => { for (let k = 1; k <= m.strings; k++) strings.push({ etiqueta: m.strings > 1 ? m.mppt + '.' + k : String(m.mppt), mppt: m.mppt, faldon: m.faldon, paneles: m.paneles }); });
+  const conectados = mejor ? mejor.conectados : 0, avisos = [];
+  if (conectados < total) {
+    const porGrupo = G.map((g) => ({ g, c: mppt.filter((m) => m.faldon === g.id).reduce((s, m) => s + m.n, 0) })).filter((q) => q.c < q.g.n);
+    avisos.push('No entran todos: ' + porGrupo.map((q) => (q.g.n - q.c) + ' de ' + (q.g.nombre || 'un faldón')).join(', ') + ' se quedan sin conectar. '
+      + (G.length > M ? 'Hay ' + G.length + ' orientaciones y este inversor tiene ' + M + (M === 1 ? ' seguidor' : ' seguidores') + '. ' : '')
+      + 'En serie admite de ' + lim.serie_min + ' a ' + lim.serie_max + ' paneles por string.');
+  }
+  mppt.filter((m) => m.recorta).forEach((m) => avisos.push('El seguidor ' + m.mppt + ' recibe hasta ' + esTxt(m.impp) + ' A y su entrada aprovecha ' + esTxt(m.idc_max) + ' A: con mucho sol recorta corriente.'));
+  if (inv.wp_max && kwp * 1000 > inv.wp_max + 1e-6) avisos.push('Los paneles suman ' + esTxt(kwp, 2) + ' kWp y la ficha de ' + inv.nombre + ' admite ' + esTxt(inv.wp_max / 1000, 2) + ' kWp.');
+  if (inv.v_mpp_max) mppt.filter((m) => m.n && m.vmpp_stc > inv.v_mpp_max).forEach((m) => avisos.push('El string del seguidor ' + m.mppt + ' trabaja a ' + esTxt(m.vmpp_stc, 0) + ' V, por encima del rango de máxima potencia (' + inv.v_mpp_max + ' V).'));
+  if (panel.bifacial) avisos.push('Panel bifacial: la corriente está calculada solo con la cara delantera; sobre una superficie clara sube.');
+  return Object.assign(fuera, { ok: conectados === total, conectados, sobran: total - conectados, mppt, strings, avisos });
+}
+
+/** Todos los inversores de la lista para esos faldones, del que más se ajusta al que menos; primero los que conectan todo. */
+function esCandidatos(grupos, panel, lista, filtro, t) {
+  const f = filtro || {};
+  return (lista || []).filter((inv) => (!f.fases || inv.fases === f.fases) && (!f.marca || inv.marca === f.marca)).map((inv) => {
+    const r = esReparto(grupos, panel, inv, t);
+    return { clave: inv.clave, nombre: inv.nombre, marca: inv.marca, kw: inv.kw, fases: inv.fases, hibrido: !!inv.hibrido, ref: (inv.refs || [])[0] || null, seguidores: (inv.mppt || []).length,
+      ok: r.ok, conectados: r.conectados, sobran: r.sobran, ratio: r.ratio, n_strings: r.strings.length, avisos: r.avisos.length,
+      // Entran por tensión y corriente, pero suman más potencia de la que la ficha admite en la entrada de continua.
+      supera: !!(inv.wp_max && r.kwp * 1000 > inv.wp_max + 1e-6) };
+  // Primero los que encajan del todo, luego los que pasan de la potencia FV de la ficha, luego los que dejan paneles fuera;
+  // dentro de cada grupo, el que más se acerca a 1 en paneles / inversor.
+  }).sort((a, b) => { const k = (x) => (x.ok ? (x.supera ? 1 : 0) : 2); return k(a) - k(b) || Math.abs((a.ratio || 9) - 1) - Math.abs((b.ratio || 9) - 1); });
+}
+
+/** Lo que llega de la app, limpio. Lanza un Error con lo que no cuadra. */
+function esEntrada(b) {
+  const lat = Number(b && b.lat), lng = Number(b && b.lng);
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error('Faltan las coordenadas del tejado.');
+  const fs = Array.isArray(b.faldones) ? b.faldones : [];
+  if (!fs.length) throw new Error('No hay ningún faldón con paneles.');
+  if (fs.length > ES_MAX_FALDONES) throw new Error('Demasiados faldones (máximo ' + ES_MAX_FALDONES + ').');
+  const faldones = fs.map((f, i) => {
+    const n = Math.round(esN(f.n)), inc = Math.round(esN(f.inclinacion));
+    let az = Math.round(esN(f.azimut)); if (az > 180) az -= 360; if (az < -180) az += 360;
+    if (n < 0 || n > ES_MAX_PANELES) throw new Error('Número de paneles fuera de rango en el faldón ' + (i + 1) + '.');
+    if (inc < 0 || inc > 90) throw new Error('Inclinación fuera de rango en el faldón ' + (i + 1) + ' (de 0 a 90°).');
+    return { id: String(f.id == null ? i + 1 : f.id), nombre: String(f.nombre || 'Faldón ' + (i + 1)).slice(0, 60), n, azimut: az, inclinacion: inc };
+  });
+  const fases = Number(b.fases) === 3 ? 3 : Number(b.fases) === 1 ? 1 : null;
+  return { lat, lng, faldones, panel: String(b.panel || ''), inversor: b.inversor ? String(b.inversor) : null, fases, marca: b.marca ? String(b.marca) : null };
+}
+
+/* PVGIS (Comisión Europea, JRC): producción anual de 1 kWp con esa inclinación y orientación. */
+const esPvgisClave = (lat, lng, inc, az, perdidas) => lat.toFixed(3) + '_' + lng.toFixed(3) + '_' + inc + '_' + az + '_' + perdidas;
+const esPvgisUrl = (lat, lng, inc, az, perdidas) => 'https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?lat=' + lat.toFixed(3) + '&lon=' + lng.toFixed(3)
+  + '&peakpower=1&loss=' + perdidas + '&angle=' + inc + '&aspect=' + az + '&outputformat=json';
+function esPvgisLeer(j) {
+  const anual = esN(j && j.outputs && j.outputs.totals && j.outputs.totals.fixed && j.outputs.totals.fixed.E_y);
+  const meses = (j && j.outputs && j.outputs.monthly && j.outputs.monthly.fixed) || [];
+  const mensual = Array.isArray(meses) && meses.length === 12 ? meses.slice().sort((a, b) => a.month - b.month).map((m) => esR(esN(m.E_m), 1)) : null;
+  return anual > 0 ? { kwh_kwp: esR(anual, 1), mensual } : null;
+}
+/** Suma la producción de los faldones a partir de lo que rinde 1 kWp en cada uno. */
+function esProduccion(faldones, panel, rendimientos) {
+  let kwh = 0, falta = false;
+  const mensual = new Array(12).fill(0);
+  let conMeses = true;
+  const lista = faldones.map((f) => {
+    const kwp = f.n * panel.wp / 1000, r = rendimientos[f.id] || null;
+    if (!r) { if (f.n) falta = true; return { id: f.id, nombre: f.nombre, n: f.n, kwp: esR(kwp, 2), azimut: f.azimut, inclinacion: f.inclinacion, kwh_kwp: null, kwh: null }; }
+    kwh += kwp * r.kwh_kwp;
+    if (r.mensual) r.mensual.forEach((m, i) => { mensual[i] += kwp * m; }); else if (f.n) conMeses = false;
+    return { id: f.id, nombre: f.nombre, n: f.n, kwp: esR(kwp, 2), azimut: f.azimut, inclinacion: f.inclinacion, kwh_kwp: r.kwh_kwp, kwh: Math.round(kwp * r.kwh_kwp) };
+  });
+  const kwpTotal = faldones.reduce((s, f) => s + f.n * panel.wp / 1000, 0);
+  return { faldones: lista, kwp: esR(kwpTotal, 2), kwh: falta ? null : Math.round(kwh), kwh_kwp: falta || !kwpTotal ? null : Math.round(kwh / kwpTotal),
+    mensual: falta || !conMeses ? null : mensual.map((m) => Math.round(m)), completa: !falta };
+}
+// --- PURO: fin
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (cuerpo: unknown, status = 200) =>
+  new Response(JSON.stringify(cuerpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+// deno-lint-ignore no-explicit-any
+async function rendimiento(sb: any, lat: number, lng: number, inc: number, az: number): Promise<{ kwh_kwp: number; mensual: number[] | null } | null> {
+  const clave = esPvgisClave(lat, lng, inc, az, ES_PERDIDAS_PCT);
+  const { data: hay } = await sb.from('pvgis_cache').select('kwh_kwp, mensual').eq('clave', clave).maybeSingle();
+  if (hay && Number(hay.kwh_kwp) > 0) return { kwh_kwp: Number(hay.kwh_kwp), mensual: hay.mensual || null };
+  try {
+    const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), 20000);
+    const r = await fetch(esPvgisUrl(lat, lng, inc, az, ES_PERDIDAS_PCT), { signal: ctl.signal });
+    clearTimeout(reloj);
+    if (!r.ok) return null;
+    const leido = esPvgisLeer(await r.json());
+    if (!leido) return null;
+    await sb.from('pvgis_cache').upsert({ clave, lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)), inclinacion: inc, azimut: az, perdidas_pct: ES_PERDIDAS_PCT, kwh_kwp: leido.kwh_kwp, mensual: leido.mensual });
+    return leido;
+  } catch (_) { return null; }
+}
+
+async function atender(req: Request): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
+  const autorizacion = req.headers.get('Authorization') || '';
+  if (!autorizacion) return json({ error: 'Falta la sesión.' }, 401);
+  const comoUsuario = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: autorizacion } } });
+  const { data: { user } } = await comoUsuario.auth.getUser();
+  if (!user) return json({ error: 'Sesión no válida.' }, 401);
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const { data: yo } = await sb.from('empleados').select('id, rol').eq('user_id', user.id).maybeSingle();
+  if (!yo || !['presupuestos', 'admin'].includes(String(yo.rol))) return json({ error: 'El estudio solar es de presupuestos y Administración.' }, 403);
+
+  // deno-lint-ignore no-explicit-any
+  let b: any;
+  try { b = await req.json(); } catch { return json({ error: 'Petición mal formada.' }, 400); }
+
+  if (b.accion === 'catalogo') {
+    return json({
+      paneles: Object.values(PANELES_ESTUDIO), panel_defecto: PANEL_ESTUDIO_DEFECTO,
+      // deno-lint-ignore no-explicit-any
+      inversores: INVERSORES_ESTUDIO.map((i: any) => ({ clave: i.clave, nombre: i.nombre, marca: i.marca, kw: i.kw, fases: i.fases, hibrido: !!i.hibrido, seguidores: (i.mppt || []).length, ref: (i.refs || [])[0] || null, fuente: i.fuente })),
+      temperaturas: ES_TEMPERATURAS, perdidas_pct: ES_PERDIDAS_PCT,
+    });
+  }
+  if (b.accion !== 'calcular') return json({ error: 'No sé qué hacer con eso (accion).' }, 400);
+
+  // deno-lint-ignore no-explicit-any
+  let e: any;
+  try { e = esEntrada(b); } catch (err) { return json({ error: String((err as Error).message || err) }, 400); }
+  // deno-lint-ignore no-explicit-any
+  const panel = (PANELES_ESTUDIO as any)[e.panel] || (PANELES_ESTUDIO as any)[PANEL_ESTUDIO_DEFECTO];
+  const avisos: string[] = [];
+
+  // Producción: un faldón por llamada a PVGIS, las repetidas de la caché.
+  // deno-lint-ignore no-explicit-any
+  const rend: Record<string, any> = {};
+  // deno-lint-ignore no-explicit-any
+  await Promise.all(e.faldones.filter((f: any) => f.n > 0).map(async (f: any) => { rend[f.id] = await rendimiento(sb, e.lat, e.lng, f.inclinacion, f.azimut); }));
+  const produccion = esProduccion(e.faldones, panel, rend);
+  if (!produccion.completa) avisos.push('PVGIS no ha contestado para algún faldón: la producción está incompleta. Vuelve a calcular en un momento.');
+
+  // deno-lint-ignore no-explicit-any
+  const candidatos = esCandidatos(e.faldones, panel, INVERSORES_ESTUDIO as any, { fases: e.fases, marca: e.marca }, ES_TEMPERATURAS);
+  // deno-lint-ignore no-explicit-any
+  const inv = e.inversor ? (INVERSORES_ESTUDIO as any[]).find((i) => i.clave === e.inversor) : null;
+  const reparto = inv ? esReparto(e.faldones, panel, inv, ES_TEMPERATURAS) : null;
+  if (e.inversor && !inv) avisos.push('Ese inversor ya no está en la lista: elige otro.');
+
+  return json({
+    panel, temperaturas: ES_TEMPERATURAS, perdidas_pct: ES_PERDIDAS_PCT, produccion, candidatos,
+    inversor: inv ? { clave: inv.clave, nombre: inv.nombre, marca: inv.marca, kw: inv.kw, fases: inv.fases, hibrido: !!inv.hibrido, ref: (inv.refs || [])[0] || null,
+      vdc_max: inv.vdc_max, v_mpp_min: inv.v_mpp_min, v_mpp_max: inv.v_mpp_max, v_arranque: inv.v_arranque, wp_max: inv.wp_max || null, fuente: inv.fuente } : null,
+    reparto, avisos,
+  });
+}
+
+Deno.serve(async (req) => {
+  try { return await atender(req); } catch (err) {
+    console.error('estudio-solar', err);
+    return json({ error: 'Fallo del programa en el servidor (estudio-solar): ' + String((err as Error)?.message || err).slice(0, 200) }, 500);
+  }
+});

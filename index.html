@@ -203,6 +203,19 @@ a:hover{color:var(--tinta)}
   .scroll::before,.hoja::before{height:76px;margin-bottom:10px}
 }
 
+/* Estudio solar: el mapa arriba (o a la izquierda en pantalla ancha) y la ficha al lado. */
+.es-cuerpo{flex:1;display:flex;flex-direction:column;min-height:0}
+.es-mapa{position:relative;flex:none;height:44vh;min-height:250px;background:#1b1e17;z-index:0}
+.es-lado{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px calc(28px + var(--safe-b))}
+@media (min-width:900px){.es-cuerpo{flex-direction:row}.es-mapa{flex:1;height:auto}.es-lado{flex:none;width:420px;border-left:1px solid var(--l1)}}
+.es-campos{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;margin-top:12px}
+.es-campos label{display:block;font:400 11px/1.3 var(--sans);color:var(--t2)}
+.es-campos .inp{padding:9px 10px;margin-top:4px}
+.es-tabla{width:100%;border-collapse:collapse;font:400 12px/1.35 var(--sans);margin-top:8px}
+.es-tabla th{font:400 10px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--t3);padding:4px;text-align:right}
+.es-tabla td{padding:7px 4px;border-top:1px solid var(--l1);text-align:right;vertical-align:top}
+.es-tabla td:first-child,.es-tabla th:first-child{text-align:left}
+.es-punto{width:13px;height:13px;border-radius:4px;flex:none;display:inline-block}
 .nav{flex:none;display:flex;align-items:flex-start;padding:10px 6px calc(6px + var(--safe-b));background:var(--nav);border-top:1px solid rgba(var(--tinta-rgb),.08);backdrop-filter:blur(12px)}
 .nav div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:3px 0;color:rgba(var(--tinta-rgb),.32)}
 .nav div.on{color:var(--tinta)}
@@ -563,13 +576,14 @@ import * as vSchemas from './visitas-schemas.js';
 import * as vForm from './visitas-form.js';
 import * as visitasDB from './visitas-db.js';
 import * as idiomas from './presu-idiomas.js';
+import * as estudio from './estudio-solar.js';
 
 // Capa Supabase disponible para la Etapa 3 (integración progresiva) y pruebas.
 // La app sigue funcionando con localStorage hasta que se enchufe pieza a pieza.
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.8'; // versión visible de la app (única fuente)
+const APP_VERSION = '35.9'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1551,7 +1565,7 @@ A.salir = () => {
   V.view = 'login'; render();
   sysAuth.logout().catch(() => {});
 };
-A.ir = (v) => { if (/^p[123]$/.test(V.view) && !/^p[123]$/.test(v)) limpiarBorradorParte(); V.volverPila = []; V.volverA = null; V.view = v; render(); if (v === 'legalizaciones' && LEGALIZACIONES) A.cargarLegalizaciones(); if (v === 'presupuestos') A.cargarPresupuestos(); if (v === 'facturas') facCargarLista(); if (v === 'visitas') A.cargarVisitas(); if (AG_VISTAS.includes(v)) A.cargarAgenda(); if (v === 'ajustes' && verCRM() && !V.crm.cargado) A.crmEstado(); if (v === 'ajustes' && esAdmin() && !V.copias.cargado) A.copiasEstado(); if (['hoy', 'obras', 'obra', 'partes', 'horas'].includes(v)) refrescarDatos().then(render); };
+A.ir = (v) => { if (/^p[123]$/.test(V.view) && !/^p[123]$/.test(v)) limpiarBorradorParte(); V.volverPila = []; V.volverA = null; V.view = v; render(); if (v === 'legalizaciones' && LEGALIZACIONES) A.cargarLegalizaciones(); if (v === 'presupuestos') A.cargarPresupuestos(); if (v === 'estudios') esCargarLista(); if (v === 'facturas') facCargarLista(); if (v === 'visitas') A.cargarVisitas(); if (AG_VISTAS.includes(v)) A.cargarAgenda(); if (v === 'ajustes' && verCRM() && !V.crm.cargado) A.crmEstado(); if (v === 'ajustes' && esAdmin() && !V.copias.cargado) A.copiasEstado(); if (['hoy', 'obras', 'obra', 'partes', 'horas'].includes(v)) refrescarDatos().then(render); };
 A.verObra = (id) => {
   V.obraId = id; V.obraRango = 'total'; V.view = 'obra'; render();
   // El total de una obra se cuenta desde que se abrió, que puede ser de antes
@@ -4644,6 +4658,8 @@ function render() {
   else if (v === 'importar' && esAdmin()) html = vImportar();
   else if (v === 'ajustes') html = vAjustes();
   else if (v === 'presupuestos' && verMotor()) html = vPresupuestos();
+  else if (v === 'estudios' && verEstudio()) html = vEstudios();
+  else if (v === 'estudio' && verEstudio()) html = vEstudio();
   else if (v === 'legalizaciones' && verLegalizaciones()) html = vLegalizaciones();
   else if (v === 'costesPersonal' && veCostes()) html = vCostesPersonal();
   else if (v === 'precios' && puedePrecios()) html = vPrecios();
@@ -4667,7 +4683,7 @@ function render() {
   else if (v === 'clienteVer' && verAgenda()) html = vClienteVer();
   else if (v === 'citaNueva' && puedeCitar()) html = vCitaNueva();
   else if (v === 'citaVer' && verAgenda()) html = vCitaVer();
-  if (V.user && ['hoy', 'obras', 'obra', 'partes', 'horas', 'imputar', 'empleados', 'ajustes', 'presupuestos', 'presupuestoVer', 'visitas', 'visita', 'agenda', 'clientes', 'clienteVer', 'revisarImp', 'errores', 'legalizaciones', 'legalizacion', 'costesPersonal', 'precios', 'facturas', 'planificacion', 'fasesPlantillas'].includes(v)) html += nav(v);
+  if (V.user && ['hoy', 'obras', 'obra', 'partes', 'horas', 'imputar', 'empleados', 'ajustes', 'presupuestos', 'estudios', 'presupuestoVer', 'visitas', 'visita', 'agenda', 'clientes', 'clienteVer', 'revisarImp', 'errores', 'legalizaciones', 'legalizacion', 'costesPersonal', 'precios', 'facturas', 'planificacion', 'fasesPlantillas'].includes(v)) html += nav(v);
   else if (V.user && v === 'informes') html += nav('facturas');
   if (!navigator.onLine && V.user) html = '<div class="offline">Sin conexión — todo se guarda en el móvil</div>' + html;
   // Red de seguridad: si un sheet revienta al pintarse (p. ej. depende de
@@ -4689,6 +4705,7 @@ function render() {
   }
   escenasAnimar();
   if (V.view === 'p2') montarFirma();
+  if (V.view === 'estudio') esMontar();
   if (V.sheet && V.sheet.tipo === 'firmaPlanilla') montarFirmaPlanilla();
   if (V.view === 'imputarEmp' || V.view === 'imputarGrupo' || V.view === 'p1' || V.view === 'citaNueva') montarRelojes();
   // Se va bajando Turnstile mientras se elige nombre y PIN, para que al meter
@@ -4747,7 +4764,8 @@ const enFaena = () => /^p[123]$/.test(V.view)
   // lo perdió): calculando, guardando, con un resultado sin guardar o con un
   // conjunto a medias. El cartel espera a que se guarde o se cierre.
   || !!(V.presu && (V.presu.cargando || V.presu.guardando || (V.presu.datos && !V.presu.guardado) || Object.keys(V.presu.fusion || {}).length))
-  || !!V.presuSegBusy;
+  || !!V.presuSegBusy
+  || (V.view === 'estudio' && !!(V.es && V.es.sucio));   // un estudio solar con cambios sin guardar
 let actualizacionPendiente = false;
 let cartelActualizarFn = null;
 /* La actualización que no toca a la gente de obra espera a las 18:00 (Enzo, 1-12-2026:
@@ -6902,7 +6920,7 @@ Object.assign(V, {
   visitaVer: null, confirmarDescartar: false,
 });
 
-const VISITA_VISTAS = ['visitas', 'visita', 'visitaNueva', 'ajustes', 'presupuestos', 'presuNuevo', 'presupuestoVer', 'agenda', 'clientes', 'clienteNuevo', 'clienteVer', 'citaNueva', 'citaVer'];
+const VISITA_VISTAS = ['visitas', 'visita', 'visitaNueva', 'ajustes', 'estudios', 'estudio', 'presupuestos', 'presuNuevo', 'presupuestoVer', 'agenda', 'clientes', 'clienteNuevo', 'clienteVer', 'citaNueva', 'citaVer'];
 const PASOS_VISITA = ['Cliente', 'El inmueble', '¿Qué se presupuesta?', 'Fichas', 'Cierre'];
 const KEY_VISITA = 'sysefen.visita.borrador';
 const CAMPOS_COMUN = vSchemas.COMUN.secciones.flatMap((s) => s.campos);
@@ -13519,9 +13537,50 @@ A.presuEnviarAbrir = async () => {
   const otros = (V.presuLista.filas || []).filter((p) => p.cliente_id && p.cliente_id === d.cliente_id && p.id !== d.id && (p.respuesta_cliente || 'pendiente') === 'pendiente');
   const para = (cli && cli.email) || d.enviado_correo_a || '';
   V.sheet = { tipo: 'presuEnviar', id: d.id, ids: [d.id], otros,
-    v: { para, cc: miCorreoCopia(para), asunto: '', mensaje: '', idioma: idiomas.idiomaValido(V.presuVer.idioma) }, confirmar: false, busy: false, paso: '', trad: null };
+    v: { para, cc: miCorreoCopia(para), asunto: '', mensaje: '', idioma: idiomas.idiomaValido(V.presuVer.idioma) }, confirmar: false, busy: false, paso: '', trad: null, extras: [] };
   render();
 };
+/* Adjuntos extra del correo (Enzo, 4-12-2026: «habilítame poder adjuntar un archivo en un correo con los presupuestos,
+ * para adjuntar algo extra»): una ficha técnica, un plano, fotos. Van en el mismo correo, detrás de los PDF de los
+ * presupuestos. Los topes y los tipos son los mismos que comprueba la función presupuesto-cliente (extrasDelCorreo):
+ * si se cambian aquí, también allí (pruebas/adjuntos-extra.js lo vigila). */
+const PE_EXTRA_MAX = 5, PE_EXTRA_BYTES = 8 * 1024 * 1024;
+const PE_EXTRA_TIPOS = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'txt', 'csv', 'dwg', 'dxf'];
+const pesoTxt = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+/** ¿Se puede añadir este archivo a los que ya hay? Devuelve '' o el motivo por el que no. */
+function peExtraPega(nombre, bytes, yaHay) {
+  const hay = yaHay || [], punto = String(nombre || '').lastIndexOf('.'), ext = punto > 0 ? String(nombre).slice(punto + 1).toLowerCase() : '';
+  if (!ext || !PE_EXTRA_TIPOS.includes(ext)) return '«' + (nombre || 'Ese archivo') + '» no se puede adjuntar: se admiten PDF, fotos, documentos de Office, texto y planos (DWG, DXF).';
+  if (hay.length >= PE_EXTRA_MAX) return 'Como mucho ' + PE_EXTRA_MAX + ' adjuntos extra por correo.';
+  if (!(bytes > 0)) return '«' + nombre + '» está vacío.';
+  if (hay.reduce((t, x) => t + x.bytes, 0) + bytes > PE_EXTRA_BYTES) return '«' + nombre + '» no cabe: entre todos los adjuntos extra no pueden pasar de ' + Math.round(PE_EXTRA_BYTES / 1048576) + ' MB. Para algo más grande, pon un enlace en el mensaje.';
+  return '';
+}
+A.presuEnviarAdjuntar = () => {
+  const s = V.sheet; if (!s || s.tipo !== 'presuEnviar' || s.busy) return;
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.multiple = true; inp.accept = PE_EXTRA_TIPOS.map((x) => '.' + x).join(',');
+  inp.onchange = async () => { for (const f of [...inp.files]) await presuEnviarAñadir(s, f); };
+  inp.click();
+};
+async function presuEnviarAñadir(s, file) {
+  try {
+    s.extras = s.extras || [];
+    const nombre = String(file.name || 'archivo').slice(-100);
+    // Antes de leerlo, por su tamaño en disco: las fotos grandes se quedan en menos al reducirlas.
+    const esFoto = /^image\/jpe?g$/.test(file.type) && file.size > 1.5e6;
+    const pega = peExtraPega(nombre, esFoto ? 1 : file.size, s.extras);
+    if (pega) { avisar(pega); return; }
+    // Una foto del móvil pesa 4-8 MB: se manda a 2200 px de lado mayor, que para verla y para imprimirla sobra.
+    const data = esFoto ? await comprimir(file, 2200, 0.82) : await leerDataURL(file);
+    const base64 = String(data).replace(/^data:[^,]*,/, ''), bytes = Math.floor(base64.length * 3 / 4);
+    const pega2 = peExtraPega(nombre, bytes, s.extras);
+    if (pega2) { avisar(pega2); return; }
+    s.extras.push({ id: uid(), nombre, bytes, base64 });
+    if (V.sheet === s) render();
+  } catch (e) { avisar('No se pudo adjuntar ese archivo: ' + msgError(e)); }
+}
+A.presuEnviarQuitarAdj = (id) => { const s = V.sheet; if (!s || s.tipo !== 'presuEnviar' || s.busy) return; s.extras = (s.extras || []).filter((x) => x.id !== id); render(); };
 A.presuEnviarCampo = (k, v) => { const s = V.sheet; if (s && s.tipo === 'presuEnviar') s.v[k] = v; };
 A.presuEnviarIdioma = (k) => { const s = V.sheet; if (!s || s.tipo !== 'presuEnviar') return; s.v.idioma = idiomas.idiomaValido(k); s.trad = null; render(); };
 A.presuEnviarToggle = (id) => {
@@ -13580,9 +13639,13 @@ A.presuEnviarConfirmado = async () => {
     }
     s.paso = 'Enviando el correo…'; render();
     const textos = presuEnviarTextos(s);
-    const r = await visitasDB.enviarPresupuestoCliente({ ids: s.ids, para: String(s.v.para).trim(), cc: s.v.cc, asunto: textos.asunto, mensaje: textos.mensaje, pdfs, idioma, titulos });
+    const r = await visitasDB.enviarPresupuestoCliente({ ids: s.ids, para: String(s.v.para).trim(), cc: s.v.cc, asunto: textos.asunto, mensaje: textos.mensaje, pdfs, idioma, titulos,
+      extras: (s.extras || []).map((x) => ({ nombre: x.nombre, base64: x.base64 })) });
+    // Si la función subida es anterior a los adjuntos extra, los ignora sin decir nada: que se sepa.
+    const sinExtras = (s.extras || []).length && !r.adjuntos_extra;
     V.sheet = null;
-    toast((r.enviados === 1 ? 'Presupuesto enviado' : r.enviados + ' presupuestos enviados') + ' a ' + r.para + '.');
+    if (sinExtras) avisar('El correo ha salido, pero SIN los adjuntos extra: el servidor todavía no los admite. Avisa a Enzo.');
+    toast((r.enviados === 1 ? 'Presupuesto enviado' : r.enviados + ' presupuestos enviados') + ' a ' + r.para + (r.adjuntos_extra ? ', con ' + r.adjuntos_extra + (r.adjuntos_extra === 1 ? ' adjunto extra' : ' adjuntos extra') : '') + '.');
     V.presuLista.cargado = false; A.cargarPresupuestos();
     if (V.presuVer && V.presuVer.datos) await A.presuAbrir(V.presuVer.datos.id);
   } catch (e) { s.busy = false; s.paso = ''; render(); avisar('No se pudo enviar: ' + msgError(e)); }
@@ -16119,12 +16182,469 @@ A.visitaAparcar = async () => {
 };
 A.visitaSeguirMedias = () => { V.sheet = null; A.seguirBorrador(); };
 
+/* =============================================================================
+ * ESTUDIO SOLAR (Enzo, 3-12-2026)
+ * «Quiero que tengamos la opción de hacer el estudio solar en otra pestaña de la
+ * app en usuarios de presupuestos… cómo usa el mapa para dibujar paneles, cómo
+ * hace los strings y todo.» Con nuestras marcas, no las de Sunny Design.
+ *
+ * Cómo está hecho:
+ *   · El tejado se dibuja sobre la ortofoto del PNOA (estudio-solar.js, con
+ *     Leaflet y Geoman, como la calculadora de la web). Cada faldón es un
+ *     polígono con su inclinación y su alero; los paneles se colocan solos
+ *     dentro, con sus márgenes, y se quitan o se devuelven tocándolos.
+ *   · Los strings, el inversor y la producción (PVGIS) los calcula el servidor
+ *     (función `estudio-solar`), con los datos de las fichas de los fabricantes.
+ *   · Se guarda en la tabla estudios_solares (sql/etapa142).
+ * Las medidas salen de una foto aérea: son para presupuestar, no para replantear.
+ * ============================================================================= */
+const verEstudio = () => esAdmin() || rol() === 'presupuestos';
+const ES_INICIOS = [['abajo-izq', 'Abajo, izquierda'], ['abajo-der', 'Abajo, derecha'], ['arriba-izq', 'Arriba, izquierda'], ['arriba-der', 'Arriba, derecha']];
+// Con qué nace un faldón. La inclinación (25° en teja, 15° en plana) es la de la calculadora de la web; los 2 cm entre
+// paneles y los 20 cm a obstáculos, lo habitual; los 30 cm al borde son provisionales, a confirmar por Enzo.
+const ES_FALDON = { tipo: 'inclinada', inclinacion: 25, orientacion: 'vertical', margen: 0.3, sep_col: 0.02, sep_fila: 0.02, margen_obst: 0.2 };
+const ES_PLANA = { inclinacion: 15, orientacion: 'horizontal', sep_fila: '' };
+const esCifra = (x, d) => (Number(x) || 0).toLocaleString('es-ES', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+const esDec = (v) => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
+function esEstado() {
+  if (!V.es) V.es = { lista: null, cargando: false, error: '', cat: null, catError: '', d: null, sel: null, calc: {}, sug: null, busq: '', buscando: false, calculando: false, guardando: false, sucio: false, catastro: false, mapaError: '', modo: null, puesto: null };
+  return V.es;
+}
+const esPanel = () => { const E = esEstado(); return E.cat && E.d ? (E.cat.paneles.find((p) => p.clave === E.d.panel) || E.cat.paneles[0] || null) : null; };
+const esFaldonSel = () => { const E = esEstado(); return E.d ? E.d.faldones.find((f) => f.id === E.sel) || null : null; };
+
+/** El pasillo entre filas de una cubierta plana cuando no se ha escrito: el del IDAE para la latitud del tejado. */
+function esPasilloAuto(f, panel, lat) {
+  if (!panel) return 0;
+  const cuesta = f.orientacion === 'horizontal' ? panel.ancho_m : panel.largo_m;
+  return estudio.pasilloEntreFilas(lat == null ? 39.57 : lat, cuesta * Math.sin((Number(f.inclinacion) || 0) * Math.PI / 180));
+}
+function esFaldonCalculo(f, panel, lat) {
+  const auto = f.tipo === 'plana' && (f.sep_fila === '' || f.sep_fila == null);
+  return Object.assign({}, f, { sep_fila: auto ? esPasilloAuto(f, panel, lat) : esDec(f.sep_fila), margen: esDec(f.margen), sep_col: esDec(f.sep_col), margen_obst: esDec(f.margen_obst) });
+}
+function esRecalcular() {
+  const E = esEstado(), panel = esPanel();
+  E.calc = {};
+  if (!E.d) return;
+  E.d.faldones.forEach((f) => { E.calc[f.id] = estudio.calcularFaldon(panel ? esFaldonCalculo(f, panel, E.d.lat) : { puntos: [] }, panel); });
+}
+const esTotales = () => { const E = esEstado(), ids = Object.keys(E.calc); return { n: ids.reduce((t, k) => t + E.calc[k].n, 0), kwp: ids.reduce((t, k) => t + E.calc[k].kwp, 0) }; };
+/** Con qué tejado se hizo el último cálculo: si cambia, los strings ya no valen. */
+function esFirma() {
+  const E = esEstado();
+  return E.d ? [E.d.panel, E.d.fases || ''].concat(E.d.faldones.map((f) => [f.id, (E.calc[f.id] || {}).n || 0, Math.round(Number(f.azimut) || 0), Math.round(Number(f.inclinacion) || 0)].join(':'))).join('|') : '';
+}
+const esResultado = () => { const E = esEstado(), r = E.d && E.d.resultado; return r && r.firma === esFirma() ? r : null; };
+/** A qué string va cada panel, en el orden de cableado. */
+function esStringsDeFaldones() {
+  const E = esEstado(), r = esResultado(), fuera = {};
+  if (!r || !r.reparto) return fuera;
+  const todos = r.reparto.strings || [];
+  E.d.faldones.forEach((f) => {
+    const c = E.calc[f.id]; if (!c) return;
+    const suyos = todos.map((s, i) => ({ s, i })).filter((x) => x.s.faldon === f.id);
+    const rep = estudio.repartirEnStrings(estudio.ordenSerpiente(c.paneles, E.d.inicio), suyos.map((x) => x.s.paneles));
+    fuera[f.id] = rep.map((x) => ({ panel: c.paneles.indexOf(x.panel), string: x.string < 0 ? -1 : suyos[x.string].i, puesto: x.puesto, etiqueta: x.string < 0 ? '' : suyos[x.string].s.etiqueta }));
+  });
+  return fuera;
+}
+function esEstadoMapa() {
+  const E = esEstado(), st = esStringsDeFaldones();
+  return { sel: E.sel, faldones: (E.d ? E.d.faldones : []).map((f, i) => ({ id: f.id, color: estudio.COLORES_FALDON[i % estudio.COLORES_FALDON.length], puntos: f.puntos, obstaculos: f.obstaculos, alero: f.alero, tipo: f.tipo, calculo: E.calc[f.id], strings: st[f.id] || [] })) };
+}
+function esPintarMapa(soloPaneles) { if (estudio.mapaListo()) estudio.pintar(esEstadoMapa(), soloPaneles); }
+function esRefrescarLado() { const el = document.getElementById('es-lado'); if (el) el.innerHTML = esLadoHTML(); const c = document.getElementById('es-cab'); if (c) c.innerHTML = esCabHTML(); }
+function esCambio(soloPaneles) { const E = esEstado(); E.sucio = true; esRecalcular(); esPintarMapa(soloPaneles); esRefrescarLado(); }
+
+const ES_ESCUCHA = {
+  alDibujar(tipo, pts) {
+    const E = esEstado(), d = E.d; if (!d) return;
+    E.modo = null;
+    if (tipo === 'obstaculo') {
+      const f = esFaldonSel();
+      if (!f) { toast('Elige antes el faldón donde está el obstáculo'); estudio.repintar(); esRefrescarLado(); return; }
+      f.obstaculos = (f.obstaculos || []).concat([pts]);
+      return esCambio();
+    }
+    const origen = estudio.centroDe(pts), pol = pts.map((p) => estudio.aLocal(p, origen)), alero = estudio.aleroDeAzimut(pol, 0);
+    const f = Object.assign({ id: uid(), nombre: 'Faldón ' + (d.faldones.length + 1), puntos: pts, alero, azimut: estudio.azimutDeAlero(pol, alero), obstaculos: [], quitados: [] }, ES_FALDON);
+    d.faldones.push(f); E.sel = f.id;
+    if (d.lat == null) { d.lat = origen[0]; d.lng = origen[1]; }
+    esCambio();
+  },
+  alEditar(id, pts) {
+    const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); if (!f || pts.length < 3) return;
+    const cambiaForma = pts.length !== f.puntos.length;
+    f.puntos = pts;
+    const origen = estudio.centroDe(pts), pol = pts.map((p) => estudio.aLocal(p, origen));
+    if (cambiaForma) f.alero = estudio.aleroDeAzimut(pol, Number(f.azimut) || 0);
+    if (!f.az_mano) f.azimut = estudio.azimutDeAlero(pol, f.alero);
+    esCambio(true);
+  },
+  alEditarObstaculo(id, i, pts) {
+    const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); if (!f || !f.obstaculos || !f.obstaculos[i] || pts.length < 3) return;
+    f.obstaculos[i] = pts; esCambio(true);
+  },
+  alPanel(id, centro, estaba) {
+    const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); if (!f) return;
+    const q = f.quitados || [];
+    if (estaba) {
+      let mejor = -1, menor = Infinity;
+      q.forEach((p, i) => { const dd = Math.hypot(p[0] - centro[0], p[1] - centro[1]); if (dd < menor) { menor = dd; mejor = i; } });
+      if (mejor >= 0) q.splice(mejor, 1);
+    } else q.push(centro);
+    f.quitados = q; esCambio(true);
+  },
+  alFaldon(id) { const E = esEstado(); if (E.sel === id) return; E.sel = id; esPintarMapa(); esRefrescarLado(); },
+  alAlero(id, lado) {
+    const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); E.modo = null; if (!f) return;
+    const origen = estudio.centroDe(f.puntos), pol = f.puntos.map((p) => estudio.aLocal(p, origen));
+    f.alero = lado; f.azimut = estudio.azimutDeAlero(pol, lado); f.az_mano = false;
+    esCambio();
+  },
+  alMover(lat, lng, zoom) { const E = esEstado(); if (E.d) E.d.vista = { lat, lng, zoom }; },
+};
+
+/* Después de cada repintado de la pantalla: volver a colgar el mapa de su sitio. */
+function esMontar() {
+  const E = esEstado(), sitio = document.getElementById('es-mapa');
+  if (!sitio || !E.d) return;
+  // Ojo: se pregunta por las librerías y no por el mapa. El mapa se crea más abajo, en montar(); preguntando por él,
+  // esto se llamaba a sí mismo sin fin en cuanto las librerías estaban bajadas y la página se quedaba colgada.
+  if (!estudio.libreriasListas()) {
+    if (E.mapaCargando || E.mapaError) return;   // si falló, no se reintenta solo: se vuelve a entrar al estudio
+    E.mapaCargando = true;
+    estudio.cargarLibrerias().then(() => { E.mapaCargando = false; E.mapaError = ''; if (V.view === 'estudio') { esMontar(); } })
+      .catch((e) => { E.mapaCargando = false; E.mapaError = 'No se pudo cargar el mapa: ' + (e && e.message || e) + ' Comprueba la conexión y vuelve a entrar.'; if (V.view === 'estudio') render(); });
+    return;
+  }
+  const d = E.d, vista = d.vista || (d.lat != null ? { lat: d.lat, lng: d.lng, zoom: 20 } : null);
+  if (!estudio.montar(sitio, { centro: vista ? [vista.lat, vista.lng] : undefined, zoom: vista ? vista.zoom : undefined, escucha: ES_ESCUCHA })) return;
+  if (E.puesto !== d._clave) {
+    E.puesto = d._clave;
+    estudio.cancelar(); E.modo = null;
+    estudio.verCatastro(E.catastro);
+    esPintarMapa();
+    const todos = d.faldones.reduce((t, f) => t.concat(f.puntos), []);
+    if (todos.length) estudio.encuadrar(todos); else if (vista) estudio.irA(vista.lat, vista.lng, vista.zoom); else estudio.irA(39.6, 2.95, 10);
+  }
+}
+
+async function esCargarCatalogo() {
+  const E = esEstado();
+  if (E.cat || E.catCargando) return;
+  E.catCargando = true; E.catError = '';
+  try { E.cat = await visitasDB.estudioSolar({ accion: 'catalogo' }); } catch (e) { E.catError = 'No se pudieron traer los equipos: ' + (e.message || e); }
+  E.catCargando = false;
+  if (E.d && E.cat && !E.cat.paneles.some((p) => p.clave === E.d.panel)) E.d.panel = E.cat.panel_defecto;
+  esRecalcular();
+  if (V.view === 'estudio') { esPintarMapa(); esRefrescarLado(); }
+}
+async function esCargarLista() {
+  const E = esEstado();
+  E.cargando = true; E.error = '';
+  try { E.lista = await visitasDB.listarEstudios(); } catch (e) { E.error = e.message || String(e); }
+  E.cargando = false;
+  if (V.view === 'estudios') render();
+}
+function esAbrirDatos(fila) {
+  const E = esEstado(), x = (fila && fila.datos) || {};
+  E.d = {
+    _clave: uid(), id: fila ? fila.id : null, nombre: fila ? fila.nombre || '' : '', cliente_id: fila ? fila.cliente_id || null : null, cliente_nombre: fila && fila.cliente ? fila.cliente.nombre : '',
+    direccion: fila ? fila.direccion || '' : '', lat: fila && fila.lat != null ? Number(fila.lat) : null, lng: fila && fila.lng != null ? Number(fila.lng) : null,
+    panel: x.panel || (E.cat ? E.cat.panel_defecto : ''), fases: x.fases || null, inversor: x.inversor || null, inicio: x.inicio || 'abajo-izq',
+    faldones: Array.isArray(x.faldones) ? x.faldones : [], vista: x.vista || null, resultado: fila ? fila.resultado || null : null,
+  };
+  E.sel = E.d.faldones.length ? E.d.faldones[0].id : null; E.sug = null; E.busq = E.d.direccion || ''; E.sucio = false; E.modo = null; E.borrar = false; E.mapaError = '';
+  esRecalcular();
+  V.view = 'estudio'; render();
+  esCargarCatalogo();
+}
+
+A.es = async (a, d) => {
+  const E = esEstado(), D = E.d, f = esFaldonSel();
+  if (a === 'es_nuevo') return esAbrirDatos(null);
+  if (a === 'es_todos') { E.verTodos = !E.verTodos; return esRefrescarLado(); }
+  if (a === 'es_abrir') {
+    try { esAbrirDatos(await visitasDB.leerEstudio(d.id)); } catch (e) { avisar('No se pudo abrir el estudio: ' + (e.message || e)); }
+    return;
+  }
+  if (a === 'es_volver') {
+    if (E.sucio && !E.salir) { E.salir = true; esRefrescarLado(); return; }
+    E.salir = false; E.d = null; E.puesto = null; estudio.cancelar(); V.view = 'estudios'; render(); return esCargarLista();
+  }
+  if (!D) return;
+  if (a === 'es_seguir') { E.salir = false; return esRefrescarLado(); }
+  if (a === 'es_dibujar' || a === 'es_obstaculo') {
+    if (!estudio.mapaListo()) return;
+    if (a === 'es_obstaculo' && !f) return toast('Elige antes el faldón donde está el obstáculo');
+    E.modo = a === 'es_obstaculo' ? 'obstaculo' : 'faldon';
+    estudio.dibujar(E.modo, a === 'es_obstaculo' ? null : estudio.COLORES_FALDON[D.faldones.length % estudio.COLORES_FALDON.length]);
+    return esRefrescarLado();
+  }
+  if (a === 'es_alero') { if (!f || !estudio.mapaListo()) return; E.modo = 'alero'; estudio.elegirAlero(); return esRefrescarLado(); }
+  if (a === 'es_cancelar') { estudio.cancelar(); E.modo = null; estudio.repintar(); return esRefrescarLado(); }
+  if (a === 'es_catastro') { E.catastro = !E.catastro; estudio.verCatastro(E.catastro); return esRefrescarLado(); }
+  if (a === 'es_sel') { E.sel = d.id; esPintarMapa(); return esRefrescarLado(); }
+  if (a === 'es_tipo' && f) {
+    if (f.tipo === d.t) return;
+    f.tipo = d.t; Object.assign(f, d.t === 'plana' ? ES_PLANA : { inclinacion: ES_FALDON.inclinacion, orientacion: ES_FALDON.orientacion, sep_fila: ES_FALDON.sep_fila });
+    return esCambio();
+  }
+  if (a === 'es_orient' && f) { f.orientacion = d.o; return esCambio(); }
+  if (a === 'es_reponer' && f) { f.quitados = []; return esCambio(); }
+  if (a === 'es_quitarObst' && f) { f.obstaculos.splice(Number(d.i), 1); return esCambio(); }
+  if (a === 'es_quitarFaldon' && f) {
+    if (E.quitar !== f.id) { E.quitar = f.id; return esRefrescarLado(); }
+    E.quitar = null; D.faldones = D.faldones.filter((x) => x.id !== f.id); E.sel = D.faldones.length ? D.faldones[0].id : null; return esCambio();
+  }
+  if (a === 'es_fases') { D.fases = Number(d.n) || null; D.inversor = null; E.sucio = true; return esRefrescarLado(); }
+  if (a === 'es_inicio') { D.inicio = d.x; E.sucio = true; esPintarMapa(true); return esRefrescarLado(); }
+  if (a === 'es_buscar') return esBuscar();
+  if (a === 'es_sug') {
+    const it = (E.sug || [])[Number(d.i)]; if (!it) return;
+    try {
+      const c = await estudio.coordenadasDe(it);
+      D.direccion = it.texto; E.busq = it.texto; E.sug = null; E.sucio = true;
+      if (!D.faldones.length) { D.lat = c.lat; D.lng = c.lng; }
+      if (!D.nombre) D.nombre = it.texto.split(',')[0];
+      estudio.irA(c.lat, c.lng, 20); esRefrescarLado();
+    } catch (e) { avisar(e.message || String(e)); }
+    return;
+  }
+  if (a === 'es_inversor') { D.inversor = d.c || null; return esCalcular(); }
+  if (a === 'es_calcular') return esCalcular();
+  if (a === 'es_guardar') return esGuardar();
+  if (a === 'es_borrar') {
+    if (!E.borrar) { E.borrar = true; return esRefrescarLado(); }
+    try { if (D.id) await visitasDB.borrarEstudio(D.id); } catch (e) { return avisar('No se pudo borrar: ' + (e.message || e)); }
+    E.sucio = false; E.d = null; E.puesto = null; V.view = 'estudios'; render(); toast('Estudio borrado'); return esCargarLista();
+  }
+  if (a === 'es_noBorrar') { E.borrar = false; return esRefrescarLado(); }
+};
+let esBuscaT = 0, esCampoT = 0;
+async function esBuscar() {
+  const E = esEstado(), q = String(E.busq || '').trim();
+  if (q.length < 4) { E.sug = null; return esRefrescarSug(); }
+  E.buscando = true;
+  try { E.sug = await estudio.buscarDireccion(q); E.sugError = ''; } catch (e) { E.sug = []; E.sugError = e.message || String(e); }
+  E.buscando = false; esRefrescarSug();
+}
+function esRefrescarSug() { const el = document.getElementById('es-sug'); if (el) el.innerHTML = esSugHTML(); }
+/* Lo que se escribe en las casillas. No se repinta la ficha entera (se perdería el cursor): solo el mapa y los números. */
+A.esCampo = (k, valor, el) => {
+  const E = esEstado(), D = E.d, f = esFaldonSel(); if (!D) return;
+  if (k === 'busq') { E.busq = valor; clearTimeout(esBuscaT); esBuscaT = setTimeout(esBuscar, 450); return; }
+  if (k === 'nombre') { D.nombre = valor; E.sucio = true; return; }
+  if (k === 'panel') { D.panel = valor; return esCambio(); }
+  if (!f) return;
+  if (k === 'fnombre') { f.nombre = valor; E.sucio = true; return; }
+  if (['inclinacion', 'azimut', 'margen', 'sep_col', 'sep_fila', 'margen_obst'].includes(k)) {
+    f[k] = k === 'sep_fila' && String(valor).trim() === '' ? '' : valor;
+    if (k === 'azimut') { f.az_mano = true; const o = estudio.centroDe(f.puntos); f.alero = estudio.aleroDeAzimut(f.puntos.map((p) => estudio.aLocal(p, o)), esDec(valor)); }
+    E.sucio = true;
+    clearTimeout(esCampoT);
+    esCampoT = setTimeout(() => { esRecalcular(); esPintarMapa(k !== 'azimut'); const r = document.getElementById('es-cuenta'); if (r) r.innerHTML = esCuentaHTML(esFaldonSel()); const t = document.getElementById('es-total'); if (t) t.innerHTML = esTotalHTML(); const c = document.getElementById('es-res'); if (c) c.innerHTML = esResultadoHTML(); }, 250);
+  }
+};
+// Al salir de una casilla (o elegir en un desplegable) sí se repinta la ficha, ya con los números nuevos.
+document.addEventListener('change', (e) => { const f = e.target && e.target.dataset && e.target.dataset.f; if (f && f.startsWith('es:') && f !== 'es:busq' && f !== 'es:nombre' && V.view === 'estudio') { clearTimeout(esCampoT); esRecalcular(); esPintarMapa(); esRefrescarLado(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.f === 'es:busq') { clearTimeout(esBuscaT); esBuscar(); } });
+
+async function esCalcular() {
+  const E = esEstado(), D = E.d; if (!D || E.calculando) return;
+  const conPaneles = D.faldones.filter((f) => (E.calc[f.id] || {}).n > 0);
+  if (!conPaneles.length) return avisar('Dibuja al menos un faldón donde quepan paneles.');
+  const firma = esFirma(), origen = estudio.centroDe(conPaneles[0].puntos);
+  E.calculando = true; esRefrescarLado();
+  try {
+    const r = await visitasDB.estudioSolar({
+      accion: 'calcular', lat: D.lat != null ? D.lat : origen[0], lng: D.lng != null ? D.lng : origen[1], panel: D.panel, fases: D.fases, inversor: D.inversor,
+      faldones: conPaneles.map((f) => ({ id: f.id, nombre: f.nombre, n: E.calc[f.id].n, azimut: Math.round(Number(f.azimut) || 0), inclinacion: Math.round(Number(f.inclinacion) || 0) })),
+    });
+    D.resultado = Object.assign(r, { firma, fecha: new Date().toISOString() });
+    E.sucio = true;
+  } catch (e) { avisar('No se pudo calcular: ' + (e.message || e)); }
+  E.calculando = false; esPintarMapa(true); esRefrescarLado();
+}
+async function esGuardar() {
+  const E = esEstado(), D = E.d; if (!D || E.guardando) return;
+  const t = esTotales(), r = esResultado();
+  const fila = {
+    id: D.id, nombre: String(D.nombre || '').trim() || D.direccion || 'Estudio sin nombre', cliente_id: D.cliente_id || null, direccion: D.direccion || null, lat: D.lat, lng: D.lng,
+    datos: { v: 1, panel: D.panel, fases: D.fases, inversor: D.inversor, inicio: D.inicio, faldones: D.faldones, vista: D.vista || null },
+    resultado: D.resultado || null, n_paneles: t.n, kwp: Math.round(t.kwp * 100) / 100, kwh_anual: r && r.produccion && r.produccion.kwh != null ? r.produccion.kwh : null,
+  };
+  if (!D.id) { const yo = empIdDeUser(V.user.id); if (yo) fila.creado_por = yo; }
+  E.guardando = true; esRefrescarLado();
+  try { const g = await visitasDB.guardarEstudio(fila); D.id = g.id; D.nombre = fila.nombre; E.sucio = false; E.salir = false; toast('Estudio guardado'); } catch (e) { avisar('No se pudo guardar: ' + (e.message || e)); }
+  E.guardando = false; esRefrescarLado();
+}
+
+/* --- lo que se ve --- */
+function vEstudios() {
+  const E = esEstado(), l = E.lista;
+  const cuerpo = E.error ? `<div class="card" style="color:var(--rojo)">No se pudieron leer los estudios: ${esc(E.error)}</div>`
+    : !l ? '<div class="tiny" style="padding:20px 0;text-align:center">Cargando los estudios…</div>'
+    : !l.length ? `<div class="card"><b>Todavía no hay ningún estudio.</b><div class="sub" style="margin-top:6px">Busca la dirección, dibuja cada faldón del tejado sobre la foto aérea y la app coloca los paneles, reparte los strings y calcula la producción.</div></div>`
+    : l.map((x) => `<div class="card" data-a="es_abrir" data-id="${x.id}" style="margin-bottom:10px;cursor:pointer">
+        <div class="row" style="justify-content:space-between;align-items:flex-start"><b style="min-width:0">${esc(x.nombre || 'Estudio sin nombre')}</b><span class="tiny" style="flex:none">${esc(fechaCorta(x.updated_at))}</span></div>
+        ${x.cliente || x.direccion ? `<div class="sub" style="margin-top:3px">${esc([x.cliente && x.cliente.nombre, x.direccion].filter(Boolean).join(' · '))}</div>` : ''}
+        <div class="tiny" style="margin-top:7px">${x.n_paneles ? esCifra(x.n_paneles) + ' paneles · ' + esCifra(x.kwp, 2) + ' kWp' + (x.kwh_anual ? ' · ' + esCifra(x.kwh_anual) + ' kWh al año' : '') : 'Sin paneles todavía'}</div>
+      </div>`).join('');
+  return `<div class="hdr">
+    ${marcaSysefen(false)}
+    <div class="row" style="justify-content:space-between">
+      <div class="h1">Estudio solar</div>
+      <button class="pill" data-a="es_nuevo" style="background:var(--tinta-f);color:#fff">+ Nuevo</button>
+    </div>
+    <div class="sub" style="margin-top:6px">El tejado sobre la foto aérea, los paneles, los strings y la producción.</div>
+  </div>
+  <div class="scroll pad pb-nav">${cuerpo}</div>`;
+}
+function esCabHTML() {
+  const E = esEstado(), D = E.d;
+  return `<div class="row" style="justify-content:space-between;gap:10px">
+      <div class="volver" data-a="es_volver" style="flex:none">‹ Estudios</div>
+      <input class="inp" data-f="es:nombre" value="${esc(D.nombre)}" placeholder="Nombre del estudio" autocomplete="off" style="flex:1;min-width:0;padding:9px 12px">
+      <button class="pill${E.sucio ? ' pill-verde' : ''}" data-a="es_guardar" style="flex:none" ${E.guardando ? 'disabled' : ''}>${E.guardando ? 'Guardando…' : E.sucio || !D.id ? 'Guardar' : 'Guardado'}</button>
+    </div>`;
+}
+function vEstudio() {
+  const E = esEstado();
+  if (!E.d) { V.view = 'estudios'; return vEstudios(); }
+  return `<div class="hdr" id="es-cab" style="padding-bottom:10px">${esCabHTML()}</div>
+  <div class="es-cuerpo">
+    <div class="es-mapa" id="es-mapa">${E.mapaError ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center;font:500 14px/1.4 var(--sans)">${esc(E.mapaError)}</div>` : ''}</div>
+    <div class="es-lado" id="es-lado">${esLadoHTML()}</div>
+  </div>`;
+}
+const esAviso = (t) => `<div style="margin-top:8px;padding:9px 11px;border-radius:11px;background:var(--ambar-cl);color:var(--ambar-t);font:400 12px/1.4 var(--sans)">${t}</div>`;
+function esSugHTML() {
+  const E = esEstado();
+  if (E.sugError) return esAviso(esc(E.sugError));
+  if (!E.sug) return '';
+  if (!E.sug.length) return '<div class="tiny" style="margin-top:8px">No sale ninguna dirección con eso. Prueba con la calle y el municipio, o acércate a mano en el mapa.</div>';
+  return `<div class="card" style="margin-top:8px;padding:4px 0">${E.sug.map((s, i) => `<div data-a="es_sug" data-i="${i}" style="padding:10px 14px;cursor:pointer;font:400 13px/1.3 var(--sans);${i ? 'border-top:1px solid var(--l1)' : ''}">${esc(s.texto)}</div>`).join('')}</div>`;
+}
+function esCuentaHTML(f) {
+  const E = esEstado(), c = f && E.calc[f.id];
+  if (!c) return '';
+  if (c.demasiado) return 'Es un faldón demasiado grande para colocar los paneles uno a uno.';
+  const quit = c.paneles.length - c.n;
+  return `<b>${esCifra(c.n)} ${c.n === 1 ? 'panel' : 'paneles'}</b> · ${esCifra(c.kwp, 2)} kWp${c.n ? ' · ' + c.filas + (c.filas === 1 ? ' fila' : ' filas') + ' de hasta ' + c.columnas : ''}`
+    + `<br><span class="tiny">${f.tipo === 'plana' ? 'Cubierta de ' + esCifra(c.area_planta, 1) + ' m²' : 'Faldón de ' + esCifra(c.area_real, 1) + ' m² (' + esCifra(c.area_planta, 1) + ' m² en planta)'}</span>`
+    + (quit ? `<br><span class="tiny">${quit} ${quit === 1 ? 'quitado' : 'quitados'} a mano · <span data-a="es_reponer" style="text-decoration:underline;cursor:pointer">devolverlos</span></span>` : '');
+}
+function esTotalHTML() {
+  const E = esEstado(), t = esTotales(), p = esPanel();
+  return `<b>${esCifra(t.n)} ${t.n === 1 ? 'panel' : 'paneles'} · ${esCifra(t.kwp, 2)} kWp</b>${p ? `<br><span class="tiny">${esc(p.marca + ' ' + p.modelo)} · ${esCifra(p.largo_m * 1000)} × ${esCifra(p.ancho_m * 1000)} mm</span>` : ''}`;
+}
+function esFaldonHTML(f, i) {
+  const E = esEstado(), c = E.calc[f.id] || { n: 0, kwp: 0 }, color = estudio.COLORES_FALDON[i % estudio.COLORES_FALDON.length], sel = f.id === E.sel, panel = esPanel();
+  const punto = `<i class="es-punto" style="background:${color}"></i>`;
+  if (!sel) return `<div class="card" data-a="es_sel" data-id="${f.id}" style="margin-top:8px;padding:12px 14px;cursor:pointer"><div class="row g8">${punto}<b style="flex:1;min-width:0" class="ell">${esc(f.nombre || 'Faldón ' + (i + 1))}</b><span class="tiny" style="flex:none">${esCifra(c.n)} paneles · ${esc(f.tipo === 'plana' ? 'Plana' : estudio.nombreOrientacion(f.azimut))}</span></div></div>`;
+  const plana = f.tipo === 'plana';
+  const campo = (k, rotulo, valor, extra) => `<label>${rotulo}<input class="inp" data-f="es:${k}" value="${esc(String(valor == null ? '' : valor).replace('.', ','))}" inputmode="decimal" autocomplete="off" ${extra || ''}></label>`;
+  return `<div class="card elegida" style="margin-top:8px;padding:14px">
+    <div class="row g8">${punto}<input class="inp" data-f="es:fnombre" value="${esc(f.nombre || '')}" placeholder="Nombre del faldón" autocomplete="off" style="flex:1;min-width:0;padding:8px 10px"></div>
+    <div class="row g8" style="margin-top:10px;flex-wrap:wrap">
+      <span class="chip${!plana ? ' on' : ''}" data-a="es_tipo" data-t="inclinada">Inclinada</span><span class="chip${plana ? ' on' : ''}" data-a="es_tipo" data-t="plana">Plana</span>
+      <span style="flex:1"></span>
+      <span class="chip${f.orientacion !== 'horizontal' ? ' on' : ''}" data-a="es_orient" data-o="vertical" title="El lado largo del panel, cuesta arriba">En vertical</span><span class="chip${f.orientacion === 'horizontal' ? ' on' : ''}" data-a="es_orient" data-o="horizontal" title="El lado largo del panel, a lo largo del alero">Tumbados</span>
+    </div>
+    <div class="es-campos">
+      ${campo('inclinacion', plana ? 'Inclinación de los paneles (°)' : 'Inclinación del tejado (°)', f.inclinacion)}
+      ${campo('azimut', 'Azimut (0 sur, −90 este, 90 oeste)', f.azimut)}
+      ${campo('margen', 'Margen al borde (m)', f.margen)}
+      ${campo('margen_obst', 'Margen a obstáculos (m)', f.margen_obst)}
+      ${campo('sep_col', 'Entre paneles, de lado (m)', f.sep_col)}
+      ${campo('sep_fila', plana ? 'Pasillo entre filas (m)' : 'Entre filas (m)', f.sep_fila, plana ? `placeholder="${esc(esCifra(esPasilloAuto(f, panel, E.d.lat), 2))} (sin sombra, IDAE)"` : '')}
+    </div>
+    <div class="row g8" style="margin-top:10px;flex-wrap:wrap">
+      <span class="pill" data-a="es_alero" style="${E.modo === 'alero' ? 'background:var(--verde);color:#fff' : ''}">${E.modo === 'alero' ? 'Toca ese lado en el mapa…' : plana ? 'Tocar el lado al que miran' : 'Tocar el alero'}</span>
+      <span class="tiny">Mira al <b>${esc(estudio.nombreOrientacion(f.azimut).toLowerCase())}</b>${f.az_mano ? ' (azimut a mano)' : ''}</span>
+    </div>
+    <div id="es-cuenta" style="margin-top:12px;font:400 14px/1.5 var(--sans)">${esCuentaHTML(f)}</div>
+    ${(f.obstaculos || []).length ? `<div class="tiny" style="margin-top:8px">${f.obstaculos.map((_, k) => `Obstáculo ${k + 1} · <span data-a="es_quitarObst" data-i="${k}" style="text-decoration:underline;cursor:pointer">quitar</span>`).join('<br>')}</div>` : ''}
+    <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
+      <span class="pill" data-a="es_obstaculo" style="${E.modo === 'obstaculo' ? 'background:var(--verde);color:#fff' : ''}">+ Obstáculo</span>
+      <span style="flex:1"></span>
+      <span class="pill" data-a="es_quitarFaldon" style="${E.quitar === f.id ? 'background:var(--rojo);color:#fff' : ''}">${E.quitar === f.id ? '¿Seguro? Quitar' : 'Quitar faldón'}</span>
+    </div>
+  </div>`;
+}
+function esResultadoHTML() {
+  const E = esEstado(), D = E.d, r = esResultado();
+  if (!D) return '';
+  if (!r) return D.resultado ? esAviso('El tejado ha cambiado desde el último cálculo: vuelve a calcular para ver los strings y la producción.') : '';
+  const P = r.produccion || { faldones: [] }, rep = r.reparto, inv = r.inversor;
+  const nombreF = (id) => { const f = D.faldones.find((x) => x.id === id); return f ? f.nombre : '—'; };
+  let h = `<div class="lbl" style="margin-top:18px">Producción (PVGIS, pérdidas del ${esCifra(r.perdidas_pct)} %)</div>
+    <table class="es-tabla"><tr><th>Faldón</th><th>kWp</th><th>kWh/kWp</th><th>kWh al año</th></tr>
+    ${P.faldones.map((x) => `<tr><td>${esc(x.nombre)}<br><span class="tiny">${esc(estudio.nombreOrientacion(x.azimut))} · ${esCifra(x.inclinacion)}°</span></td><td>${esCifra(x.kwp, 2)}</td><td>${x.kwh_kwp == null ? '—' : esCifra(x.kwh_kwp)}</td><td>${x.kwh == null ? '—' : esCifra(x.kwh)}</td></tr>`).join('')}
+    <tr><td><b>Total</b></td><td><b>${esCifra(P.kwp, 2)}</b></td><td>${P.kwh_kwp == null ? '—' : esCifra(P.kwh_kwp)}</td><td><b>${P.kwh == null ? '—' : esCifra(P.kwh)}</b></td></tr></table>`;
+  if (P.mensual) {
+    const mx = Math.max.apply(null, P.mensual) || 1;
+    h += `<div class="row" style="align-items:flex-end;gap:3px;height:64px;margin-top:12px">${P.mensual.map((m, i) => `<div title="${'EFMAMJJASOND'[i]} · ${esCifra(m)} kWh" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="width:100%;height:${Math.max(3, Math.round(m / mx * 48))}px;background:var(--verde);border-radius:3px 3px 0 0"></div><span class="tiny" style="margin-top:3px">${'EFMAMJJASOND'[i]}</span></div>`).join('')}</div>`;
+  }
+  (r.avisos || []).forEach((a) => { h += esAviso(esc(a)); });
+  h += `<div class="lbl" style="margin-top:18px">Inversor</div>`;
+  const cand = r.candidatos || [];
+  if (!cand.length) h += '<div class="tiny" style="margin-top:8px">No hay inversores cargados para esas fases.</div>';
+  // Solo los que encajan del todo; el resto, detrás de «Ver todos» (o a la vista si no encaja ninguno, o si el elegido es de esos).
+  const buenos = cand.filter((c) => c.ok && !c.supera), elegidoFuera = D.inversor && !buenos.some((c) => c.clave === D.inversor);
+  const lista = E.verTodos || !buenos.length || elegidoFuera ? cand : buenos;
+  if (cand.length) h += `<div class="card" style="margin-top:8px;padding:4px 0;max-height:250px;overflow-y:auto">${lista.map((c, i) => `<div data-a="es_inversor" data-c="${esc(c.clave)}" style="padding:9px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--l1);' : ''}${D.inversor === c.clave ? 'background:var(--verde-cl2)' : ''}">
+      <div class="row g8"><b style="flex:1;min-width:0;font-size:13px">${esc(c.nombre)}</b><span class="tiny" style="flex:none;${c.ok && !c.supera ? '' : 'color:var(--rojo)'}">${!c.ok ? 'quedan ' + c.sobran + ' fuera' : c.supera ? 'pasa de su potencia FV' : 'entran todos'}</span></div>
+      <div class="tiny" style="margin-top:3px">${esCifra(c.kw, c.kw % 1 ? 1 : 0)} kW · ${c.fases === 3 ? 'trifásico' : 'monofásico'} · ${c.seguidores} ${c.seguidores === 1 ? 'seguidor' : 'seguidores'}${c.ok ? ' · ' + c.n_strings + (c.n_strings === 1 ? ' string' : ' strings') : ''} · paneles / inversor ${c.ratio == null ? '—' : esCifra(c.ratio, 2)}${c.ok && c.avisos ? ' · con avisos' : ''}</div>
+    </div>`).join('')}</div>`;
+  if (cand.length && buenos.length && buenos.length < cand.length && !elegidoFuera) h += `<div class="tiny" data-a="es_todos" style="margin-top:8px;cursor:pointer;text-decoration:underline">${E.verTodos ? 'Ver solo los que encajan' : 'Ver también los ' + (cand.length - buenos.length) + ' que no encajan'}</div>`;
+  if (cand.length && !buenos.length) h += '<div class="tiny" style="margin-top:8px;line-height:1.5">Ningún inversor de la lista encaja del todo con estos paneles: reparte el tejado en dos estudios o quita paneles.</div>';
+  if (rep && inv) {
+    h += `<div class="lbl" style="margin-top:18px">Strings en ${esc(inv.nombre)}</div>
+      <table class="es-tabla"><tr><th>Seguidor</th><th>Strings</th><th>V vacío, frío</th><th>V máx. pot.</th><th>A</th></tr>
+      ${rep.mppt.map((m) => m.n ? `<tr><td>MPPT ${m.mppt}<br><span class="tiny">${esc(nombreF(m.faldon))}</span></td><td>${m.strings} × ${m.paneles}</td><td>${esCifra(m.voc_frio)} V<br><span class="tiny">máx. ${esCifra(inv.vdc_max)}</span></td><td>${esCifra(m.vmpp_stc)} V<br><span class="tiny">${esCifra(m.vmpp_calor)} en caliente</span></td><td>${esCifra(m.impp, 1)}<br><span class="tiny">entrada ${m.idc_max == null ? '—' : esCifra(m.idc_max, 1)}</span></td></tr>` : `<tr><td>MPPT ${m.mppt}</td><td colspan="4" style="text-align:left"><span class="tiny">sin usar</span></td></tr>`).join('')}</table>
+      <div class="tiny" style="margin-top:8px;line-height:1.5">De ${rep.serie_min} a ${rep.serie_max} paneles por string con este panel (${esCifra(r.temperaturas.minima)} °C de mínima y célula a ${esCifra(r.temperaturas.celula_max)} °C). Paneles / inversor: ${rep.ratio == null ? '—' : esCifra(rep.ratio, 2)}.<br>Datos: ${esc(inv.fuente || '')}; ${esc(r.panel.fuente || '')}.</div>`;
+    (rep.avisos || []).forEach((a) => { h += esAviso(esc(a)); });
+    if (rep.strings.length) h += `<div class="tiny" style="margin-top:12px">Empezar a cablear por</div><div class="row g8" style="margin-top:6px;flex-wrap:wrap">${ES_INICIOS.map(([k, n]) => `<span class="chip${D.inicio === k ? ' on' : ''}" data-a="es_inicio" data-x="${k}" style="padding:8px 11px;font-size:12px">${n}</span>`).join('')}</div>`;
+  } else if (cand.length) h += '<div class="tiny" style="margin-top:8px">Toca un inversor para ver cómo quedan los strings.</div>';
+  return h;
+}
+function esLadoHTML() {
+  const E = esEstado(), D = E.d;
+  if (!D) return '';
+  const dibujando = E.modo === 'faldon' || E.modo === 'obstaculo';
+  return `${E.salir ? `<div class="card" style="margin-bottom:12px"><b>Hay cambios sin guardar.</b><div class="row g8" style="margin-top:10px"><span class="pill pill-verde" data-a="es_guardar">Guardar</span><span class="pill" data-a="es_volver">Salir sin guardar</span><span class="pill" data-a="es_seguir">Seguir aquí</span></div></div>` : ''}
+    ${E.catError ? esAviso(esc(E.catError)) : ''}
+    <div class="row g8"><input class="inp" data-f="es:busq" value="${esc(E.busq || '')}" placeholder="Dirección: calle, número y municipio" autocomplete="off" style="flex:1;min-width:0;padding:11px 12px"><span class="pill" data-a="es_buscar" style="flex:none">${E.buscando ? '…' : 'Buscar'}</span></div>
+    <div id="es-sug">${esSugHTML()}</div>
+    <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
+      ${dibujando ? `<span class="pill" data-a="es_cancelar" style="background:var(--verde);color:#fff">Cancelar el dibujo</span>` : `<span class="pill pill-verde" data-a="es_dibujar">+ Dibujar faldón</span>`}
+      <span class="pill" data-a="es_catastro" style="${E.catastro ? 'background:var(--tinta-f);color:#fff' : ''}">Catastro</span>
+    </div>
+    ${dibujando ? `<div class="tiny" style="margin-top:8px;line-height:1.5">${E.modo === 'obstaculo' ? 'Marca las esquinas del obstáculo (chimenea, claraboya, máquina…)' : 'Marca las esquinas del faldón, una a una'} y cierra tocando la primera. Luego se pueden mover.</div>` : ''}
+    ${!D.faldones.length && !dibujando ? `<div class="tiny" style="margin-top:10px;line-height:1.5">Busca la dirección o acércate en el mapa, y dibuja cada faldón del tejado por separado (cada cara que mira a un lado distinto).</div>` : ''}
+    ${D.faldones.map(esFaldonHTML).join('')}
+    <div class="lbl" style="margin-top:18px">Equipos</div>
+    <div class="es-campos" style="grid-template-columns:1fr">
+      <label>Panel<select class="inp" data-f="es:panel">${(E.cat ? E.cat.paneles : []).map((p) => `<option value="${esc(p.clave)}"${p.clave === D.panel ? ' selected' : ''}>${esc(p.marca + ' ' + p.modelo + ' · ' + p.wp + ' Wp')}</option>`).join('')}</select></label>
+    </div>
+    <div class="row g8" style="margin-top:10px;flex-wrap:wrap">${[[null, 'Cualquier inversor'], [1, 'Monofásico'], [3, 'Trifásico']].map(([n, t]) => `<span class="chip${(D.fases || null) === n ? ' on' : ''}" data-a="es_fases" data-n="${n || ''}" style="padding:8px 11px;font-size:12px">${t}</span>`).join('')}</div>
+    <div id="es-total" style="margin-top:14px;font:400 15px/1.5 var(--sans)">${esTotalHTML()}</div>
+    <div class="btn btn-verde" data-a="es_calcular" style="margin-top:12px;padding:15px;font-size:15px;${E.calculando ? 'opacity:.6' : ''}">${E.calculando ? 'Calculando…' : 'Calcular strings y producción'}</div>
+    <div id="es-res">${esResultadoHTML()}</div>
+    <div class="tiny" style="margin-top:18px;line-height:1.5">Las medidas salen de la foto aérea (un píxel son unos 25 cm y el tejado puede salir algo desplazado): sirven para presupuestar y se confirman en la visita. No se calculan sombras.</div>
+    ${D.id ? `<div class="row g8" style="margin-top:14px">${E.borrar ? `<span class="pill" data-a="es_borrar" style="background:var(--rojo);color:#fff">Sí, borrar el estudio</span><span class="pill" data-a="es_noBorrar">No</span>` : `<span class="tiny" data-a="es_borrar" style="text-decoration:underline;cursor:pointer">Borrar este estudio</span>`}</div>` : ''}`;
+}
+
 /* --- nav --- */
 function nav(v) {
   const items = esColaborador()
     ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['ajustes', 'Perfil', '99px']]
     : esPresupuestos()
-    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : []), ['ajustes', 'Perfil', '99px']]
+    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : []), ['ajustes', 'Perfil', '99px']]
     : esAdmin()
     ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Citas', '6px'], ['ajustes', 'Ajustes', '99px']]
     : puedeCrear()
@@ -16140,6 +16660,7 @@ function nav(v) {
     || (id === 'empleados' && (v === 'empleado' || v === 'planilla'))
     || (id === 'visitas' && v === 'visita')
     || (id === 'presupuestos' && ['presuNuevo', 'presupuestoVer'].includes(v))
+    || (id === 'estudios' && v === 'estudio')
     || (id === 'hoy' && esAdmin() && ['presupuestos', 'presuNuevo', 'presupuestoVer'].includes(v))
     || (id === 'agenda' && (v === 'citaVer' || (!esPresupuestos() && (v === 'clientes' || v === 'clienteVer'))))
     || (id === 'clientes' && ['clienteVer', 'visitas', 'visita'].includes(v));
@@ -16892,6 +17413,7 @@ function sheet() {
       <div class="sub" style="margin-top:8px">Se manda a <b>${esc(v.para)}</b>${String(v.cc || '').trim() ? ' con copia a ' + esc(v.cc) : ''}${v.idioma !== 'es' ? ', en <b>' + esc(idiomas.nombreIdioma(v.idioma)) + '</b> (PDF y correo)' : ''}:</div>
       <div style="margin-top:10px">${elegidos.map((p) => `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--l1)"><span style="font:500 14px var(--sans)">${esc(p.titulo || nombreCatDe(p))}</span><span class="num">${eur(p.total_venta)}</span></div>`).join('')}</div>
       ${(() => { const t = presuEnviarTextos(s); return (t.asunto && v.idioma !== 'es' ? `<div class="tiny" style="margin-top:10px"><b>Asunto:</b> ${esc(t.asunto)}</div>` : '') + (t.mensaje ? `<div class="tiny" style="margin-top:10px;white-space:pre-wrap">${esc(t.mensaje)}</div>` : '') + (v.idioma !== 'es' && (t.asunto || t.mensaje) ? '<div class="tiny" style="margin-top:4px;opacity:.7">Así va traducido tu mensaje. Si no te convence, vuelve y cámbialo.</div>' : ''); })()}
+      ${(s.extras || []).length ? `<div class="tiny" style="margin-top:10px"><b>${s.extras.length === 1 ? 'Y un adjunto extra' : 'Y ' + s.extras.length + ' adjuntos extra'}:</b> ${s.extras.map((x) => esc(x.nombre) + ' (' + pesoTxt(x.bytes) + ')').join(', ')}.</div>` : ''}
       <div class="tiny" style="margin-top:10px">Cada presupuesto va con su PDF y un enlace para verlo, aceptarlo y firmarlo. Al firmar, queda aceptado en la app y el PDF firmado llega por correo y al Drive.</div>
       ${s.paso ? `<div class="sub" style="margin-top:12px;color:var(--verde-o)">${esc(s.paso)}</div>` : ''}
       <div class="row g8" style="margin-top:18px">
@@ -16913,6 +17435,12 @@ function sheet() {
       <div class="tiny" style="margin-top:6px">El correo empieza por lo que escribas aquí: ya no lleva «Hola…, le enviamos el presupuesto» delante. Debajo van solos el presupuesto con su botón, el pie y tu firma.</div>
       <div class="lbl" style="margin:12px 0 6px">Debajo va siempre este texto</div>
       <div class="tiny" style="padding:10px 12px;border-radius:10px;background:var(--l1);line-height:1.45">Cada presupuesto con su importe, validez y botón «Ver y aceptar este presupuesto». Y al final: «Puede ver cada presupuesto en el enlace y descargarlo en PDF (también va adjunto). Si está conforme, acéptelo y fírmelo ahí mismo. Si tiene dudas, prefiere cambiar algo o ha decidido no seguir adelante, díganoslo respondiendo a este correo: así sabremos su respuesta.»</div>
+      <div class="lbl" style="margin:14px 0 6px">Adjuntos extra (opcional)</div>
+      ${(s.extras || []).map((x) => `<div class="row g8" style="align-items:center;padding:8px 0;border-bottom:1px solid var(--l1)">
+        <span class="grow" style="font:500 14px var(--sans);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nombre)}</span>
+        <span class="tiny" style="flex:none">${pesoTxt(x.bytes)}</span><span class="chip" data-a="presuEnviarQuitarAdj" data-id="${x.id}" style="flex:none;cursor:pointer">Quitar</span></div>`).join('')}
+      <div class="row" style="margin-top:10px"><span class="chip" data-a="presuEnviarAdjuntar" style="cursor:pointer">+ Adjuntar un archivo</span></div>
+      <div class="tiny" style="margin-top:10px">Una ficha técnica, un plano, fotos… Van en el mismo correo, además del PDF de cada presupuesto. Hasta ${PE_EXTRA_MAX} archivos y ${Math.round(PE_EXTRA_BYTES / 1048576)} MB entre todos.</div>
       ${(s.otros || []).length ? `<div class="lbl" style="margin:14px 0 6px">Qué va en el correo</div>
       ${todos.map((p) => `<div class="row g8" data-a="presuEnviarToggle" data-id="${p.id}" style="align-items:center;padding:8px 0;border-bottom:1px solid var(--l1);cursor:${p.id === s.id ? 'default' : 'pointer'}">
         <span class="chip ${s.ids.includes(p.id) ? 'on' : ''}" style="flex:none">${s.ids.includes(p.id) ? '✓' : '+'}</span>
@@ -17379,6 +17907,7 @@ document.addEventListener('click', (e) => {
   if (a.startsWith('ag_')) return A.ag(a, d, e);
   if (a.startsWith('pr_')) return A.pr(a, d);
   if (a.startsWith('fac_')) return A.fac(a, d);
+  if (a.startsWith('es_')) return A.es(a, d);
   if (a === 'visitaAparcar') return A.visitaAparcar();
   if (a === 'visitaSeguirMedias') return A.visitaSeguirMedias();
   if (a === 'nuevaVisita') return A.nuevaVisita();
@@ -17456,6 +17985,8 @@ document.addEventListener('click', (e) => {
   if (a === 'presuEnviarRevisar') return A.presuEnviarRevisar();
   if (a === 'presuEnviarIdioma') return A.presuEnviarIdioma(d.k);
   if (a === 'presuEnviarVolver') return A.presuEnviarVolver();
+  if (a === 'presuEnviarAdjuntar') return A.presuEnviarAdjuntar();
+  if (a === 'presuEnviarQuitarAdj') return A.presuEnviarQuitarAdj(d.id);
   if (a === 'presuEnviarConfirmado') return A.presuEnviarConfirmado();
   if (a === 'presuFirmadoVer') return A.presuFirmadoVer();
   if (a === 'presuAjusteGuardar') return A.presuAjusteGuardar();
@@ -17863,6 +18394,7 @@ document.addEventListener('input', (e) => {
   }
   if (!f) return;
   if (f.startsWith('vf')) return A.vf(f, t.dataset, t.value);
+  if (f.startsWith('es:')) return A.esCampo(f.slice(3), t.value, t);
   if (f === 'presuTlNumero') { clearTimeout(presuTlNumT); presuTlNumT = setTimeout(() => A.presuTlNumero(t.value), 900); return; }
   if (f === 'presuMotivoRechazo') { clearTimeout(V._tRech); V._tRech = setTimeout(() => A.presuMotivoRechazo(t.value), 800); return; }
   if (f === 'listaCompraCorreosTxt') return A.listaCompraCorreosTxt(t.value);   // sin repintar, para no perder el foco

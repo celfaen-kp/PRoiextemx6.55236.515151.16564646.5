@@ -323,7 +323,8 @@
     'pres-presu-ver': () => { base('u5'); V.view = 'presupuestoVer'; V.presuVer = { id: 'q2', cargando: false, datos: PRESU_VER, error: null }; V.presuEdit = null; },
     'pres-presu-enviar-btn': () => { base('u5'); V.view = 'presupuestoVer'; V.presuVer = { id: 'q2', cargando: false, datos: PRESU_REVISADO, error: null, facturas: [] }; window.__scrollTxt = 'Revisado · por enviar'; },
     'pres-presu-enviar': () => { ESCENAS['pres-presu-enviar-btn'](); window.__scrollA = 0;
-      V.sheet = { tipo: 'presuEnviar', id: 'q2', ids: ['q2'], otros: [], v: { para: 'familia.gil@correo.es', cc: 'ramon@sysefen.app', asunto: '', mensaje: 'Hola Marta: te mando el presupuesto del aire del salón y el dormitorio, como hablamos. Cualquier duda, me llamas.', idioma: 'es' }, confirmar: false, busy: false, paso: '', trad: null }; },
+      V.sheet = { tipo: 'presuEnviar', id: 'q2', ids: ['q2'], otros: [], v: { para: 'familia.gil@correo.es', cc: 'ramon@sysefen.app', asunto: '', mensaje: 'Hola Marta: te mando el presupuesto del aire del salón y el dormitorio, como hablamos. Cualquier duda, me llamas.', idioma: 'es' }, confirmar: false, busy: false, paso: '', trad: null,
+        extras: [{ id: 'a1', nombre: 'Ficha técnica del equipo.pdf', bytes: 412000, base64: '' }] }; window.__scrollHoja = 'Mensaje para el cliente'; },
     'pres-presu-aceptado': () => { base('u5'); V.view = 'presupuestoVer'; V.presuVer = { id: 'q2', cargando: false, datos: PRESU_ACEPTADO, error: null, facturas: [FACTURAS[0]] }; window.__scrollTxt = '✓ Aceptado y firmado'; },
     // El cliente contesta desde su página (V34.0): pide cambios o rechaza, con su comentario.
     'pres-agenda-comentarios': () => { base('u5'); V.view = 'agenda';
@@ -411,7 +412,45 @@
     // 'jefe-legalizacion-verif': () => { base('u1'); S.leg = EMPRESA_LEG; V.legVer = Object.assign({}, LEGS[0], { datos: Object.assign({}, LEGS[0].datos, { verif_hecha: true, verif_retorno: 'si', verif_ucon: 231, verif_udes: 236, verif_dv: 1.2, verif_cosp: 0.99, verif_thd_l1: 2.1, verif_h3_l1: 1.4 }) }); V.legPaso = 'verificacion'; V.view = 'legalizacion'; },
     // 'admin-ajustes-legalizacion': () => { base('u0'); S.leg = EMPRESA_LEG; V.view = 'ajustes'; },
     'pres-perfil': () => { base('u5'); V.view = 'ajustes'; },
+    // El estudio solar (V35.9): la lista, un tejado dibujado con sus paneles y, calculado, con sus strings. Equipos inventados;
+    // el reparto de strings lo dio el motor de verdad (estudio-solar) con ese panel y ese inversor de ejemplo.
+    'pres-estudios': () => { base('u5'); V.es = null; const E = m.es.estado(); V.view = 'estudios';
+      E.lista = [{ id: 's1', nombre: 'Nave Vidal · cubierta sur', direccion: 'Polígono de ejemplo, Palma', cliente: { nombre: 'Pep Vidal' }, n_paneles: 16, kwp: 8.16, kwh_anual: 12811, updated_at: iso(1, 10) },
+        { id: 's2', nombre: 'Casa Roca', direccion: 'Esporles', cliente: { nombre: 'Familia Roca' }, n_paneles: 0, kwp: 0, kwh_anual: null, updated_at: iso(4, 17) }]; },
+    'pres-estudio': () => { estudioEscena(false); },
+    'pres-estudio-strings': () => { estudioEscena(true); window.__scrollLado = 'Strings en'; },
   };
+
+  // Un tejado de ejemplo para el estudio solar: un faldón de 10 × 4,4 m girado como la nave de la foto.
+  const ES_CENTRO = [39.607977, 2.668084], ES_GIRO = 20;
+  function estudioEscena(calculado) {
+    base('u5'); V.es = null;
+    const E = m.es.estado(), G = m.es.modulo;
+    const panel = { clave: 'panel-510', marca: 'Solar Ejemplo', modelo: 'SE-510', nombre: 'Solar Ejemplo SE-510', wp: 510, largo_m: 1.961, ancho_m: 1.134, fuente: 'ficha del fabricante (ejemplo)' };
+    const inv = { clave: 'hibrido-6', nombre: 'Inversor híbrido de ejemplo 6 kW', marca: 'Ejemplo', kw: 6, fases: 1, hibrido: true, seguidores: 2, ref: null, vdc_max: 600, v_mpp_min: 65, v_mpp_max: 530, v_arranque: 80, wp_max: 9000, fuente: 'manual del fabricante (ejemplo)' };
+    E.cat = { paneles: [panel], panel_defecto: panel.clave, inversores: [inv], temperaturas: { minima: -10, celula_max: 70 }, perdidas_pct: 14 };
+    const g = ES_GIRO * Math.PI / 180, esquina = (x, y) => G.aGeo([x * Math.cos(g) - y * Math.sin(g), x * Math.sin(g) + y * Math.cos(g)], ES_CENTRO);
+    const puntos = [esquina(-5, 2.2), esquina(5, 2.2), esquina(5, -2.2), esquina(-5, -2.2)];
+    const pol = puntos.map((p) => G.aLocal(p, G.centroDe(puntos))), alero = G.aleroDeAzimut(pol, 0);
+    const f = { id: 'F1', nombre: 'Faldón sur', puntos, alero, azimut: G.azimutDeAlero(pol, alero), obstaculos: [], quitados: [], tipo: 'inclinada', inclinacion: 25, orientacion: 'vertical', margen: 0.3, sep_col: 0.02, sep_fila: 0.02, margen_obst: 0.2 };
+    E.d = { _clave: 'escena-' + (calculado ? 'c' : 'd'), id: 's1', nombre: 'Nave Vidal · cubierta sur', cliente_id: null, cliente_nombre: '', direccion: 'Polígono de ejemplo, Palma', lat: ES_CENTRO[0], lng: ES_CENTRO[1],
+      panel: panel.clave, fases: null, inversor: calculado ? inv.clave : null, inicio: 'abajo-izq', faldones: [f], vista: null, resultado: null };
+    E.sel = 'F1'; E.busq = E.d.direccion; E.sucio = false; E.puesto = null;
+    m.es.recalcular();
+    if (calculado) {
+      const az = Math.round(f.azimut), kwhKwp = 1570, kwp = 8.16, kwh = Math.round(kwp * kwhKwp);
+      const mes = [0.052, 0.062, 0.085, 0.095, 0.108, 0.112, 0.118, 0.11, 0.09, 0.072, 0.052, 0.044];
+      E.d.resultado = { firma: m.es.firma(), fecha: iso(0, 10), panel, temperaturas: E.cat.temperaturas, perdidas_pct: 14, avisos: [],
+        produccion: { faldones: [{ id: 'F1', nombre: f.nombre, n: 16, kwp, azimut: az, inclinacion: 25, kwh_kwp: kwhKwp, kwh }], kwp, kwh, kwh_kwp: kwhKwp, mensual: mes.map((x) => Math.round(kwh * x)), completa: true },
+        candidatos: [{ clave: inv.clave, nombre: inv.nombre, marca: inv.marca, kw: 6, fases: 1, hibrido: true, ref: null, seguidores: 2, ok: true, conectados: 16, sobran: 0, ratio: 1.36, n_strings: 2, avisos: 0, supera: false }],
+        inversor: inv,
+        reparto: { ok: true, inversor: inv.clave, total: 16, conectados: 16, sobran: 0, kwp, kw_ca: 6, ratio: 1.36, serie_min: 3, serie_max: 13,
+          mppt: [{ mppt: 1, faldon: 'F1', strings: 1, paneles: 8, n: 8, voc_frio: 352.1, vmpp_stc: 269.6, vmpp_calor: 234.4, impp: 15.14, isc: 16.22, idc_max: 22, isc_max: 33, entradas: 2, recorta: false },
+            { mppt: 2, faldon: 'F1', strings: 1, paneles: 8, n: 8, voc_frio: 352.1, vmpp_stc: 269.6, vmpp_calor: 234.4, impp: 15.14, isc: 16.22, idc_max: 16, isc_max: 22, entradas: 1, recorta: false }],
+          strings: [{ etiqueta: '1', mppt: 1, faldon: 'F1', paneles: 8 }, { etiqueta: '2', mppt: 2, faldon: 'F1', paneles: 8 }], avisos: [] } };
+    }
+    V.view = 'estudio';
+  }
 
   window.__manual = {
     lista: Object.keys(ESCENAS),
@@ -432,6 +471,22 @@
         if (el) sc.scrollTop = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 16;
       }
       window.__scrollTxt = '';
+      // O dentro de la hoja abierta (window.__scrollHoja): para enseñar lo que queda abajo en una hoja larga.
+      const hj = document.querySelector('.sheet > div');
+      if (hj && window.__scrollHoja) {
+        const t = String(window.__scrollHoja).toLowerCase();
+        const el = [...hj.querySelectorAll('div,span')].find((x) => x.childElementCount === 0 && x.textContent.trim().toLowerCase().startsWith(t));
+        if (el) hj.scrollTop = el.getBoundingClientRect().top - hj.getBoundingClientRect().top + hj.scrollTop - 16;
+      }
+      window.__scrollHoja = '';
+      // O la columna de datos del estudio solar (window.__scrollLado).
+      const ld = document.getElementById('es-lado');
+      if (ld && window.__scrollLado) {
+        const t = String(window.__scrollLado).toLowerCase();
+        const el = [...ld.querySelectorAll('div,span')].find((x) => x.childElementCount === 0 && x.textContent.trim().toLowerCase().startsWith(t));
+        if (el) ld.scrollTop = el.getBoundingClientRect().top - ld.getBoundingClientRect().top + ld.scrollTop - 16;
+      }
+      window.__scrollLado = '';
       // Y de lado (window.__scrollX): el tablero de clientes, para enseñar las columnas de la derecha.
       const tb = document.querySelector('.tb-wrap'); if (tb) tb.scrollLeft = window.__scrollX || 0; window.__scrollX = 0;
       return true;

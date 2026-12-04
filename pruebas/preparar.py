@@ -44,6 +44,11 @@ piezas = [
     "\nMODULOS['visitas-form.js'] = { resumenHTML: resumenHTML, resumenTexto: resumenTexto,"
     " resumenFilas: resumenFilas, fichaHTML: fichaHTML, seccionHTML: seccionHTML, manejar: manejar };\n})();\n",
 ]
+# El estudio solar (estudio-solar.js): se carga entero y se exporta todo lo que el módulo exporta.
+_es = (BASE / 'estudio-solar.js').read_text() if (BASE / 'estudio-solar.js').exists() else ''
+_nombres = sorted(set(re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", _es, flags=re.M)))
+piezas.append("(function(){\n" + sin_modulos('estudio-solar.js') + "\nMODULOS['estudio-solar.js'] = { "
+    + ', '.join(n + ': ' + n for n in _nombres) + " };\n})();\n" if _es else '')
 (FUERA / 'modulos.js').write_text(''.join(piezas))
 
 # Y las piezas sueltas, por si una prueba quiere mirarlas sin la app entera.
@@ -59,6 +64,16 @@ for f in ('cadena.js', 'formulas.js', 'motor.js', 'fv.js', 'hibrido.js', 'aislad
         # ya están a mano: los import sobran y jsc no los entiende.
         t = re.sub(r"^import .*?;\n", "", t, flags=re.M)
         (FUERA / f).write_text(t)
+
+# Los strings y la producción del estudio solar (función estudio-solar): JavaScript plano entre dos marcas.
+ruta = BASE / 'supabase' / 'functions' / 'estudio-solar' / 'index.ts'
+if ruta.exists():
+    m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
+    (FUERA / 'estudio-servidor.js').write_text('var ESTUDIO = (function () {\n' + (m.group(1) if m else '')
+        + '\nreturn { TEMPERATURAS: ES_TEMPERATURAS, PERDIDAS: ES_PERDIDAS_PCT, PANELES: PANELES_ESTUDIO, PANEL_DEFECTO: PANEL_ESTUDIO_DEFECTO,'
+        + ' INVERSORES: INVERSORES_ESTUDIO, extremos: esPanelExtremos, limites: esLimites, mejorGrupo: esMejorGrupo, reparto: esReparto,'
+        + ' candidatos: esCandidatos, entrada: esEntrada, pvgisClave: esPvgisClave, pvgisUrl: esPvgisUrl, pvgisLeer: esPvgisLeer, produccion: esProduccion };\n})();\n')
+    (FUERA / 'estudio-servidor.ts').write_text(ruta.read_text())
 
 print('preparado en', FUERA)
 
@@ -89,6 +104,15 @@ if ruta.exists():
     t = re.sub(r": (any|number|string)\b", "", m.group(1) if m else '')
     (FUERA / 'numero-presupuesto.js').write_text('var NUMERO = (function () {\n' + t
         + '\nreturn { numeroDeNombre: numeroDeNombre, numerosDeOportunidad: numerosDeOportunidad };\n})();\n')
+
+
+# Los adjuntos extra del correo del presupuesto (4-12-2026): lo que comprueba la función antes de mandarlos.
+ruta = BASE / 'supabase' / 'functions' / 'presupuesto-cliente' / 'index.ts'
+if ruta.exists():
+    m = re.search(r"// --- PURO: inicio \(adjuntos extra\).*?\n(.*?)// --- PURO: fin \(adjuntos extra\)", ruta.read_text(), re.S)
+    t = re.sub(r": any\b", "", m.group(1) if m else '')
+    (FUERA / 'adjuntos-extra.js').write_text('var ADJUNTOS = (function () {\n' + t
+        + '\nreturn { MAX: EXTRA_MAX, BYTES: EXTRA_BYTES, TIPOS: EXTRA_TIPOS, extrasDelCorreo: extrasDelCorreo };\n})();\n')
 
 
 # La página donde el cliente ve el presupuesto (y su copia para firma.sysefen.es) y la

@@ -29,13 +29,18 @@ IMG = os.path.join(RAIZ, 'manual', 'img')
 PUERTO = 8766
 ANCHO, ALTO, ESCALA = 390, 844, 2
 # Escenas que se fotografían a otro tamaño (ancho, alto, escala): las de ordenador.
-TAMANOS = {'pres-agenda-comentarios': (390, 900, 2), 'pres-presu-cambios': (390, 900, 2), 'pres-margenes': (390, 1180, 2), 'pres-presu-solo-bateria': (390, 980, 2), 'pres-presu-solo-paneles': (390, 900, 2), 'pres-presu-cambiar-datos': (390, 900, 2), 'pres-tablero': (1280, 700, 1.5), 'pres-tablero-2': (1280, 700, 1.5), 'pres-informes-ancho': (1180, 1000, 1.5)}
+TAMANOS = {'pres-agenda-comentarios': (390, 900, 2), 'pres-presu-cambios': (390, 900, 2), 'pres-margenes': (390, 1180, 2), 'pres-presu-solo-bateria': (390, 980, 2), 'pres-presu-solo-paneles': (390, 900, 2), 'pres-presu-cambiar-datos': (390, 900, 2), 'pres-tablero': (1280, 700, 1.5), 'pres-tablero-2': (1280, 700, 1.5), 'pres-informes-ancho': (1180, 1000, 1.5),
+           'pres-estudio': (1280, 760, 1.5), 'pres-estudio-strings': (1280, 760, 1.5)}
+# Escenas que esperan más antes de la foto (segundos): el estudio solar baja el mapa y la foto aérea de fuera.
+ESPERAS = {'pres-estudio': 9, 'pres-estudio-strings': 9}
 
 SNAP = r'''
 import WebKit
 let a = CommandLine.arguments
 let url = URL(string: a[1])!, out = a[2], escena = a[3]
 let W = CGFloat(Double(a[4])!), H = CGFloat(Double(a[5])!), K = CGFloat(Double(a[6])!)
+// Cuánto esperar tras poner la escena: las que bajan algo de fuera (el mapa del estudio solar) necesitan más.
+let espera = a.count > 7 ? (Double(a[7]) ?? 0.9) : 0.9
 let wv = WKWebView(frame: NSRect(x: 0, y: 0, width: W, height: H), configuration: WKWebViewConfiguration())
 var done = false
 class D: NSObject, WKNavigationDelegate {
@@ -43,7 +48,7 @@ class D: NSObject, WKNavigationDelegate {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
       w.evaluateJavaScript("window.__manual.escena('" + escena + "')") { _, e in
         if let e = e { print("fallo js:", e); done = true; return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + espera) {
           let c = WKSnapshotConfiguration(); c.rect = w.bounds; c.snapshotWidth = NSNumber(value: Double(W * K))
           w.takeSnapshot(with: c) { img, err in
             if let img = img, let t = img.tiffRepresentation, let b = NSBitmapImageRep(data: t), let png = b.representation(using: .png, properties: [:]) {
@@ -74,9 +79,13 @@ def pagina_prueba(oscuro=False):
         if viejo not in s:
             sys.exit('capturar.py: no encuentro en index.html: ' + viejo)
         s = s.replace(viejo, nuevo, 1)
+    # El módulo del mapa, con sello de tiempo: el WebKit de las capturas guarda la copia anterior y la foto salía
+    # con el código viejo. (Solo este: lo importa únicamente index.html; los demás se importan entre sí.)
+    s = s.replace("from './estudio-solar.js'", "from './estudio-solar.js?t=%d'" % int(time.time()), 1)
     i = s.rfind('</script>')
     gancho = """
 window.__m = { S, V, A, render, hojaHTML: () => sheet(), mgPreparar, agNuevoCliente, agNuevaCita, limpiarBorradorVisita, pdfDeImpresion,
+  es: { estado: esEstado, recalcular: esRecalcular, firma: esFirma, modulo: estudio },
   obraColumnas: (x) => { obraColumnas = x; }, empRows: (x) => { empRows = x; }, empIdPorNombre: (x) => { empIdPorNombre = x; }, nombrePorEmpId: (x) => { nombrePorEmpId = x; } };
 """
     s = s[:i] + gancho + s[i:]
@@ -126,8 +135,8 @@ def main():
         for e in escenas:
             out = os.path.join(destino, e + sufijo + '.png')
             ancho, alto, escala = TAMANOS.get(e, (ANCHO, ALTO, ESCALA))
-            r = subprocess.run([bin_, f'http://localhost:{PUERTO}/zz-manual.html', out, e, str(ancho), str(alto), str(escala)],
-                               capture_output=True, text=True, timeout=40)
+            r = subprocess.run([bin_, f'http://localhost:{PUERTO}/zz-manual.html', out, e, str(ancho), str(alto), str(escala), str(ESPERAS.get(e, 0.9))],
+                               capture_output=True, text=True, timeout=60)
             ok = 'ok' in r.stdout and 'fallo' not in r.stdout and os.path.exists(out)
             print(('  ✓ ' if ok else '  ✗ ') + e + ('' if ok else '  ' + (r.stdout + r.stderr).strip()[:200]))
             if not ok:

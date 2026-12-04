@@ -1,7 +1,7 @@
 // Sysefen · presupuesto-cliente · El presupuesto al cliente y su firma (Enzo, 27-10-2026)
 //
 // Tres cosas en una función (sql/etapa93):
-//   1 · POST {accion:'enviar', ids, para, cc, asunto, mensaje, pdfs:[{id, base64, nombre}]}
+//   1 · POST {accion:'enviar', ids, para, cc, asunto, mensaje, pdfs:[{id, base64, nombre}], extras:[{nombre, base64}]}
 //       con la sesión de la app: manda el correo al cliente con las opciones
 //       elegidas (una o varias), un mensaje libre, los PDF adjuntos y un enlace
 //       «Ver y aceptar» por presupuesto. Marca enviado al cliente.
@@ -276,6 +276,38 @@ function pieConDescuento(lineas: any[], dtoPct: number, total: number): { netos:
   return { netos, suma, descuento: Math.round((suma - Number(total)) * 100) / 100 };
 }
 // --- PURO: fin ---
+
+// --- PURO: inicio (adjuntos extra) --- lo extrae pruebas/preparar.py (le quita el tipo)
+/* Adjuntos extra del correo del presupuesto (Enzo, 4-12-2026: «habilítame poder adjuntar un archivo en un correo con
+ * los presupuestos, para adjuntar algo extra»): una ficha técnica, un plano, fotos. Van en el mismo correo, detrás de
+ * los PDF. Los topes son de prudencia nuestra: Resend admite 40 MB por correo con los adjuntos ya en Base64
+ * (resend.com/docs/api-reference/emails/send-email) y la app manda todo en una sola petición a esta función.
+ * La lista de tipos es cerrada (los mismos que deja elegir la app): nada ejecutable. */
+const EXTRA_MAX = 5;
+const EXTRA_BYTES = 8 * 1024 * 1024;
+const EXTRA_TIPOS = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'txt', 'csv', 'dwg', 'dxf'];
+/** Lo que llega en `extras`, comprobado: { adjuntos: [{ filename, content }], bytes } o { error }. */
+// deno-lint-ignore no-explicit-any
+function extrasDelCorreo(lista: any) {
+  const entra = Array.isArray(lista) ? lista : [];
+  if (entra.length > EXTRA_MAX) return { error: 'Son demasiados adjuntos extra: como mucho ' + EXTRA_MAX + '.' };
+  const adjuntos = [];
+  let bytes = 0;
+  for (const x of entra) {
+    // Sin barras ni caracteres raros: es el nombre con el que le llega al cliente.
+    const nombre = String((x && x.nombre) == null ? '' : x.nombre).trim().replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(-100);
+    const punto = nombre.lastIndexOf('.');
+    const ext = punto > 0 ? nombre.slice(punto + 1).toLowerCase() : '';
+    if (!ext || EXTRA_TIPOS.indexOf(ext) < 0) return { error: 'No se puede adjuntar «' + (nombre || 'un archivo sin nombre') + '»: ese tipo de archivo no se admite.' };
+    const b64 = typeof (x && x.base64) === 'string' ? x.base64.replace(/^data:[^,]*,/, '') : '';
+    if (b64.length < 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return { error: 'El adjunto «' + nombre + '» ha llegado vacío o dañado: vuelve a elegirlo.' };
+    bytes += Math.floor(b64.length * 3 / 4);
+    adjuntos.push({ filename: nombre, content: b64 });
+  }
+  if (bytes > EXTRA_BYTES) return { error: 'Los adjuntos extra pesan demasiado entre todos (máximo ' + Math.round(EXTRA_BYTES / 1048576) + ' MB).' };
+  return { adjuntos: adjuntos, bytes: bytes };
+}
+// --- PURO: fin (adjuntos extra) ---
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -578,6 +610,11 @@ Deno.serve(async (req) => {
   const asunto = limpio(b.asunto).slice(0, 150) || ((ps.length === 1 ? T.asunto1 + (limpio(ps[0].tl_numero) ? ' ' + T.num + ' ' + limpio(ps[0].tl_numero) : '') : T.asuntoN) + (cli?.nombre ? ' · ' + cli.nombre : ''));
   // deno-lint-ignore no-explicit-any
   const pdfs: any[] = Array.isArray(b.pdfs) ? b.pdfs : [];
+  // Los adjuntos extra se comprueban antes de tocar nada: si uno no vale, no se marca nada como enviado.
+  // deno-lint-ignore no-explicit-any
+  const ex: any = extrasDelCorreo(b.extras);
+  if (ex.error) return json({ error: ex.error }, 400);
+  const extras: { filename: string; content: string }[] = ex.adjuntos;
   const ahora = new Date().toISOString();
   const tarjetas: string[] = [], textos: string[] = [], adjuntos: { filename: string; content: string }[] = [];
   const ordenados = ids.map((id) => ps.find((p) => p.id === id)!);
@@ -621,9 +658,9 @@ Deno.serve(async (req) => {
     <p>${esc(T.saludo)}<br><b>${esc(yo.nombre || 'Sysefen')}</b><br>Sysefen</p>`;
   const cuerpoTxt = `${mensaje ? mensaje + '\n\n' : ''}${textos.join('\n\n')}\n\n${T.pie}\n\n${T.saludo}\n${yo.nombre || 'Sysefen'}\nSysefen`;
   try {
-    await mandar(RESEND, Object.assign({ to: [para], subject: asunto, text: cuerpoTxt, html: marco(ps.length === 1 ? T.titulo1 : T.tituloN, cuerpoHtml), attachments: adjuntos.length ? adjuntos : undefined }, cc.length ? { cc } : {}, replyTo ? { reply_to: replyTo } : {}));
+    await mandar(RESEND, Object.assign({ to: [para], subject: asunto, text: cuerpoTxt, html: marco(ps.length === 1 ? T.titulo1 : T.tituloN, cuerpoHtml), attachments: adjuntos.length || extras.length ? adjuntos.concat(extras) : undefined }, cc.length ? { cc } : {}, replyTo ? { reply_to: replyTo } : {}));
   } catch (e) { return json({ error: 'No se pudo mandar el correo: ' + (e as Error).message }, 502); }
   const NOMBRE_IDIOMA: Record<string, string> = { en: 'en inglés', ca: 'en catalán', de: 'en alemán' };
-  try { await sb.from('cliente_bitacora').insert({ cliente_id: clienteId, tipo: 'email', texto: (ps.length === 1 ? 'Presupuesto enviado' : ps.length + ' presupuestos enviados') + ' por correo a ' + para + (NOMBRE_IDIOMA[idioma] ? ' ' + NOMBRE_IDIOMA[idioma] : '') + ': ' + ordenados.map((p) => tituloCliente(p)).join(' · ') + (mensaje ? ' · Mensaje: ' + mensaje.slice(0, 200) : ''), por: yo.id }); } catch (_) { /* sin bitácora */ }
-  return json({ ok: true, enviados: ids.length, para, cc, enlaces: ordenados.map((p) => enlaceFirma(p.token_cliente || '')) });
+  try { await sb.from('cliente_bitacora').insert({ cliente_id: clienteId, tipo: 'email', texto: (ps.length === 1 ? 'Presupuesto enviado' : ps.length + ' presupuestos enviados') + ' por correo a ' + para + (NOMBRE_IDIOMA[idioma] ? ' ' + NOMBRE_IDIOMA[idioma] : '') + ': ' + ordenados.map((p) => tituloCliente(p)).join(' · ') + (extras.length ? ' · Adjuntos: ' + extras.map((x) => x.filename).join(', ').slice(0, 300) : '') + (mensaje ? ' · Mensaje: ' + mensaje.slice(0, 200) : ''), por: yo.id }); } catch (_) { /* sin bitácora */ }
+  return json({ ok: true, enviados: ids.length, adjuntos_extra: extras.length, para, cc, enlaces: ordenados.map((p) => enlaceFirma(p.token_cliente || '')) });
 });

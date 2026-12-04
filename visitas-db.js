@@ -1111,3 +1111,31 @@ export async function guardarCita(cita) {
   }
   return unwrap(await supabase.from('citas').insert(campos).select(CAMPOS_CITA).single());
 }
+
+/* ---------------------------------------------------------------------------
+ * Estudio solar (sql/etapa142)
+ *
+ * El tejado dibujado se guarda entero en `datos`; los strings y la producción
+ * los calcula la función `estudio-solar` y se guardan en `resultado`.
+ * ------------------------------------------------------------------------- */
+export async function listarEstudios(limite = 200) {
+  return unwrap(await supabase.from('estudios_solares')
+    .select('id, nombre, direccion, cliente_id, n_paneles, kwp, kwh_anual, updated_at, cliente:clientes_cache(id, nombre)')
+    .order('updated_at', { ascending: false }).limit(limite)) || [];
+}
+export async function leerEstudio(id) {
+  return unwrap(await supabase.from('estudios_solares').select('*, cliente:clientes_cache(id, nombre, direccion)').eq('id', id).single());
+}
+export async function guardarEstudio(fila) {
+  const f = Object.assign({}, fila, { updated_at: new Date().toISOString() });
+  const id = f.id; delete f.id;
+  if (id) return unwrap(await supabase.from('estudios_solares').update(f).eq('id', id).select('id, updated_at').single());
+  return unwrap(await supabase.from('estudios_solares').insert(f).select('id, updated_at').single());
+}
+export async function borrarEstudio(id) {
+  return unwrap(await supabase.from('estudios_solares').delete().eq('id', id));
+}
+/** Los cálculos del estudio (catálogo de equipos, strings y producción) los hace el servidor. */
+export async function estudioSolar(cuerpo) {
+  return invocar('estudio-solar', cuerpo);
+}
