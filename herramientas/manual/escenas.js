@@ -242,7 +242,7 @@
     S.imputaciones = IMPUT.map((i) => Object.assign({}, i));
     S.partes = PARTES.map((p) => Object.assign({}, p));
     S.fases = FASES.map((f) => Object.assign({}, f)); V.fasesCargadas = true;
-    S.ausencias = []; S.festivos = []; S.empresa = 'Sysefen'; S.opts = { gps: true, recordatorio: true, importesOperario: false };
+    S.ausencias = []; S.justificantes = []; S.festivos = []; S.empresa = 'Sysefen'; S.opts = { gps: true, recordatorio: true, importesOperario: false };
     m.empRows(EMP.map((e) => Object.assign({}, e)));
     const mapa = {}; EMP.forEach((e) => { mapa[e.nombre] = e.id; }); m.empIdPorNombre(mapa);
     const inv = {}; EMP.forEach((e) => { inv[e.id] = e.nombre; }); m.nombrePorEmpId(inv);
@@ -289,7 +289,10 @@
     'admin-hoy': () => { base('u0'); V.view = 'hoy'; },
     'admin-empleados': () => { base('u0'); V.view = 'empleados'; },
     'admin-empleado': () => { base('u0'); A.abrirEmpleado && A.abrirEmpleado('u3'); V.view = 'empleado'; },
-    'admin-planilla': () => { base('u0'); V.view = 'planilla'; V.planEmp = 'u3'; V.planMes = hoy.slice(0, 7); },
+    // El certificado médico de un día (V36.1): una baja con su papel, sin abrir todavía por Administración.
+    'admin-planilla': () => { base('u0'); certificadoEscena(); V.view = 'planilla'; V.planEmp = 'u3'; V.planMes = hoy.slice(0, 7); },
+    'op-certificado': () => { base('u3'); certificadoEscena(); V.view = 'planilla'; V.planEmp = 'u3'; V.planMes = hoy.slice(0, 7);
+      V.sheet = { tipo: 'justificantes', userId: 'u3', fecha: hoy.slice(0, 8) + '02', vuelve: false, busy: false, err: '', confirma: null }; },
     'admin-obras': () => { base('u0'); V.view = 'obras'; },
     'admin-partes': () => { base('u0'); V.view = 'partes'; },
     'admin-horas': () => { base('u0'); V.view = 'horas'; },
@@ -423,6 +426,12 @@
 
   // Un tejado de ejemplo para el estudio solar: un faldón de 10 × 4,4 m girado como la nave de la foto.
   const ES_CENTRO = [39.607977, 2.668084], ES_GIRO = 20;
+  function certificadoEscena() {
+    const dia = hoy.slice(0, 8) + '02';
+    S.ausencias = [{ id: 'au1', userId: 'u3', fecha: dia, tipo: 'baja', nota: null }];
+    S.fichajes = S.fichajes.filter((f) => !(f.userId === 'u3' && String(f.entrada).slice(0, 10) === dia));
+    S.justificantes = [{ id: 'j1', userId: 'u3', fecha: dia, ruta: 'e3/' + dia + '/1.pdf', nombre: 'Parte de baja.pdf', esImagen: false, bytes: 284000, propio: true, creado: dia + 'T09:40:00', visto: null }];
+  }
   function estudioEscena(calculado) {
     base('u5'); V.es = null;
     const E = m.es.estado(), G = m.es.modulo;

@@ -665,6 +665,65 @@ export async function quitarAusencia(empleadoId, fecha) {
     .eq('empleado_id', empleadoId).eq('fecha', fecha).select());
 }
 
+/* ---------------- justificantes (certificado médico de un día) ---------------- */
+// sql/etapa143. Bucket privado `justificantes`: son datos de salud, así que solo
+// los ven la propia persona y Administración (lo acota el servidor, no la app).
+// Los archivos van en `<empleado_id>/<fecha>/…`: los permisos miran esa carpeta.
+
+const BUCKET_JUST = 'justificantes';
+
+export async function listarJustificantes() {
+  return unwrap(await supabase.from('justificantes').select('*').order('creado_en', { ascending: true }));
+}
+
+// Sube el archivo y deja la fila. Si la fila falla, se borra el archivo.
+export async function subirJustificante(empleadoId, fecha, doc, subidoPor) {
+  const blob = blobDeDataURL(doc.data);
+  const ext = doc.esImagen
+    ? 'jpg'
+    : (String(doc.nombre || '').split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf';
+  const ruta = `${empleadoId}/${fecha}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  const subida = await supabase.storage.from(BUCKET_JUST)
+    .upload(ruta, blob, { contentType: blob.type, upsert: false });
+  if (subida.error) throw new Error(subida.error.message);
+
+  const { data, error } = await supabase.from('justificantes').insert({
+    empleado_id: empleadoId, fecha, ruta,
+    nombre: doc.nombre || null, mime: blob.type, bytes: blob.size, es_imagen: !!doc.esImagen,
+    subido_por: subidoPor,
+  }).select().single();
+  if (error) {
+    await supabase.storage.from(BUCKET_JUST).remove([ruta]);
+    throw new Error(error.message);
+  }
+  return data;
+}
+
+// Enlace temporal para abrirlo. Diez minutos: es para mirarlo, no para guardarlo.
+export async function urlJustificante(ruta, segundos = 600) {
+  const { data, error } = await supabase.storage.from(BUCKET_JUST).createSignedUrl(ruta, segundos);
+  if (error) throw new Error(error.message);
+  return data.signedUrl;
+}
+
+// Lo marca Administración al abrirlo (el servidor no deja a nadie más).
+export async function marcarJustificanteVisto(id, vistoPor) {
+  return unwrap(await supabase.from('justificantes')
+    .update({ visto_en: new Date().toISOString(), visto_por: vistoPor || null })
+    .eq('id', id).is('visto_en', null).select());
+}
+
+// Si el servidor no deja borrar la fila (ya la vio Administración), no devuelve
+// error: devuelve cero filas. Entonces el archivo tampoco se toca.
+export async function borrarJustificante(id, ruta) {
+  const { data, error } = await supabase.from('justificantes').delete().eq('id', id).select();
+  if (error) throw new Error(error.message);
+  if (!data || !data.length) throw new Error('NO_BORRABLE');
+  await supabase.storage.from(BUCKET_JUST).remove([ruta]);
+  return true;
+}
+
 // Calendario de festivos: común a todo el equipo.
 export async function listarFestivos() {
   return unwrap(await supabase.from('festivos').select('*').order('fecha', { ascending: true }));

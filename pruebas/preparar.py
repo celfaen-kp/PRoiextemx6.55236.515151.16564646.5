@@ -122,7 +122,9 @@ for origen, destino in (('firmar.html', 'firmar.html'), ('sitio-firma/index.html
                         ('supabase/functions/recordatorio-citas/index.ts', 'recordatorio-citas.ts'),
                         # La versión publicada y el service worker, para comprobar que van a la par (1-12-2026).
                         ('version.json', 'version.json'), ('sw.js', 'sw.js'),
-                        ('sql/etapa133_cierre_automatico_fichajes.sql', 'etapa133.sql')):
+                        ('sql/etapa133_cierre_automatico_fichajes.sql', 'etapa133.sql'),
+                        # El certificado médico de la planilla (4-12-2026): sus permisos se comprueban en el SQL.
+                        ('sql/etapa143_justificantes.sql', 'etapa143.sql')):
     if (BASE / origen).exists():
         (FUERA / destino).write_text((BASE / origen).read_text())
 

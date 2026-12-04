@@ -583,7 +583,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.0'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.1'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -596,6 +596,7 @@ function semilla() {
     cif: '',
     emailCopia: '',
     ausencias: [],
+    justificantes: [],
     festivos: [],
     opts: { gps: true, recordatorio: true, importesOperario: false },
     users: [
@@ -629,7 +630,7 @@ let guardando = null;
 function save() {
   clearTimeout(guardando);
   guardando = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, S, { fichajes: [], obras: [], imputaciones: [], partes: [], ausencias: [], festivos: [] }))); }
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, S, { fichajes: [], obras: [], imputaciones: [], partes: [], ausencias: [], justificantes: [], festivos: [] }))); }
     catch (e) { avisar('No hay espacio en el móvil. Borra algún adjunto antiguo.'); }
   }, 120);
 }
@@ -1144,6 +1145,21 @@ async function sincronizarAusencias() {
     })).filter((a) => a.userId);
     S.festivos = (await Sysefen.db.listarFestivos()) || [];
   } catch (e) { registrarError('sincronizarAusencias', e); /* sigue sin vacaciones */ }
+  await sincronizarJustificantes();
+}
+// Certificados médicos adjuntos a un día (sql/etapa143). El servidor solo devuelve los
+// propios; a Administración, los de todos. Aquí llega la ficha, nunca el archivo.
+const mapJustificanteDeDB = (j) => ({
+  id: j.id, userId: (localPorNombre(nombrePorEmpId[j.empleado_id]) || {}).id, fecha: j.fecha, ruta: j.ruta,
+  nombre: j.nombre || '', esImagen: !!j.es_imagen, bytes: j.bytes || 0,
+  propio: !!j.subido_por && j.subido_por === j.empleado_id,   // lo subió la propia persona (y no Administración por ella)
+  creado: j.creado_en, visto: j.visto_en || null,
+});
+async function sincronizarJustificantes() {
+  try {
+    const filas = await Sysefen.db.listarJustificantes();
+    S.justificantes = (filas || []).map(mapJustificanteDeDB).filter((j) => j.userId);
+  } catch (e) { registrarError('sincronizarJustificantes', e); /* se queda lo que hubiera */ }
 }
 const refrescarDatos = () => esColaborador() ? Promise.all([cargarAvatares()]) : esPresupuestos() ? Promise.all([cargarAvatares(), sincronizarObras(), sincronizarPartes(), sincronizarImputaciones(), sincronizarFases()]) : Promise.all([sincronizarFichajes(), sincronizarObras(), sincronizarImputaciones(), sincronizarPartes(), cargarAvatares(), sincronizarAusencias(), sincronizarPlanMio(), sincronizarFases()]);
 
@@ -1176,6 +1192,43 @@ function insignia(tipo, texto) {
   const [tinta, fondo] = COLOR_AUSENCIA[tipo] || ['var(--t2)', 'rgba(var(--tinta-rgb),.08)'];
   return `<span style="display:inline-block;padding:2px 8px;border-radius:99px;background:${fondo};color:${tinta};font:600 11px var(--sans)">${esc(texto || ETIQ_AUSENCIA[tipo])}</span>`;
 }
+/* Certificado médico (o justificante) de un día de la planilla (Enzo, 4-12-2026: «un + o algo al
+ * lado del día u horas, que puedan adjuntarlo el mismo empleado o desde admin»). Es un dato de
+ * salud: lo ven la propia persona y Administración, nadie más (lo acota el servidor, sql/etapa143). */
+const JUST_BYTES = 10 * 1048576;
+const CLIP_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
+const justificantesDe = (userId, fecha) => (S.justificantes || []).filter((j) => j.userId === userId && j.fecha === fecha);
+// Los que subió la persona y Administración todavía no ha abierto.
+const justPorVer = (userId) => (S.justificantes || []).filter((j) => j.userId === userId && j.propio && !j.visto);
+const puedeJustificar = (userId) => !!V.user && (esAdmin() || userId === V.user.id);
+// Administración borra cualquiera; la persona, lo que subió ella y mientras Administración no lo haya visto.
+const justPuedeBorrar = (j) => esAdmin() || (!!V.user && j.userId === V.user.id && j.propio && !j.visto);
+function justPega(nombre, tipo, bytes) {
+  const esImg = /^image\//.test(tipo || ''), esPdf = tipo === 'application/pdf' || (!tipo && /\.pdf$/i.test(nombre || ''));
+  if (!esImg && !esPdf) return 'Solo se puede adjuntar una foto o un PDF.';
+  if (!bytes) return 'Ese archivo está vacío.';
+  if (!esImg && bytes > JUST_BYTES) return 'Ese PDF pesa más de 10 MB. Prueba con una foto del documento.';
+  return '';
+}
+const mensajeJustificante = (err) => {
+  const m = (err && err.message) || '';
+  if (m === 'FOTO') return 'No se pudo leer esa foto. Prueba a hacerla con la cámara o súbela en PDF.';
+  if (m === 'NO_BORRABLE') return 'Administración ya lo ha visto: ya no se puede borrar desde aquí.';
+  if (/justificantes.*(does not exist|schema cache)|Bucket not found/i.test(m)) return 'Falta ejecutar sql/etapa143_justificantes.sql en Supabase.';
+  if (/mime type|not supported/i.test(m)) return 'Ese tipo de archivo no se admite: sube una foto o un PDF.';
+  if (/exceeded|too large|maximum allowed size/i.test(m)) return 'El archivo pesa demasiado (máximo 10 MB).';
+  if (/row-level security|policy/i.test(m)) return 'No tienes permiso para adjuntar en este día.';
+  return m || 'No se pudo guardar.';
+};
+// La casilla de cada día en la planilla: un «+» si no hay nada, el clip (y cuántos) si lo hay.
+// A Administración le sale en ámbar el que subió la persona y aún no ha abierto.
+function justCeldaHTML(userId, fecha) {
+  const js = justificantesDe(userId, fecha), porVer = esAdmin() && js.some((j) => j.propio && !j.visto);
+  return `<div data-a="justAbrir" data-fecha="${fecha}" title="Certificado médico" style="width:34px;flex:none;text-align:right;cursor:pointer;font:600 12px var(--mono);color:${js.length ? (porVer ? 'var(--ambar-o)' : 'var(--verde)') : 'var(--t3)'}">${js.length
+    ? CLIP_SVG + (js.length > 1 ? js.length : '')
+    : '<span style="display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;border:1px solid var(--l2);border-radius:99px;font:400 15px var(--sans)">+</span>'}</div>`;
+}
+
 // Día de la semana abreviado y si cae en fin de semana.
 const DIAS_SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const diaSemana = (fecha) => DIAS_SEM[new Date(fecha + 'T12:00').getDay()];
@@ -2268,6 +2321,76 @@ A.quitarAusencia = async (userId, fecha) => {
     await sincronizarAusencias();
     toast('Marca quitada'); render();
   } catch (e) { avisar(mensajeAusencia(e)); }
+};
+A.justAbrir = (fecha) => {
+  const deHoja = V.sheet && V.sheet.tipo === 'diaFichajes' ? V.sheet.userId : null;
+  const userId = deHoja || V.planEmp;
+  if (!fecha || !userId || !puedeJustificar(userId)) return;
+  V.sheet = { tipo: 'justificantes', userId, fecha, vuelve: !!deHoja, busy: false, err: '', confirma: null };
+  render();
+};
+// Si se entró desde la hoja del día (Administración), al cerrar se vuelve a ella.
+A.justCerrar = () => {
+  const s = V.sheet;
+  V.sheet = s && s.tipo === 'justificantes' && s.vuelve ? { tipo: 'diaFichajes', userId: s.userId, fecha: s.fecha } : null;
+  render();
+};
+A.justAdjuntar = () => {
+  const s = V.sheet; if (!s || s.tipo !== 'justificantes' || s.busy || !puedeJustificar(s.userId)) return;
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*,application/pdf';
+  inp.onchange = async () => {
+    const file = inp.files && inp.files[0]; if (!file) return;
+    const pega = justPega(file.name, file.type, file.size);
+    if (pega) { s.err = pega; return render(); }
+    if (!navigator.onLine) { s.err = 'Sin conexión: no se ha subido.'; return render(); }
+    const empId = empIdDeUser(s.userId), yoId = empIdDeUser(V.user.id);
+    if (!empId || !yoId) { s.err = 'Empleado no vinculado en Supabase.'; return render(); }
+    s.busy = true; s.err = ''; render();
+    try {
+      const esImg = /^image\//.test(file.type);
+      // La foto se reduce, pero menos que las de obra: aquí hay que poder leer la letra.
+      const data = esImg ? await comprimir(file, 1800, 0.8) : await leerDataURL(file);
+      if (esImg && !/^data:image\/jpeg/.test(data)) throw new Error('FOTO');
+      const base = String(file.name || '').replace(/\.[^.]+$/, '') || (esImg ? 'Foto' : 'Certificado');
+      const fila = await Sysefen.db.subirJustificante(empId, s.fecha, { data, nombre: base + (esImg ? '.jpg' : '.pdf'), esImagen: esImg }, yoId);
+      // El de la propia Administración no tiene a nadie más que lo tenga que ver.
+      if (esAdmin() && empId === yoId && fila && fila.id) { try { await Sysefen.db.marcarJustificanteVisto(fila.id, yoId); } catch (_) {} }
+      await sincronizarJustificantes();
+      s.busy = false; toast('Adjuntado al ' + fechaCorta(s.fecha + 'T12:00')); render();
+    } catch (e) { s.busy = false; s.err = mensajeJustificante(e); render(); }
+  };
+  inp.click();
+};
+A.justVer = async (id) => {
+  const j = (S.justificantes || []).find((x) => x.id === id); if (!j || !puedeJustificar(j.userId)) return;
+  if (!navigator.onLine) { avisar('Sin conexión: no se puede abrir.'); return; }
+  // La pestaña se abre ya, con el toque: si se espera al enlace, el móvil la bloquea.
+  const w = window.open('', '_blank');
+  try {
+    const url = await Sysefen.db.urlJustificante(j.ruta);
+    if (w) w.location.href = url; else window.open(url, '_blank', 'noopener');
+    if (esAdmin() && j.propio && !j.visto) {
+      await Sysefen.db.marcarJustificanteVisto(j.id, empIdDeUser(V.user.id));
+      await sincronizarJustificantes(); render();
+    }
+  } catch (e) { if (w) w.close(); avisar('No se pudo abrir: ' + mensajeJustificante(e)); }
+};
+let justBorrarT;
+A.justBorrar = async (id) => {
+  const s = V.sheet, j = (S.justificantes || []).find((x) => x.id === id);
+  if (!s || s.tipo !== 'justificantes' || !j || !justPuedeBorrar(j)) return;
+  if (s.confirma !== id) {
+    s.confirma = id; render();
+    clearTimeout(justBorrarT);
+    justBorrarT = setTimeout(() => { if (V.sheet === s && s.confirma === id) { s.confirma = null; render(); } }, 3500);
+    return;
+  }
+  s.confirma = null;
+  if (!navigator.onLine) { s.err = 'Sin conexión: no se ha borrado.'; return render(); }
+  try { await Sysefen.db.borrarJustificante(j.id, j.ruta); await sincronizarJustificantes(); s.err = ''; toast('Certificado borrado'); }
+  catch (e) { s.err = mensajeJustificante(e); await sincronizarJustificantes(); }
+  render();
 };
 const mensajeAusencia = (err) => {
   const m = (err && err.message) || '';
@@ -6053,7 +6176,7 @@ function vEmpleados() {
     ${lista.map((u) => `<div class="card row" data-a="abrirEmpleado" data-id="${u.id}" style="margin-bottom:9px;cursor:pointer${u.activo === false ? ';opacity:.6' : ''}">
       ${avatarHTML(u.id, `width:38px;height:38px;font-size:15px;background:${u.rol === 'admin' ? 'var(--ambar);color:#14170f' : u.rol === 'jefe' ? 'var(--verde-c);color:#fff' : 'rgba(var(--tinta-rgb),.08);color:var(--tinta)'}`)}
       <div class="grow"><div style="font:600 15px/1.1 var(--sans)">${esc(u.nombre)}</div>
-      <div class="row g8" style="margin-top:5px"><span class="dot" style="background:${u.activo === false ? 'rgba(var(--tinta-rgb),.25)' : 'var(--verde)'}"></span><div class="lbl">${rolLabel(u.rol)} · ${u.activo === false ? 'Inactivo' : 'Activo'}</div></div></div>
+      <div class="row g8" style="margin-top:5px"><span class="dot" style="background:${u.activo === false ? 'rgba(var(--tinta-rgb),.25)' : 'var(--verde)'}"></span><div class="lbl">${rolLabel(u.rol)} · ${u.activo === false ? 'Inactivo' : 'Activo'}</div></div>${justPorVer(u.id).length ? `<div class="tiny" style="margin-top:6px;color:var(--ambar-o);font-weight:600">${CLIP_SVG} Certificado médico por ver</div>` : ''}</div>
       <div style="font:400 20px/1 var(--sans);color:var(--t3)">›</div>
     </div>`).join('')}
   </div>`;
@@ -6214,6 +6337,9 @@ function vPlanilla() {
   // pero de solo lectura: es su comprobante, no algo que pueda retocar.
   const editable = esAdmin();
   const propia = userId === V.user.id;
+  // El certificado médico de un día lo adjuntan la propia persona y Administración.
+  const adj = puedeJustificar(userId);
+  const porVer = editable ? justPorVer(userId) : [];
   return `<div class="hdr-dark">
     ${propia && !esAdmin()
       ? '<div class="back" data-a="ir" data-v="horas">‹ Horas</div>'
@@ -6230,10 +6356,15 @@ function vPlanilla() {
       <button class="pill grow" data-a="abrirRangoPlanilla" data-m="pdf" style="padding:12px;text-align:center;background:var(--tinta-f);color:#fff">Imprimir PDF</button>
       <button class="pill grow" data-a="abrirRangoPlanilla" data-m="csv" style="padding:12px;text-align:center">Exportar CSV</button>
     </div>
-    ${editable ? '<div class="tiny" style="margin-bottom:10px">Toca cualquier día para corregir sus horas, añadir un fichaje o marcarlo como vacaciones.</div>' : ''}
+    ${porVer.length ? `<div class="card claro" style="margin-bottom:12px;background:var(--ambar);color:var(--tinta)">
+      <div style="font:600 14px var(--sans)">${porVer.length === 1 ? 'Un certificado médico por ver' : porVer.length + ' certificados médicos por ver'}</div>
+      <div class="wrap" style="margin-top:8px">${porVer.map((j) => j.fecha).filter((f, i, l) => l.indexOf(f) === i).sort().map((f) => `<div class="chip" data-a="justAbrir" data-fecha="${f}" style="background:#fff;color:var(--tinta)">${fechaConAnio(f + 'T12:00')}</div>`).join('')}</div>
+    </div>` : ''}
+    ${editable ? '<div class="tiny" style="margin-bottom:10px">Toca cualquier día para corregir sus horas, añadir un fichaje o marcarlo como vacaciones. El <b>+</b> de la derecha adjunta un certificado médico a ese día.</div>'
+      : adj ? '<div class="tiny" style="margin-bottom:10px;line-height:1.5">Toca el <b>+</b> de un día para adjuntar un certificado médico o un justificante (foto o PDF). Solo lo veis tú y Administración.</div>' : ''}
     <div class="card" style="padding:0;overflow:hidden">
       <div class="row" style="padding:9px 12px;background:rgba(var(--tinta-rgb),.04);font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--t2)">
-        <div style="width:58px">Día</div><div class="grow">Entrada / Salida</div><div style="width:52px;text-align:right">Horas</div>
+        <div style="width:58px">Día</div><div class="grow">Entrada / Salida</div><div style="width:52px;text-align:right">Horas</div>${adj ? '<div style="width:34px;flex:none"></div>' : ''}${editable ? '<div style="width:14px;flex:none"></div>' : ''}
       </div>
       ${pl.dias.map((x) => `<div class="row" ${editable ? `data-a="planDia" data-fecha="${x.fecha}"` : ''} style="padding:9px 12px;border-top:1px solid var(--l1)${editable ? ';cursor:pointer' : ''}">
         <div style="width:58px;font:500 13px var(--mono);${finde(x.fecha) ? 'opacity:.5' : ''}">${String(x.dd).padStart(2, '0')} <span style="font:400 11px var(--sans);color:var(--t3)">${diaSemana(x.fecha)}</span></div>
@@ -6241,7 +6372,8 @@ function vPlanilla() {
           ? hhmm(x.entrada) + ' – ' + (x.salida ? hhmm(x.salida) : '—') + (x.auto ? ' <span style="font-size:11px;color:var(--ambar-o)">automática</span>' : '') + (x.ausencia ? ' ' + insignia(x.ausencia) : '')
           : (x.ausencia ? insignia(x.ausencia, x.estado) : `<span style="color:var(--t3)">${x.estado}</span>`)}</div>
         <div style="width:52px;text-align:right;font:500 13px var(--mono)">${x.min != null ? horasLargas(x.min) : (x.estado === 'En curso' ? '…' : '—')}</div>
-        ${editable ? '<div style="width:14px;text-align:right;font:400 15px var(--sans);color:var(--t3)">›</div>' : ''}
+        ${adj ? justCeldaHTML(userId, x.fecha) : ''}
+        ${editable ? '<div style="width:14px;flex:none;text-align:right;font:400 15px var(--sans);color:var(--t3)">›</div>' : ''}
       </div>`).join('')}
     </div>
     <div class="card" style="margin-top:12px">
@@ -16850,7 +16982,31 @@ function sheet() {
           `<div class="chip" data-a="marcarAusencia" data-id="${s.userId}" data-fecha="${s.fecha}" data-t="${t}">${ETIQ_AUSENCIA[t]}</div>`).join('')}
           ${au && au.comun ? '' : `<div class="chip" data-a="ponerFestivo" data-fecha="${s.fecha}">Festivo (todo el equipo)</div>`}</div>`);
       })()}
+      ${(() => { const nj = justificantesDe(s.userId, s.fecha).length; return `<div class="card row" data-a="justAbrir" data-fecha="${s.fecha}" style="margin-top:14px;padding:11px 13px;cursor:pointer">
+        <div class="grow"><div style="font:500 14px var(--sans)">${CLIP_SVG} Certificado médico</div>
+        <div class="tiny" style="margin-top:3px">${nj ? (nj === 1 ? 'Hay uno adjunto a este día.' : 'Hay ' + nj + ' adjuntos a este día.') : 'Nada adjunto. Toca para añadirlo.'}</div></div>
+        <div style="font:400 20px/1 var(--sans);color:var(--t3)">›</div>
+      </div>`; })()}
       <button class="btn btn-gris" data-a="cerrarSheet" style="border-radius:99px;margin-top:14px;opacity:.7">Cerrar</button>
+    </div></div>`;
+  }
+  if (s.tipo === 'justificantes') {
+    const u = userById(s.userId), mio = s.userId === V.user.id, js = justificantesDe(s.userId, s.fecha);
+    return `<div class="sheet"><div>
+      <div style="font:600 23px/1.15 var(--cond)">Certificado médico</div>
+      <div class="sub" style="margin-top:4px">${mio ? '' : esc(u.nombre) + ' · '}${fechaLarga(s.fecha)}</div>
+      <div class="col g8" style="margin-top:16px;max-height:260px;overflow-y:auto">
+        ${js.length ? js.map((j) => `<div class="card row g8" style="padding:11px 13px;flex-wrap:wrap">
+          <div style="flex:1 1 100%;min-width:0"><div style="font:500 14px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.nombre || (j.esImagen ? 'Foto' : 'Documento'))}</div>
+          <div class="tiny" style="margin-top:3px;line-height:1.45">${j.propio ? (mio ? 'Lo subiste tú' : 'Lo subió ' + esc(u.nombre)) : 'Lo subió Administración'} · ${fechaCorta(j.creado)} · ${pesoTxt(j.bytes)}${j.propio && !(mio && esAdmin()) ? (j.visto ? ' · visto por Administración' : ' · <span style="color:var(--ambar-o)">' + (esAdmin() ? 'sin abrir todavía' : 'Administración aún no lo ha visto') + '</span>') : ''}</div></div>
+          <div class="grow"></div><button class="pill" data-a="justVer" data-id="${j.id}">Ver</button>
+          ${justPuedeBorrar(j) ? `<button class="pill pill-rojo" data-a="justBorrar" data-id="${j.id}">${s.confirma === j.id ? '¿Seguro?' : 'Borrar'}</button>` : ''}
+        </div>`).join('') : '<div class="tiny">No hay nada adjunto a este día.</div>'}
+      </div>
+      <button class="btn btn-gris" data-a="justAdjuntar" style="border-radius:14px;margin-top:14px${s.busy ? ';opacity:.6' : ''}">${s.busy ? 'Subiendo…' : '+ Adjuntar foto o PDF'}</button>
+      <div class="tiny" style="margin-top:10px;line-height:1.5">${mio ? 'Solo lo veis tú y Administración.' : 'Solo lo ven ' + esc(u.nombre) + ' y Administración.'}${esAdmin() ? '' : ' Lo puedes borrar mientras Administración no lo haya abierto.'}</div>
+      ${s.err ? `<div class="tiny" style="margin-top:8px;color:var(--rojo)">${esc(s.err)}</div>` : ''}
+      <button class="btn btn-gris" data-a="justCerrar" style="border-radius:99px;margin-top:14px;opacity:.7">Cerrar</button>
     </div></div>`;
   }
   if (s.tipo === 'altaFichaje') {
@@ -18250,6 +18406,11 @@ document.addEventListener('click', (e) => {
   if (a === 'adminConfirmarFichaje') return A.adminConfirmarFichaje();
   if (a === 'abrirCorregirFichaje') { e.stopPropagation(); return A.abrirCorregirFichaje(d.id); }
   if (a === 'planDia') return A.planDia(d.fecha);
+  if (a === 'justAbrir') { e.stopPropagation(); return A.justAbrir(d.fecha); }
+  if (a === 'justCerrar') return A.justCerrar();
+  if (a === 'justAdjuntar') return A.justAdjuntar();
+  if (a === 'justVer') { e.stopPropagation(); return A.justVer(d.id); }
+  if (a === 'justBorrar') { e.stopPropagation(); return A.justBorrar(d.id); }
   if (a === 'altaFichaje') return A.altaFichaje(d.id, d.fecha);
   if (a === 'marcarAusencia') return A.marcarAusencia(d.id, d.fecha, d.t);
   if (a === 'quitarAusencia') return A.quitarAusencia(d.id, d.fecha);
