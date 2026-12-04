@@ -81,6 +81,32 @@ const esFroniusVerto = (kw, wp) => ES_INV('fronius-verto-' + kw.toFixed(1), 'Fro
   mppt: kw >= 25 ? [ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50), ES_MPPT(2, 28, 50)] : [ES_MPPT(2, 28, 50), ES_MPPT(1, 28, 50), ES_MPPT(1, 28, 50)],
   fuente: ES_F + (kw >= 25 ? '42,0426,0490' : '42,0426,0531') + ' (rev. 019, 1-12-2026)' });
 
+// Huawei SUN2000: fichas técnicas de solar.huawei.com («Technical Specification», apartado de entrada FV, página 2).
+// Sin `isc_factor`: la ficha da «Max. short-circuit current» a secas y se compara con la corriente de cortocircuito del
+// panel en caliente. Solo las fichas del MC0 dicen «per MPPT»; en las demás se lee igual. Donde la ficha da las entradas
+// totales y no por seguidor (LC0, MB0, MC0), van repartidas a partes iguales. La potencia FV máxima es la recomendada
+// de la ficha (el MC0 no la da).
+const ES_H = 'Huawei, ficha técnica ';
+const esHuawei = (modelo, kw, fases, hibrido, o) => ES_INV('huawei-sun2000-' + modelo.toLowerCase().replace(/[^a-z0-9.]+/g, '-'), 'Huawei SUN2000-' + modelo, 'huawei', kw, fases, hibrido,
+  Object.assign({ refs: ['FV-HUAWEI-SUN2000-' + modelo.toUpperCase().replace(/[^A-Z0-9.]+/g, '-')] }, o));
+// Monofásicos LB0 (2 seguidores, una entrada cada uno) y LC0 (3 seguidores): 600 V, 40-560 V, arranque a 50 V, 16 A y 20 A de cortocircuito.
+const esHuaweiL = (modelo, kw, wp, seguidores, fuente) => esHuawei(modelo, kw, 1, true, { vdc_max: 600, v_mpp_min: 40, v_mpp_max: 560, v_arranque: 50, wp_max: wp,
+  mppt: new Array(seguidores).fill(0).map(() => ES_MPPT(1, 16, 20)), fuente: ES_H + fuente });
+// Trifásicos MAP0: 1.100 V, 160-1.000 V, 2 seguidores de una entrada, 16 A y 22 A de cortocircuito.
+const esHuaweiMAP0 = (kw, wp) => esHuawei(kw + 'K-MAP0', kw, 3, true, { vdc_max: 1100, v_mpp_min: 160, v_mpp_max: 1000, v_arranque: 160, wp_max: wp,
+  mppt: [ES_MPPT(1, 16, 22), ES_MPPT(1, 16, 22)], fuente: ES_H + 'SUN2000-5/6/8/10/12K-MAP0 (02-202406)' });
+// Trifásicos MB0: 1.100 V, 200-1.000 V, 2 seguidores de dos entradas; 30 A con dos strings (20 A con uno solo) y 40 A de cortocircuito.
+const esHuaweiMB0 = (kw, wp) => esHuawei(kw + 'K-MB0', kw, 3, true, { vdc_max: 1100, v_mpp_min: 200, v_mpp_max: 1000, v_arranque: 200, wp_max: wp,
+  mppt: [ES_MPPT(2, 30, 40), ES_MPPT(2, 30, 40)], fuente: ES_H + 'SUN2000-12/15/17/20/25K-MB0 (01-202504)' });
+// Trifásicos M1 «High Current Version»: 1.100 V, 140-980 V, arranque a 200 V, 2 seguidores de una entrada, 13,5 A y 19,5 A de cortocircuito.
+const esHuaweiM1 = (kw, wp) => esHuawei(kw + 'KTL-M1', kw, 3, true, { vdc_max: 1100, v_mpp_min: 140, v_mpp_max: 980, v_arranque: 200, wp_max: wp,
+  refs: ['FV-HUAWEI-SUN2000-' + kw + 'KTL-M1-HIGH-CURRENT-VERSION'], mppt: [ES_MPPT(1, 13.5, 19.5), ES_MPPT(1, 13.5, 19.5)], fuente: ES_H + 'SUN2000-3/4/5/6/8/10KTL-M1 High Current Version (01-202411)' });
+// Trifásicos MC0 (sin batería): 1.100 V, 180-1.000 V, 4 seguidores de dos entradas. 30 y 40 kW: 27 A y 40 A por seguidor;
+// 50 kW: 30/33/33/30 A y 40/44/44/40 A. Las fichas no llevan versión ni fecha.
+const esHuaweiMC0 = (kw) => esHuawei(kw + 'K-MC0', kw, 3, false, { vdc_max: 1100, v_mpp_min: 180, v_mpp_max: 1000, v_arranque: 180, wp_max: null,
+  mppt: kw >= 50 ? [ES_MPPT(2, 30, 40), ES_MPPT(2, 33, 44), ES_MPPT(2, 33, 44), ES_MPPT(2, 30, 40)] : [ES_MPPT(2, 27, 40), ES_MPPT(2, 27, 40), ES_MPPT(2, 27, 40), ES_MPPT(2, 27, 40)],
+  fuente: ES_H + (kw >= 50 ? 'SUN2000-50K-MC0' : 'SUN2000-30/40K-MC0') + ' (sin versión en la ficha)' });
+
 const INVERSORES_ESTUDIO = [
   esFroniusPrimoSC(3.0, 4500), esFroniusPrimoSC(3.6, 5600), esFroniusPrimoSC(4.0, 6000), esFroniusPrimoSC(4.6, 6900), esFroniusPrimoSC(5.0, 7500), esFroniusPrimoSC(6.0, 9000),
   esFroniusPrimo(3.6, 5520, 530, ['FV-FRONIUS-PRIMO-GEN24-3.6-PLUS']),
@@ -91,7 +117,13 @@ const INVERSORES_ESTUDIO = [
   esFroniusSymoSC(3.0, 4500), esFroniusSymoSC(4.0, 6000), esFroniusSymoSC(5.0, 7500), esFroniusSymoSC(6.0, 9000), esFroniusSymoSC(8.0, 12000), esFroniusSymoSC(10.0, 15000), esFroniusSymoSC(12.0, 18000),
   esFroniusVerto(15.0, 22500), esFroniusVerto(17.5, 26250), esFroniusVerto(20.0, 30000), esFroniusVerto(27.0, 40500), esFroniusVerto(30.0, 45000), esFroniusVerto(33.3, 50000),
   esFroniusVertoPlus(15.0, 22500), esFroniusVertoPlus(17.5, 26250), esFroniusVertoPlus(20.0, 30000), esFroniusVertoPlus(25.0, 37500), esFroniusVertoPlus(30.0, 45000), esFroniusVertoPlus(33.3, 50000),
-  //HUAWEI//
+  esHuaweiL('3K-LB0', 3, 4500, 2, 'SUN2000-3/3.68/4/4.6/5/6K-LB0 (01-202502)'), esHuaweiL('3.68K-LB0', 3.68, 5520, 2, 'SUN2000-3/3.68/4/4.6/5/6K-LB0 (01-202502)'), esHuaweiL('4K-LB0', 4, 6000, 2, 'SUN2000-3/3.68/4/4.6/5/6K-LB0 (01-202502)'),
+  esHuaweiL('4.6K-LB0', 4.6, 6900, 2, 'SUN2000-3/3.68/4/4.6/5/6K-LB0 (01-202502)'), esHuaweiL('5K-LB0', 5, 7500, 2, 'SUN2000-3/3.68/4/4.6/5/6K-LB0 (01-202502)'), esHuaweiL('6K-LB0', 6, 9000, 2, 'SUN2000-3/3.68/4/4.6/5/6K-LB0 (01-202502)'),
+  esHuaweiL('8K-LC0', 8, 12000, 3, 'SUN2000-8/10K-LC0 (01-202504)'), esHuaweiL('10K-LC0', 10, 15000, 3, 'SUN2000-8/10K-LC0 (01-202504)'),
+  esHuaweiMAP0(5, 9000), esHuaweiMAP0(6, 11000), esHuaweiMAP0(8, 14600), esHuaweiMAP0(10, 18000), esHuaweiMAP0(12, 22000),
+  esHuaweiMB0(12, 18000), esHuaweiMB0(15, 22500), esHuaweiMB0(17, 22500), esHuaweiMB0(20, 30000), esHuaweiMB0(25, 37500),
+  esHuaweiM1(3, 4500), esHuaweiM1(8, 12000), esHuaweiM1(10, 15000),
+  esHuaweiMC0(30), esHuaweiMC0(40), esHuaweiMC0(50),
 ];
 
 /** Las tensiones y corrientes del panel en frío y en caliente. La de máxima potencia se corrige con el coeficiente de potencia (la ficha no da otro). */
@@ -117,8 +149,10 @@ function esLimites(p, inv, t) {
 }
 
 /* Lo mejor que se puede hacer con `n` paneles iguales en una lista de seguidores (cada uno con su tope de strings en
- * paralelo): los más paneles conectados, con los menos strings, mejor uno por seguidor que dos en paralelo, y parejos. */
-function esMejorGrupo(n, paralelos, smin, smax) {
+ * paralelo): los más paneles conectados, con los menos strings, mejor uno por seguidor que dos en paralelo, y parejos.
+ * `sinRecorte[k]` (opcional): cuántos strings en paralelo aguanta el seguidor k sin recortar corriente; a igualdad
+ * de lo demás, los que van en paralelo se llevan al seguidor que no recorta. */
+function esMejorGrupo(n, paralelos, smin, smax, sinRecorte) {
   let dp = new Array(n + 1).fill(null);
   dp[0] = { coste: 0, elec: [] };
   paralelos.forEach((par, k) => {
@@ -129,7 +163,7 @@ function esMejorGrupo(n, paralelos, smin, smax) {
         for (let L = smin; L <= smax; L++) {
           const c2 = c + p * L;
           if (c2 > n) break;
-          const coste = dp[c].coste + p * 1000 + (p - 1) * 10 + p * L * L * 0.0001;
+          const coste = dp[c].coste + p * 1000 + (p - 1) * 10 + (sinRecorte && p > sinRecorte[k] ? 5 : 0) + p * L * L * 0.0001;
           if (!sig[c2] || coste < sig[c2].coste - 1e-9) sig[c2] = { coste, elec: dp[c].elec.concat([{ k, p, L }]) };
         }
       }
@@ -161,7 +195,8 @@ function esReparto(grupos, panel, inv, t) {
   const memo = {};
   const mejorDe = (gi, lista) => {
     const clave = gi + ':' + lista.map((i) => clase[i]).join(',');
-    if (!memo[clave]) memo[clave] = esMejorGrupo(G[gi].n, lista.map((i) => lim.mppt[i].paralelo), lim.serie_min, lim.serie_max);
+    if (!memo[clave]) memo[clave] = esMejorGrupo(G[gi].n, lista.map((i) => lim.mppt[i].paralelo), lim.serie_min, lim.serie_max,
+      lista.map((i) => (lim.mppt[i].idc_max ? Math.floor(lim.mppt[i].idc_max / panel.impp + 1e-9) : Infinity)));
     return memo[clave];
   };
   let mejor = null;

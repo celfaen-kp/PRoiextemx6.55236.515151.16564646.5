@@ -583,7 +583,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '35.9'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.0'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -16366,6 +16366,7 @@ A.es = async (a, d) => {
   const E = esEstado(), D = E.d, f = esFaldonSel();
   if (a === 'es_nuevo') return esAbrirDatos(null);
   if (a === 'es_todos') { E.verTodos = !E.verTodos; return esRefrescarLado(); }
+  if (a === 'es_marca') { E.marca = d.m || ''; return esRefrescarLado(); }
   if (a === 'es_abrir') {
     try { esAbrirDatos(await visitasDB.leerEstudio(d.id)); } catch (e) { avisar('No se pudo abrir el estudio: ' + (e.message || e)); }
     return;
@@ -16591,17 +16592,22 @@ function esResultadoHTML() {
   }
   (r.avisos || []).forEach((a) => { h += esAviso(esc(a)); });
   h += `<div class="lbl" style="margin-top:18px">Inversor</div>`;
-  const cand = r.candidatos || [];
+  // Con más de una marca en la lista, se puede mirar una sola (no cambia el cálculo: solo lo que se enseña).
+  const todos = r.candidatos || [], marcas = todos.map((c) => c.marca).filter((m, i, l) => m && l.indexOf(m) === i);
+  const marca = marcas.includes(E.marca) ? E.marca : '', cand = marca ? todos.filter((c) => c.marca === marca) : todos;
+  if (marcas.length > 1) h += `<div class="row g8" style="margin-top:8px;flex-wrap:wrap">${[['', 'Todas las marcas']].concat(marcas.map((m) => [m, nombreMarcaFV(m)])).map(([m, t]) => `<span class="chip${marca === m ? ' on' : ''}" data-a="es_marca" data-m="${esc(m)}" style="padding:8px 11px;font-size:12px">${esc(t)}</span>`).join('')}</div>`;
   if (!cand.length) h += '<div class="tiny" style="margin-top:8px">No hay inversores cargados para esas fases.</div>';
   // Solo los que encajan del todo; el resto, detrás de «Ver todos» (o a la vista si no encaja ninguno, o si el elegido es de esos).
-  const buenos = cand.filter((c) => c.ok && !c.supera), elegidoFuera = D.inversor && !buenos.some((c) => c.clave === D.inversor);
+  // «Le sobra inversor»: entran todos, pero el inversor tiene más del doble de potencia que los paneles; tampoco se enseña de entrada.
+  const sobra = (c) => c.ok && !c.supera && c.ratio != null && c.ratio < 0.5;
+  const buenos = cand.filter((c) => c.ok && !c.supera && !sobra(c)), elegidoFuera = cand.some((c) => c.clave === D.inversor) && !buenos.some((c) => c.clave === D.inversor);
   const lista = E.verTodos || !buenos.length || elegidoFuera ? cand : buenos;
   if (cand.length) h += `<div class="card" style="margin-top:8px;padding:4px 0;max-height:250px;overflow-y:auto">${lista.map((c, i) => `<div data-a="es_inversor" data-c="${esc(c.clave)}" style="padding:9px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--l1);' : ''}${D.inversor === c.clave ? 'background:var(--verde-cl2)' : ''}">
-      <div class="row g8"><b style="flex:1;min-width:0;font-size:13px">${esc(c.nombre)}</b><span class="tiny" style="flex:none;${c.ok && !c.supera ? '' : 'color:var(--rojo)'}">${!c.ok ? 'quedan ' + c.sobran + ' fuera' : c.supera ? 'pasa de su potencia FV' : 'entran todos'}</span></div>
+      <div class="row g8"><b style="flex:1;min-width:0;font-size:13px">${esc(c.nombre)}</b><span class="tiny" style="flex:none;${c.ok && !c.supera ? '' : 'color:var(--rojo)'}">${!c.ok ? 'quedan ' + c.sobran + ' fuera' : c.supera ? 'pasa de su potencia FV' : sobra(c) ? 'le sobra inversor' : 'entran todos'}</span></div>
       <div class="tiny" style="margin-top:3px">${esCifra(c.kw, c.kw % 1 ? 1 : 0)} kW · ${c.fases === 3 ? 'trifásico' : 'monofásico'} · ${c.seguidores} ${c.seguidores === 1 ? 'seguidor' : 'seguidores'}${c.ok ? ' · ' + c.n_strings + (c.n_strings === 1 ? ' string' : ' strings') : ''} · paneles / inversor ${c.ratio == null ? '—' : esCifra(c.ratio, 2)}${c.ok && c.avisos ? ' · con avisos' : ''}</div>
     </div>`).join('')}</div>`;
-  if (cand.length && buenos.length && buenos.length < cand.length && !elegidoFuera) h += `<div class="tiny" data-a="es_todos" style="margin-top:8px;cursor:pointer;text-decoration:underline">${E.verTodos ? 'Ver solo los que encajan' : 'Ver también los ' + (cand.length - buenos.length) + ' que no encajan'}</div>`;
-  if (cand.length && !buenos.length) h += '<div class="tiny" style="margin-top:8px;line-height:1.5">Ningún inversor de la lista encaja del todo con estos paneles: reparte el tejado en dos estudios o quita paneles.</div>';
+  if (cand.length && buenos.length && buenos.length < cand.length && !elegidoFuera) h += `<div class="tiny" data-a="es_todos" style="margin-top:8px;cursor:pointer;text-decoration:underline">${E.verTodos ? 'Ver solo los que encajan' : 'Ver también los ' + (cand.length - buenos.length) + ' que no encajan o son demasiado grandes'}</div>`;
+  if (cand.length && !buenos.length) h += `<div class="tiny" style="margin-top:8px;line-height:1.5">${cand.some(sobra) ? 'Con tan pocos paneles, a los inversores de la lista les sobra potencia.' : 'Ningún inversor de la lista encaja del todo con estos paneles: reparte el tejado en dos estudios o quita paneles.'}</div>`;
   if (rep && inv) {
     h += `<div class="lbl" style="margin-top:18px">Strings en ${esc(inv.nombre)}</div>
       <table class="es-tabla"><tr><th>Seguidor</th><th>Strings</th><th>V vacío, frío</th><th>V máx. pot.</th><th>A</th></tr>
