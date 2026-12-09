@@ -174,7 +174,8 @@ export function pasilloEntreFilas(lat, alto) {
  *   pol       [[x, y]…] en metros
  *   o         { azimut, inclinacion, tipo: 'inclinada' | 'plana', largo, ancho, orientacion: 'vertical' | 'horizontal',
  *               margen, sep_col, sep_fila, obstaculos: [[[x, y]…]…], margen_obst, quitados: [[x, y]…],
- *               sueltos: [[x, y]…] (los centros de los paneles movidos a mano) }
+ *               sueltos: [[x, y]…] (los centros de los paneles movidos o puestos a mano),
+ *               manual: true si en ese faldón todos los paneles se ponen a mano (la rejilla no pone ninguno) }
  * Devuelve { paneles: [{ fila, col, esquinas: [[x, y]×4], centro: [x, y], quitado, suelto (su número, si es uno movido),
  *            nocabe }], n, filas, columnas, huella, marco (lo que hace falta para mover un panel: sitioDeSuelto),
  *            huecos (cuántos sitios de la rejilla están vacíos a mano) }.
@@ -223,6 +224,8 @@ export function colocarPaneles(pol, o) {
     if (r.length >= mejor.length) { mejor = r; if (eje) mv += d; else mu += d; }
   };
   centrar(0); centrar(1);
+  // «A mano» (o.manual): la rejilla no pone ninguno; solo sirve de guía para que los que se pongan queden alineados.
+  if (o.manual) mejor = [];
 
   // Los paneles movidos a mano («sueltos»): cada uno donde se dejó, con el giro del faldón. Mandan sobre la rejilla: el de
   // la rejilla que se les eche encima no se pone. El que ya no cabe (se cambió el tejado o un margen) se enseña, pero no cuenta.
@@ -247,6 +250,7 @@ export function colocarPaneles(pol, o) {
     fila: Math.round((x.b - mv) / h.pasoV), col: Math.round((x.a - mu) / h.pasoU), quitado: !x.cabe, suelto: x.k, nocabe: !x.cabe,
   })));
   const puestos = paneles.filter((p) => !p.quitado), validos = paneles.filter((p) => !p.nocabe), base = validos.length ? validos : paneles;
+  if (!paneles.length) return { paneles, n: 0, filas: 0, columnas: 0, huella: h, marco, huecos };
   const f0 = Math.min.apply(null, base.map((p) => p.fila)), c0 = Math.min.apply(null, base.map((p) => p.col));
   paneles.forEach((p) => { p.fila -= f0; p.col -= c0; });
   const filas = Math.max.apply(null, base.map((p) => p.fila)) + 1, columnas = Math.max.apply(null, base.map((p) => p.col)) + 1;
@@ -283,20 +287,92 @@ export function sitioDeSuelto(c, centro, menos, iman) {
 }
 
 /**
- * Lo que queda apuntado en el faldón al soltar el panel `i` (de c.paneles) con el centro en `centro` (metros del faldón).
- * Devuelve { quitados, sueltos } en [lat, lng], como se guardan. El hueco que deja en la rejilla queda como «quitado»
- * (si no, la rejilla lo volvería a llenar y saldría un panel de más); y si se suelta justo en un hueco de la rejilla,
- * no queda suelto: ese hueco vuelve a estar puesto.
+ * Lo que queda apuntado en el faldón al poner un panel más con el centro en `centro` (metros del faldón): { quitados, sueltos }
+ * en [lat, lng], como se guardan. Si cae justo en un hueco vacío de la rejilla, ese hueco vuelve a estar puesto; si no, queda suelto.
+ * `tambien`: un panel de la rejilla que también vale como hueco (el que se está moviendo, que acaba de dejar el suyo).
+ */
+export function ponerPanel(f, c, centro, tambien) {
+  const quitados = ((f && f.quitados) || []).slice(), sueltos = ((f && f.sueltos) || []).slice();
+  if (!c || !c.origen || !c.huella) return { quitados, sueltos };
+  const tol = Math.min(c.huella.fu, c.huella.fv) * 0.45;
+  const hueco = c.paneles.find((x) => x.suelto == null && (x.quitado || x === tambien) && Math.hypot(x.centro[0] - centro[0], x.centro[1] - centro[1]) < 0.02);
+  if (!hueco) { sueltos.push(aGeo(centro, c.origen)); return { quitados, sueltos }; }
+  return { quitados: quitados.filter((q) => { const l = aLocal(q, c.origen); return Math.hypot(l[0] - hueco.centro[0], l[1] - hueco.centro[1]) >= tol; }), sueltos };
+}
+/**
+ * Lo que queda apuntado al soltar el panel `i` (de c.paneles) con el centro en `centro`. El hueco que deja en la rejilla
+ * queda como «quitado» (si no, la rejilla lo volvería a llenar y saldría un panel de más).
  */
 export function moverPanel(f, c, i, centro) {
   const quitados = ((f && f.quitados) || []).slice(), sueltos = ((f && f.sueltos) || []).slice(), p = c && c.paneles[i];
   if (!p || !c.origen || !c.huella) return { quitados, sueltos };
-  const geo = (xy) => aGeo(xy, c.origen), tol = Math.min(c.huella.fu, c.huella.fv) * 0.45;
-  if (p.suelto != null) sueltos.splice(p.suelto, 1); else quitados.push(geo(p.centro));
-  const hueco = c.paneles.find((x) => x.suelto == null && (x.quitado || x === p) && Math.hypot(x.centro[0] - centro[0], x.centro[1] - centro[1]) < 0.02);
-  if (!hueco) { sueltos.push(geo(centro)); return { quitados, sueltos }; }
-  return { quitados: quitados.filter((q) => { const l = aLocal(q, c.origen); return Math.hypot(l[0] - hueco.centro[0], l[1] - hueco.centro[1]) >= tol; }), sueltos };
+  if (p.suelto != null) sueltos.splice(p.suelto, 1); else quitados.push(aGeo(p.centro, c.origen));
+  return ponerPanel({ quitados, sueltos }, c, centro, p);
 }
+
+/* ---------------------------------------------------------------------------
+ * Las medidas del tejado, a mano (Enzo, 9-12-2026: «poder modificar manualmente
+ * las medidas»). Un faldón de cuatro esquinas a escuadra es un rectángulo: se
+ * puede escribir lo que mide el alero y el fondo. Cualquier faldón se puede girar
+ * y mover entero, con sus obstáculos y sus paneles puestos a mano.
+ * ------------------------------------------------------------------------- */
+export const MEDIDA_MIN = 0.5;   // metros: lo que se admite al escribir una medida
+export const MEDIDA_MAX = 300;
+/** Si el polígono ([[x, y]…] en metros) es un rectángulo, lo que miden el alero (el lado `alero`) y el fondo. Si no, null. */
+export function medidasRect(pol, alero) {
+  if (!pol || pol.length !== 4) return null;
+  const lado = (i) => { const a = pol[i % 4], b = pol[(i + 1) % 4]; return [b[0] - a[0], b[1] - a[1]]; };
+  for (let i = 0; i < 4; i++) {
+    const a = lado(i), b = lado(i + 1), la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
+    if (la < 0.05 || lb < 0.05 || Math.abs(a[0] * b[0] + a[1] * b[1]) / (la * lb) > 0.035) return null;   // a escuadra con 2° de manga
+  }
+  const i = ((Number(alero) || 0) % 4 + 4) % 4, a = lado(i), b = lado(i + 1);
+  return { largo: Math.hypot(a[0], a[1]), fondo: Math.hypot(b[0], b[1]) };
+}
+/** Un rectángulo de `largo` (alero) × `fondo` (en planta) centrado en el origen y mirando a `azimut`: el lado 0 es el alero. */
+export function rectangulo(largo, fondo, azimut) {
+  const e = ejesDeAzimut(azimut), L = largo / 2, F = fondo / 2;
+  return [[-L, -F], [L, -F], [L, F], [-L, F]].map((q) => esXY(q, e));
+}
+const esMedida = (v) => Math.max(MEDIDA_MIN, Math.min(MEDIDA_MAX, Number(v) || 0));
+/**
+ * Los puntos ([lat, lng]) de un faldón rectangular con otras medidas. El alero se queda en su línea y con su punto medio
+ * donde estaba: al cambiar el largo crece por los dos lados; al cambiar el fondo, hacia la cumbrera. null si no es rectángulo.
+ */
+export function cambiarMedidas(f, largo, fondo) {
+  const puntos = (f && f.puntos) || [];
+  if (puntos.length !== 4) return null;
+  const o = centroDe(puntos), pol = puntos.map((p) => aLocal(p, o)), i = ((Number(f.alero) || 0) % 4 + 4) % 4;
+  if (!medidasRect(pol, i)) return null;
+  const a = pol[i], b = pol[(i + 1) % 4], c = pol[(i + 2) % 4], lu = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const u = [(b[0] - a[0]) / lu, (b[1] - a[1]) / lu], lado = (c[0] - b[0]) * -u[1] + (c[1] - b[1]) * u[0] >= 0 ? 1 : -1, w = [-u[1] * lado, u[0] * lado];
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = esMedida(largo) / 2, F = esMedida(fondo);
+  const n = pol.slice();
+  n[i] = [m[0] - L * u[0], m[1] - L * u[1]]; n[(i + 1) % 4] = [m[0] + L * u[0], m[1] + L * u[1]];
+  n[(i + 2) % 4] = [n[(i + 1) % 4][0] + F * w[0], n[(i + 1) % 4][1] + F * w[1]]; n[(i + 3) % 4] = [n[i][0] + F * w[0], n[i][1] + F * w[1]];
+  return n.map((p) => aGeo(p, o));
+}
+/** El rectángulo que envuelve al faldón, alineado con su alero: { puntos ([lat, lng]), alero: 0 }. Para pasar a medidas un faldón dibujado a mano. */
+export function hacerRectangulo(f) {
+  const puntos = (f && f.puntos) || [];
+  if (puntos.length < 3) return null;
+  const o = centroDe(puntos), pol = puntos.map((p) => aLocal(p, o)), n = pol.length, i = ((Number(f.alero) || 0) % n + n) % n;
+  const e = ejesDeAzimut(azimutDeAlero(pol, i)), P = pol.map((p) => esUV(p, e));
+  const u1 = Math.min.apply(null, P.map((p) => p[0])), u2 = Math.max.apply(null, P.map((p) => p[0])), v1 = Math.min.apply(null, P.map((p) => p[1])), v2 = Math.max.apply(null, P.map((p) => p[1]));
+  return { puntos: [[u1, v1], [u2, v1], [u2, v2], [u1, v2]].map((q) => aGeo(esXY(q, e), o)), alero: 0 };
+}
+/** Lo que se mueve con el faldón: sus puntos, sus obstáculos y los paneles quitados y puestos a mano. `mover` recibe y devuelve [lat, lng]. */
+function esConTodo(f, mover) {
+  const lista = (l) => (l || []).map(mover);
+  return { puntos: lista(f.puntos), obstaculos: (f.obstaculos || []).map(lista), quitados: lista(f.quitados), sueltos: lista(f.sueltos) };
+}
+/** El faldón entero girado `grados` alrededor de su centro, en el sentido del azimut (positivo: hacia el oeste, como las agujas del reloj visto desde arriba). */
+export function girarFaldon(f, grados) {
+  const o = centroDe((f && f.puntos) || []), t = (Number(grados) || 0) * ES_RAD, cos = Math.cos(t), sen = Math.sin(t);
+  return esConTodo(f || {}, (p) => { const q = aLocal(p, o); return aGeo([q[0] * cos + q[1] * sen, -q[0] * sen + q[1] * cos], o); });
+}
+/** El faldón entero desplazado `dLat`, `dLng` grados. */
+export function trasladarFaldon(f, dLat, dLng) { return esConTodo(f || {}, (p) => [p[0] + (Number(dLat) || 0), p[1] + (Number(dLng) || 0)]); }
 
 /**
  * El orden en que se cablean los paneles: en serpiente, fila a fila, para que el final de una fila quede junto al
@@ -335,7 +411,7 @@ export function calcularFaldon(f, panel) {
     orientacion: f.orientacion, margen: f.margen, sep_col: f.sep_col, sep_fila: f.sep_fila,
     obstaculos: (f.obstaculos || []).map((ob) => ob.map((p) => aLocal(p, origen))), margen_obst: f.margen_obst,
     quitados: (f.quitados || []).map((p) => aLocal(p, origen)),
-    sueltos: (f.sueltos || []).map((p) => aLocal(p, origen)),
+    sueltos: (f.sueltos || []).map((p) => aLocal(p, origen)), manual: !!f.manual,
   });
   const area = areaPoligono(pol);
   return Object.assign(r, {
@@ -493,7 +569,8 @@ export function cargarLibrerias() {
     estilo.textContent = '.es-cota{background:rgba(20,23,15,.78);color:#fff;border:0;box-shadow:none;font:600 11px/1 system-ui,sans-serif;padding:3px 5px;border-radius:5px}'
       + '.es-cota:before{display:none}.es-alero{background:#f2c200;color:#14170f;border:0;box-shadow:none;font:700 10px/1 system-ui,sans-serif;letter-spacing:.06em;padding:3px 6px;border-radius:5px}'
       + '.es-alero:before{display:none}.es-polo{background:#fff;color:#14170f;border:0;box-shadow:0 1px 3px rgba(0,0,0,.4);font:700 11px/1 system-ui,sans-serif;padding:2px 5px;border-radius:99px}.es-polo:before{display:none}'
-      + '.leaflet-container{font:inherit;background:#8d8c86}.es-mapa-caja{position:absolute;inset:0}';
+      + '.leaflet-container{font:inherit;background:#8d8c86}.es-mapa-caja{position:absolute;inset:0}'
+      + '.es-mover{background:#fff;color:#14170f;border-radius:99px;box-shadow:0 1px 4px rgba(0,0,0,.55);font:700 16px/26px system-ui,sans-serif;text-align:center;cursor:move;touch-action:none}';
     await Promise.all([poner('link', { rel: 'stylesheet', href: LIBS.leafletCss }), poner('link', { rel: 'stylesheet', href: LIBS.geomanCss })].map((p) => p.catch(() => {})));
     // Detrás de la hoja de Leaflet, para que manden estos estilos. El fondo del mapa es un gris medio: en Safari, al ampliar
     // la foto por encima de su resolución, queda una rendija de un píxel entre teselas y sobre un fondo oscuro se veía una raya.
@@ -517,7 +594,8 @@ const puntosDe = (capa) => { const ll = capa.getLatLngs(); return (Array.isArray
  *   o.centro [lat, lng], o.zoom
  *   o.escucha { alDibujar(tipo, puntos), alEditar(idFaldon, puntos), alEditarObstaculo(idFaldon, i, puntos),
  *               alPanel(idFaldon, centro [lat, lng], estabaQuitado, suelto), alFaldon(id), alAlero(idFaldon, lado), alMover(lat, lng, zoom),
- *               alArrastrar(idFaldon, iPanel, centro [x, y] en metros del faldón), alNoCabe(idFaldon) }
+ *               alArrastrar(idFaldon, iPanel, centro [x, y] en metros del faldón), alNoCabe(idFaldon),
+ *               alPonerPanel(idFaldon, centro [x, y]), alTrasladar(idFaldon, dLat, dLng) }
  */
 export function montar(sitio, o) {
   if (!Lf || !sitio) return false;
@@ -542,7 +620,9 @@ export function montar(sitio, o) {
       e.layer.remove(); modo = null;
       if (pts.length >= 3 && escucha.alDibujar) escucha.alDibujar(t || 'faldon', pts); else repintar();
     });
-    mapa.on('click', (e) => { if (modo === 'alero') clicAlero(e.latlng); });
+    mapa.on('click', (e) => { if (modo === 'alero') clicAlero(e.latlng); else if (modo === 'panel') clicPanel(e.latlng); });
+    mapa.on('mousemove', (e) => { if (modo === 'panel') verFantasma(e.latlng); });
+    mapa.on('mouseout', quitarFantasma);
     mapa.on('moveend', () => { if (escucha.alMover) { const c = mapa.getCenter(); escucha.alMover(c.lat, c.lng, mapa.getZoom()); } });
   } else if (caja.parentNode !== sitio) {
     sitio.appendChild(caja);
@@ -573,8 +653,41 @@ export function elegirAlero() { if (!mapa) return; cancelar(); soltarTiradores()
 function soltarTiradores() { if (gFaldones) gFaldones.eachLayer((c) => { try { if (c.pm && c.pm.enabled()) c.pm.disable(); } catch (_) { /* sin tiradores */ } }); }
 /** Vuelve a pintar lo último (para devolver los tiradores tras cancelar un dibujo). */
 export function repintar() { if (mapa && pintado) pintar(pintado); }
-export function cancelar() { if (!mapa) return; if (arrastre) finDeArrastre(); try { mapa.pm.disableDraw(); } catch (_) { /* nada que parar */ } modo = null; }
+export function cancelar() { if (!mapa) return; if (arrastre) finDeArrastre(); quitarFantasma(); try { mapa.pm.disableDraw(); } catch (_) { /* nada que parar */ } modo = null; }
+/** Modo «poner paneles» (Enzo, 9-12-2026: «quiero poder agregar paneles manualmente»): cada toque dentro del faldón elegido
+ *  pone un panel ahí, si cabe. Sigue puesto hasta que se cancela, para poner varios seguidos. */
+export function ponerPaneles() { if (!mapa) return; cancelar(); soltarTiradores(); modo = 'panel'; }
+/** El centro de lo que se ve en el mapa, [lat, lng] (para que un faldón hecho por medidas nazca a la vista). */
+export function centroMapa() { if (!mapa) return null; const c = mapa.getCenter(); return [c.lat, c.lng]; }
 export const modoActual = () => modo;
+
+// El imán de los paneles, en metros: lo que ocupan unos píxeles con el zoom que hay, sin pasar de un cuarto de panel.
+function imanDe(c) {
+  const m = mapa.getCenter(), pxPorMetro = mapa.latLngToContainerPoint(aGeo([1, 0], [m.lat, m.lng])).distanceTo(mapa.latLngToContainerPoint(m)) || 1;
+  return Math.min(IMAN_PX / pxPorMetro, Math.min(c.huella.pasoU, c.huella.pasoV) / 4);
+}
+const faldonElegido = () => (pintado && pintado.faldones.find((x) => x.id === pintado.sel)) || null;
+function sitioDeToque(latlng) {
+  const f = faldonElegido(), c = f && f.calculo;
+  if (!c || !c.origen || !c.marco) return null;
+  return { f, c, sitio: sitioDeSuelto(c, aLocal([latlng.lat, latlng.lng], c.origen), -1, imanDe(c)) };
+}
+function clicPanel(latlng) {
+  const t = sitioDeToque(latlng);
+  quitarFantasma();
+  if (!t || !t.sitio.cabe) { if (escucha.alNoCabe) escucha.alNoCabe(t ? t.f.id : null); return; }
+  if (escucha.alPonerPanel) escucha.alPonerPanel(t.f.id, t.sitio.centro);
+}
+// Con ratón, mientras se ponen paneles: la silueta del que se pondría, en verde si cabe y en rojo si no.
+let fantasma = null;
+function quitarFantasma() { if (fantasma) { fantasma.remove(); fantasma = null; } }
+function verFantasma(latlng) {
+  const t = sitioDeToque(latlng);
+  if (!t || !t.sitio.esquinas.length) return quitarFantasma();
+  const pts = t.sitio.esquinas.map((q) => aGeo(q, t.c.origen)), estilo = t.sitio.cabe ? { color: '#fff', weight: 2, opacity: 1, dashArray: null, fillColor: '#22c55e', fillOpacity: 0.45 } : ESTILO_NO_CABE;
+  if (fantasma) { fantasma.setLatLngs(pts); fantasma.setStyle(estilo); }
+  else fantasma = Lf.polygon(pts, Object.assign({ pane: 'esLineas', interactive: false }, estilo)).addTo(mapa);
+}
 
 function clicAlero(latlng) {
   const f = pintado && pintado.faldones.find((x) => x.id === pintado.sel);
@@ -628,10 +741,7 @@ function moverArrastre(e) {
     try { a.capa.closeTooltip(); a.capa.unbindTooltip(); a.capa.bringToFront(); } catch (_) { /* sin rótulo */ }
   }
   const c = a.f.calculo, ahora = aLocal(geoDeRaton(e), c.origen);
-  // El imán, en metros: lo que ocupan unos píxeles con el zoom que hay, sin pasar de un cuarto de panel.
-  const centroMapa = mapa.getCenter(), pxPorMetro = mapa.latLngToContainerPoint(aGeo([1, 0], [centroMapa.lat, centroMapa.lng])).distanceTo(mapa.latLngToContainerPoint(centroMapa)) || 1;
-  const iman = Math.min(IMAN_PX / pxPorMetro, Math.min(c.huella.pasoU, c.huella.pasoV) / 4);
-  a.sitio = sitioDeSuelto(c, [a.centro[0] + ahora[0] - a.en[0], a.centro[1] + ahora[1] - a.en[1]], a.i, iman);
+  a.sitio = sitioDeSuelto(c, [a.centro[0] + ahora[0] - a.en[0], a.centro[1] + ahora[1] - a.en[1]], a.i, imanDe(c));
   a.capa.setLatLngs(a.sitio.esquinas.map((q) => aGeo(q, c.origen)));
   a.capa.setStyle(a.sitio.cabe ? { color: '#fff', weight: 2, opacity: 1, dashArray: null, fillColor: a.estilo.fillColor, fillOpacity: 0.7 } : ESTILO_NO_CABE);
 }
@@ -654,6 +764,27 @@ function soltarArrastre(e) {
   if (escucha.alArrastrar) escucha.alArrastrar(a.f.id, a.i, a.sitio.centro); else repintar();
 }
 
+/* Mover el faldón entero (Enzo, 9-12-2026: «poder modificar manualmente las medidas»; un faldón hecho por medidas nace en
+ * el centro del mapa y hay que llevarlo a su sitio). Un tirador redondo junto a la esquina más alta, por fuera: se arrastra
+ * y una silueta enseña dónde quedará; al soltar se avisa a la app, que mueve los puntos, los obstáculos y los paneles a mano. */
+function tiradorDeMover(f, c, alero) {
+  const e = ejesDeAzimut(azimutDeAlero(c.pol, alero));
+  let esq = c.pol[0], alto = -Infinity;
+  c.pol.forEach((p) => { const v = p[0] * e.v[0] + p[1] * e.v[1] - 1e-3 * (p[0] * e.u[0] + p[1] * e.u[1]); if (v > alto) { alto = v; esq = p; } });
+  const l = Math.hypot(esq[0], esq[1]) || 1, ox = 24 * esq[0] / l, oy = -24 * esq[1] / l;   // hacia fuera, en píxeles de pantalla
+  const sitio = aGeo(esq, c.origen);
+  const m = Lf.marker(sitio, { draggable: true, pmIgnore: true, keyboard: false, title: 'Arrastra para mover el faldón entero',
+    icon: Lf.divIcon({ className: 'es-mover', html: '✥', iconSize: [26, 26], iconAnchor: [13 - ox, 13 - oy] }) }).addTo(gLineas);
+  let silueta = null;
+  const delta = () => { const ll = m.getLatLng(); return [ll.lat - sitio[0], ll.lng - sitio[1]]; };
+  m.on('drag', () => {
+    const d = delta(), pts = f.puntos.map((p) => [p[0] + d[0], p[1] + d[1]]);
+    if (silueta) silueta.setLatLngs(pts);
+    else silueta = Lf.polygon(pts, { pane: 'esLineas', interactive: false, color: '#fff', weight: 2, dashArray: '6,5', fillColor: f.color, fillOpacity: 0.25 }).addTo(gLineas);
+  });
+  m.on('dragend', () => { const d = delta(); if (escucha.alTrasladar && (d[0] || d[1])) escucha.alTrasladar(f.id, d[0], d[1]); else repintar(); });
+}
+
 /**
  * Pinta el estudio. estado = { sel, faldones: [{ id, color, puntos, obstaculos, alero, calculo (de calcularFaldon),
  *   strings: [{ panel (índice en calculo.paneles), string, puesto }] }] }.
@@ -670,14 +801,14 @@ export function pintar(estado, soloPaneles) {
       const sel = f.id === estado.sel;
       const capa = Lf.polygon(f.puntos, { pane: 'esFaldones', color: f.color, weight: sel ? 3 : 2, fillColor: f.color, fillOpacity: sel ? 0.16 : 0.08 }).addTo(gFaldones);
       capa.on('click', (e) => { if (modo === 'alero') return clicAlero(e.latlng); if (modo) return; Lf.DomEvent.stopPropagation(e); if (escucha.alFaldon) escucha.alFaldon(f.id); });
-      if (sel) {
+      if (sel && !modo) {
         capa.pm.enable({ allowSelfIntersection: false, snappable: true });
         capa.on('pm:edit', () => { if (escucha.alEditar) escucha.alEditar(f.id, puntosDe(capa)); });
       }
       (f.obstaculos || []).forEach((ob, i) => {
         if (!ob || ob.length < 3) return;
         const o = Lf.polygon(ob, { pane: 'esFaldones', color: '#ef4444', weight: 2, fillColor: '#ef4444', fillOpacity: 0.3, dashArray: '4,4' }).addTo(gFaldones);
-        if (sel) { o.pm.enable({ allowSelfIntersection: false }); o.on('pm:edit', () => { if (escucha.alEditarObstaculo) escucha.alEditarObstaculo(f.id, i, puntosDe(o)); }); }
+        if (sel && !modo) { o.pm.enable({ allowSelfIntersection: false }); o.on('pm:edit', () => { if (escucha.alEditarObstaculo) escucha.alEditarObstaculo(f.id, i, puntosDe(o)); }); }
       });
     });
   }
@@ -717,9 +848,10 @@ export function pintar(estado, soloPaneles) {
       Lf.tooltip({ permanent: true, direction: 'center', className: 'es-polo', pane: 'esLineas' }).setLatLng(ptos[0]).setContent(et + ' +').addTo(gLineas);
       Lf.tooltip({ permanent: true, direction: 'center', className: 'es-polo', pane: 'esLineas' }).setLatLng(ptos[ptos.length - 1]).setContent(et + ' −').addTo(gLineas);
     });
-    // Del faldón elegido: el alero y lo que mide cada lado.
+    // Del faldón elegido: el tirador para moverlo entero, el alero y lo que mide cada lado.
     if (sel && c.pol.length >= 3) {
       const n = c.pol.length, i = ((Number(f.alero) || 0) % n + n) % n;
+      if (!modo) tiradorDeMover(f, c, i);
       c.pol.forEach((a, k) => {
         const b = c.pol[(k + 1) % n], largo = Math.hypot(b[0] - a[0], b[1] - a[1]), medio = aGeo([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c.origen);
         // La etiqueta, por fuera del tejado: en el punto medio de cada lado está el tirador de Geoman para partirlo.

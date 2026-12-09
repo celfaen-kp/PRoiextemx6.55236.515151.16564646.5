@@ -217,11 +217,18 @@ a:hover{color:var(--tinta)}
 .es-campos{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;margin-top:12px}
 .es-campos label{display:block;font:400 11px/1.3 var(--sans);color:var(--t2)}
 .es-campos .inp{padding:9px 10px;margin-top:4px}
-/* El azimut, con dos flechas para girar los paneles grado a grado y verlo en el mapa (Enzo, 9-12-2026). */
-.es-giro{display:flex;gap:5px;align-items:stretch;margin-top:4px}
-.es-giro .inp{margin-top:0;flex:1;min-width:0}
-.es-flecha{flex:none;width:34px;border-radius:11px;border:1px solid var(--l2);background:var(--blanco);color:var(--tinta);font:400 11px/1 var(--sans);cursor:pointer;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.es-flecha:active{background:rgba(var(--tinta-rgb),.1)}
+/* La ficha del faldón (Enzo, 9-12-2026): dos pestañas, casillas con su unidad al lado y, en los ángulos, una flecha a cada
+   lado del número para subir o bajar un grado y ver el giro en el mapa. */
+.es-tabs{display:flex;gap:22px;margin-top:14px;border-bottom:1px solid var(--l2)}
+.es-tabs span{padding:10px 1px 9px;margin-bottom:-1px;font:700 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--t3);border-bottom:2px solid transparent;cursor:pointer}
+.es-tabs span.on{color:var(--tinta);border-bottom-color:var(--verde)}
+.es-ud{display:flex;align-items:center;gap:6px;margin-top:4px}
+.es-ud .inp{margin-top:0;flex:1;min-width:0;text-align:right}
+.es-ud > i{flex:none;width:12px;font:400 12px/1 var(--sans);font-style:normal;color:var(--t2)}
+.es-paso{flex:1;min-width:0;display:flex;align-items:stretch;background:var(--blanco);border:1px solid var(--l2);border-radius:14px;overflow:hidden}
+.es-paso .inp{border:0;border-radius:0;background:none;text-align:center;padding-left:2px;padding-right:2px}
+.es-paso button{flex:none;width:30px;border:0;background:none;color:var(--tinta);font:400 17px/1 var(--sans);cursor:pointer;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.es-paso button:active{background:rgba(var(--tinta-rgb),.1)}
 .es-tabla{width:100%;border-collapse:collapse;font:400 12px/1.35 var(--sans);margin-top:8px}
 .es-tabla th{font:400 10px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--t3);padding:4px;text-align:right}
 .es-tabla td{padding:7px 4px;border-top:1px solid var(--l1);text-align:right;vertical-align:top}
@@ -594,7 +601,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.4'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.5'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -16348,6 +16355,7 @@ const ES_INICIOS = [['abajo-izq', 'Abajo, izquierda'], ['abajo-der', 'Abajo, der
 // paneles y los 20 cm a obstáculos, lo habitual; los 30 cm al borde son provisionales, a confirmar por Enzo.
 const ES_FALDON = { tipo: 'inclinada', inclinacion: 25, orientacion: 'vertical', margen: 0.3, sep_col: 0.02, sep_fila: 0.02, margen_obst: 0.2 };
 const ES_PLANA = { inclinacion: 15, orientacion: 'horizontal', sep_fila: '' };
+const ES_RECT = { largo: 8, fondo: 5 };   // metros: con qué nace un faldón «por medidas», antes de escribirle las suyas
 const esCifra = (x, d) => (Number(x) || 0).toLocaleString('es-ES', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
 const esDec = (v) => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
 function esEstado() {
@@ -16574,7 +16582,18 @@ const ES_ESCUCHA = {
     const r = estudio.moverPanel(f, c, i, centro);
     f.quitados = r.quitados; f.sueltos = r.sueltos; esCambio(true);
   },
-  alNoCabe() { toast('Ahí no cabe: se sale del faldón, pisa el margen o toca otro panel'); },
+  alNoCabe(id) { toast(id ? 'Ahí no cabe: se sale del faldón, pisa el margen o toca otro panel' : 'Elige antes el faldón'); },
+  // Un toque en el mapa con «+ Añadir panel» puesto.
+  alPonerPanel(id, centro) {
+    const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id), c = E.calc[id]; if (!f || !c) return;
+    const r = estudio.ponerPanel(f, c, centro);
+    f.quitados = r.quitados; f.sueltos = r.sueltos; esCambio(true);
+  },
+  // El faldón entero, arrastrado con su tirador.
+  alTrasladar(id, dLat, dLng) {
+    const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); if (!f) return;
+    Object.assign(f, estudio.trasladarFaldon(f, dLat, dLng)); esCambio();
+  },
   alFaldon(id) { const E = esEstado(); if (E.sel === id) return; E.sel = id; esPintarMapa(); esRefrescarLado(); },
   alAlero(id, lado) {
     const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); E.modo = null; if (!f) return;
@@ -16673,7 +16692,7 @@ A.es = async (a, d) => {
     return esMontar3D();
   }
   // Dibujar, buscar o tocar el alero se hace en el mapa: si se está en 3D, se vuelve a él.
-  if (E.v3d && ['es_dibujar', 'es_obstaculo', 'es_alero', 'es_buscar', 'es_sug', 'es_cliDir', 'es_catastro'].includes(a)) { E.v3d = false; esMontar3D(); }
+  if (E.v3d && ['es_dibujar', 'es_obstaculo', 'es_alero', 'es_buscar', 'es_sug', 'es_cliDir', 'es_catastro', 'es_porMedidas', 'es_ponerPanel'].includes(a)) { E.v3d = false; esMontar3D(); }
   if (a === 'es_imprimir') { const n = await esPrepararInforme(); if (n) salidaImpresion(n, 'Estudio solar', S.empresa + ' · Estudio solar' + (D.cliente_nombre ? ' · ' + D.cliente_nombre : '')); return; }
   if (a === 'es_pdf') {
     const n = await esPrepararInforme(); if (!n) return;
@@ -16691,6 +16710,46 @@ A.es = async (a, d) => {
     E.modo = a === 'es_obstaculo' ? 'obstaculo' : 'faldon';
     estudio.dibujar(E.modo, a === 'es_obstaculo' ? null : estudio.COLORES_FALDON[D.faldones.length % estudio.COLORES_FALDON.length]);
     return esRefrescarLado();
+  }
+  // Un faldón por medidas (Enzo, 9-12-2026): nace como un rectángulo en el centro de lo que se ve; luego se le escriben
+  // las medidas y el giro, y se lleva a su sitio con el tirador del mapa. Los 8 × 5 m de salida son solo para empezar.
+  if (a === 'es_porMedidas') {
+    if (!estudio.mapaListo()) return;
+    if (D.vista && D.vista.zoom < 17) return toast('Acércate antes a la casa en el mapa');
+    estudio.cancelar(); E.modo = null;
+    const centro = estudio.centroMapa(), pts = estudio.rectangulo(ES_RECT.largo, ES_RECT.fondo, 0).map((q) => estudio.aGeo(q, centro));
+    const nuevo = Object.assign({ id: uid(), nombre: 'Faldón ' + (D.faldones.length + 1), puntos: pts, alero: 0, azimut: 0, obstaculos: [], quitados: [], sueltos: [] }, ES_FALDON);
+    D.faldones.push(nuevo); E.sel = nuevo.id; E.tabF = 'tejado';
+    if (D.lat == null) { D.lat = centro[0]; D.lng = centro[1]; }
+    return esCambio();
+  }
+  if (a === 'es_tab') { E.tabF = d.t === 'paneles' ? 'paneles' : 'tejado'; return esRefrescarLado(); }
+  // Pasar a rectángulo un faldón dibujado a mano, para poder escribirle las medidas. Cambia lo dibujado: se pregunta.
+  if (a === 'es_rect' && f) {
+    if (E.rectSeguro !== f.id) { E.rectSeguro = f.id; return esRefrescarLado(); }
+    E.rectSeguro = null;
+    const r = estudio.hacerRectangulo(f); if (!r) return;
+    f.puntos = r.puntos; f.alero = r.alero;
+    if (!f.az_mano) { const o = estudio.centroDe(f.puntos); f.azimut = estudio.azimutDeAlero(f.puntos.map((p) => estudio.aLocal(p, o)), f.alero); }
+    return esCambio();
+  }
+  // Poner paneles a mano (Enzo, 9-12-2026: «quiero poder agregar paneles manualmente»): cada toque en el mapa pone uno.
+  if (a === 'es_ponerPanel') {
+    if (E.modo === 'panel') { estudio.cancelar(); E.modo = null; estudio.repintar(); return esRefrescarLado(); }
+    if (!f || !estudio.mapaListo()) return toast('Elige antes el faldón');
+    if (!(E.calc[f.id] || {}).marco) return toast('En ese faldón no cabe ningún panel');
+    E.modo = 'panel'; estudio.ponerPaneles(); estudio.repintar(); return esRefrescarLado();   // repintar: mientras se ponen paneles no hay tiradores
+  }
+  // «A mano»: los paneles que hay se quedan como están y a partir de ahí no se coloca ninguno solo. Volver a «Automática»
+  // tira lo puesto a mano, así que se pregunta.
+  if (a === 'es_colocacion' && f) {
+    const mano = d.m === 'mano';
+    if (mano === !!f.manual) return;
+    const c = E.calc[f.id];
+    if (mano) { f.sueltos = c && c.origen ? c.paneles.filter((p) => !p.quitado).map((p) => estudio.aGeo(p.centro, c.origen)) : []; f.quitados = []; f.manual = true; return esCambio(); }
+    if ((f.sueltos || []).length && E.autoSeguro !== f.id) { E.autoSeguro = f.id; return esRefrescarLado(); }
+    E.autoSeguro = null; f.manual = false; f.sueltos = []; f.quitados = [];
+    return esCambio();
   }
   if (a === 'es_alero') { if (!f || !estudio.mapaListo()) return; E.modo = 'alero'; estudio.elegirAlero(); return esRefrescarLado(); }
   if (a === 'es_cancelar') { estudio.cancelar(); E.modo = null; estudio.repintar(); return esRefrescarLado(); }
@@ -16836,6 +16895,9 @@ A.esCampo = (k, valor, el) => {
   }
   if (!f) return;
   if (k === 'fnombre') { f.nombre = valor; E.sucio = true; return; }
+  // Las medidas y el giro del tejado no se aplican letra a letra (a medio escribir «12» el tejado mediría 1 m): se apuntan
+  // y se aplican al salir de la casilla o con Intro.
+  if (ES_MEDIDAS.includes(k)) { E.med = E.med || {}; E.med[k] = valor; return; }
   if (['inclinacion', 'azimut', 'margen', 'sep_col', 'sep_fila', 'margen_obst', 'altura'].includes(k)) {
     f[k] = k === 'sep_fila' && String(valor).trim() === '' ? '' : valor;
     if (k === 'azimut') { f.az_mano = true; const o = estudio.centroDe(f.puntos); f.alero = estudio.aleroDeAzimut(f.puntos.map((p) => estudio.aLocal(p, o)), esDec(valor)); }
@@ -16844,36 +16906,78 @@ A.esCampo = (k, valor, el) => {
     esCampoT = setTimeout(() => { esRecalcular(); esPintarMapa(k !== 'azimut'); const r = document.getElementById('es-cuenta'); if (r) r.innerHTML = esCuentaHTML(esFaldonSel()); const t = document.getElementById('es-total'); if (t) t.innerHTML = esTotalHTML(); const c = document.getElementById('es-res'); if (c) c.innerHTML = esResultadoHTML(); }, 250);
   }
 };
-/* Las dos flechas del azimut (Enzo, 9-12-2026: «en azimut poder subir y bajar los grados con dos flechitas para ver en real
+/* Las flechas de los ángulos (Enzo, 9-12-2026: «en azimut poder subir y bajar los grados con dos flechitas para ver en real
  * cómo se rota»). Cada toque es un grado; con el dedo apretado sigue girando. No se repinta la ficha (la flecha desaparecería
- * de debajo del dedo): solo el mapa, el 3D, la casilla y los números. También valen las flechas del teclado en la casilla. */
-const esAzNormal = (a) => { let x = a % 360; if (x > 180) x -= 360; if (x <= -180) x += 360; return x || 0; };
+ * de debajo del dedo): solo el mapa, el 3D, la casilla y los números. También valen las flechas del teclado en la casilla.
+ *   «az»: el azimut de los paneles (giran ellos, el tejado se queda).  «giro»: el tejado entero, con todo lo que lleva. */
+const ES_MEDIDAS = ['largo', 'fondo', 'fondo_real', 'giro'];
+const esAzNormal = (a) => { let x = a % 360; if (x > 180) x -= 360; if (x <= -180) x += 360; return Math.round(x * 10) / 10 || 0; };
+const esPolDe = (f) => { const o = estudio.centroDe(f.puntos); return f.puntos.map((p) => estudio.aLocal(p, o)); };
+function esPasoPintar(f, todo) {
+  esRecalcular(); esPintarMapa(!todo);
+  const pon = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  const casilla = (k, v) => { const el = document.querySelector('[data-f="es:' + k + '"]'); if (el && el.value != null) el.value = String(v).replace('.', ','); };
+  casilla('azimut', f.azimut); casilla('giro', estudio.azimutDeAlero(esPolDe(f), f.alero));
+  pon('es-mira', esMiraHTML(f)); pon('es-cuenta', esCuentaHTML(f)); pon('es-total', esTotalHTML()); pon('es-res', esResultadoHTML());
+}
 function esAzPaso(paso) {
   const E = esEstado(), f = esFaldonSel(); if (!f || !E.d || (f.puntos || []).length < 3) return;
   clearTimeout(esCampoT);
-  const a = esAzNormal(Math.round(esDec(f.azimut)) + paso), o = estudio.centroDe(f.puntos);
-  f.azimut = a; f.az_mano = true; f.alero = estudio.aleroDeAzimut(f.puntos.map((p) => estudio.aLocal(p, o)), a);
+  const a = esAzNormal(Math.round(esDec(f.azimut)) + paso);
+  f.azimut = a; f.az_mano = true; f.alero = estudio.aleroDeAzimut(esPolDe(f), a);
   E.sucio = true;
-  esRecalcular(); esPintarMapa(true);
-  const pon = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
-  const casilla = document.querySelector('[data-f="es:azimut"]'); if (casilla) casilla.value = String(a);
-  pon('es-mira', esMiraHTML(f)); pon('es-cuenta', esCuentaHTML(f)); pon('es-total', esTotalHTML()); pon('es-res', esResultadoHTML());
+  esPasoPintar(f, false);
 }
+/** Gira el faldón entero `d` grados: los paneles siguen mirando igual respecto al tejado. */
+function esGirar(f, d) {
+  if (!d) return;
+  Object.assign(f, estudio.girarFaldon(f, d));
+  f.azimut = f.az_mano ? esAzNormal(esDec(f.azimut) + d) : estudio.azimutDeAlero(esPolDe(f), f.alero);
+}
+function esGiroPaso(paso) {
+  const E = esEstado(), f = esFaldonSel(); if (!f || !E.d || (f.puntos || []).length < 3) return;
+  clearTimeout(esCampoT);
+  const ahora = estudio.azimutDeAlero(esPolDe(f), f.alero);
+  esGirar(f, esAzNormal(Math.round(ahora) + paso) - ahora);
+  E.sucio = true;
+  esPasoPintar(f, true);
+}
+/** Lo escrito en las casillas de medidas (largo, fondo, giro), aplicado al faldón elegido. Devuelve true si cambió algo. */
+function esAplicarMedidas() {
+  const E = esEstado(), f = esFaldonSel(), m = E.med; E.med = null;
+  if (!f || !m || (f.puntos || []).length < 3) return false;
+  if ('giro' in m && String(m.giro).trim() !== '') esGirar(f, esAzNormal(esDec(m.giro)) - estudio.azimutDeAlero(esPolDe(f), f.alero));
+  const r = estudio.medidasRect(esPolDe(f), f.alero);
+  if (r && ('largo' in m || 'fondo' in m || 'fondo_real' in m)) {
+    const cos = f.tipo === 'plana' ? 1 : Math.max(0.2, Math.cos(esDec(f.inclinacion) * Math.PI / 180));
+    const largo = 'largo' in m ? esDec(m.largo) : r.largo, fondo = 'fondo_real' in m ? esDec(m.fondo_real) * cos : 'fondo' in m ? esDec(m.fondo) : r.fondo;
+    if (largo >= estudio.MEDIDA_MIN && fondo >= estudio.MEDIDA_MIN && largo <= estudio.MEDIDA_MAX && fondo <= estudio.MEDIDA_MAX) { const pts = estudio.cambiarMedidas(f, largo, fondo); if (pts) f.puntos = pts; }
+    else toast('Esa medida no vale: tiene que estar entre 0,5 y 300 m');
+  }
+  E.sucio = true;
+  return true;
+}
+const esPaso = (clave) => { const x = String(clave || '').split(':'), d = Number(x[1]) || 0; esAplicarMedidas(); if (x[0] === 'giro') esGiroPaso(d); else esAzPaso(d); };
 let esAzT = 0;
 const esAzParar = () => { clearTimeout(esAzT); esAzT = 0; };
 document.addEventListener('pointerdown', (e) => {
-  const b = e.target && e.target.closest && e.target.closest('[data-esaz]'); if (!b || V.view !== 'estudio') return;
+  const b = e.target && e.target.closest && e.target.closest('[data-espaso]'); if (!b || V.view !== 'estudio') return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   e.preventDefault();   // que no se lleve el foco ni salga el menú de mantener apretado
-  const paso = Number(b.dataset.esaz) || 0, sigue = () => { esAzPaso(paso); esAzT = setTimeout(sigue, 70); };
-  esAzParar(); esAzPaso(paso); esAzT = setTimeout(sigue, 420);
+  const clave = b.dataset.espaso, sigue = () => { esPaso(clave); esAzT = setTimeout(sigue, 70); };
+  esAzParar(); esPaso(clave); esAzT = setTimeout(sigue, 420);
 });
 ['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, esAzParar, true));
 // Con el teclado (Intro o espacio sobre la flecha) no hay «pointerdown»: un grado por pulsación.
-document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('[data-esaz]'); if (b && e.detail === 0 && V.view === 'estudio') esAzPaso(Number(b.dataset.esaz) || 0); });
-document.addEventListener('keydown', (e) => { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target && e.target.dataset && e.target.dataset.f === 'es:azimut' && V.view === 'estudio') { e.preventDefault(); esAzPaso(e.key === 'ArrowUp' ? 1 : -1); } });
+document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('[data-espaso]'); if (b && e.detail === 0 && V.view === 'estudio') esPaso(b.dataset.espaso); });
+document.addEventListener('keydown', (e) => {
+  const k = e.target && e.target.dataset && e.target.dataset.f; if (!k || V.view !== 'estudio') return;
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && (k === 'es:azimut' || k === 'es:giro')) { e.preventDefault(); esPaso((k === 'es:giro' ? 'giro' : 'az') + ':' + (e.key === 'ArrowUp' ? 1 : -1)); }
+  // Intro en una medida: se aplica como al salir de la casilla.
+  if (e.key === 'Enter' && ES_MEDIDAS.includes(k.slice(3)) && e.target.blur) e.target.blur();
+});
 // Al salir de una casilla (o elegir en un desplegable) sí se repinta la ficha, ya con los números nuevos.
-document.addEventListener('change', (e) => { const f = e.target && e.target.dataset && e.target.dataset.f; if (f && f.startsWith('es:') && f !== 'es:busq' && f !== 'es:cli' && f !== 'es:nombre' && V.view === 'estudio') { clearTimeout(esCampoT); esRecalcular(); esPintarMapa(); esRefrescarLado(); } });
+document.addEventListener('change', (e) => { const f = e.target && e.target.dataset && e.target.dataset.f; if (f && f.startsWith('es:') && f !== 'es:busq' && f !== 'es:cli' && f !== 'es:nombre' && V.view === 'estudio') { clearTimeout(esCampoT); esAplicarMedidas(); esRecalcular(); esPintarMapa(); esRefrescarLado(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.f === 'es:busq') { clearTimeout(esBuscaT); esBuscar(); } });
 
 async function esCalcular() {
@@ -16970,10 +17074,12 @@ function esCuentaHTML(f) {
   // Los movidos a mano dejan su hueco de la rejilla vacío: ese hueco no se cuenta como «quitado».
   const mov = c.paneles.filter((p) => p.suelto != null && !p.nocabe).length, sin = c.paneles.filter((p) => p.nocabe).length;
   const quit = Math.max(0, (c.huecos || 0) - mov - sin);
-  const mano = [mov ? mov + (mov === 1 ? ' movido' : ' movidos') : '', quit ? quit + (quit === 1 ? ' quitado' : ' quitados') : ''].filter(Boolean).join(' y ');
+  const mano = f.manual ? '' : [mov ? mov + (mov === 1 ? ' movido' : ' movidos') : '', quit ? quit + (quit === 1 ? ' quitado' : ' quitados') : ''].filter(Boolean).join(' y ');
+  const rojo = sin ? `<span style="color:var(--rojo)">${sin} ${f.manual ? 'puesto' : 'movido'}${sin === 1 ? '' : 's'} que ya no cabe${sin === 1 ? '' : 'n'} (en rojo: no cuenta${sin === 1 ? '' : 'n'})</span>` : '';
   return `<b>${esCifra(c.n)} ${c.n === 1 ? 'panel' : 'paneles'}</b> · ${esCifra(c.kwp, 2)} kWp${c.n ? ' · ' + c.filas + (c.filas === 1 ? ' fila' : ' filas') + ' de hasta ' + c.columnas : ''}`
     + `<br><span class="tiny">${f.tipo === 'plana' ? 'Cubierta de ' + esCifra(c.area_planta, 1) + ' m²' : 'Faldón de ' + esCifra(c.area_real, 1) + ' m² (' + esCifra(c.area_planta, 1) + ' m² en planta)'}</span>`
-    + (mano || sin ? `<br><span class="tiny">${mano ? mano + ' a mano' : ''}${sin ? (mano ? ' · ' : '') + `<span style="color:var(--rojo)">${sin} movido${sin === 1 ? '' : 's'} que ya no cabe${sin === 1 ? '' : 'n'} (en rojo: no cuenta${sin === 1 ? '' : 'n'})</span>` : ''} · <span data-a="es_reponer" style="text-decoration:underline;cursor:pointer">dejarlos como salieron</span></span>` : '')
+    + (f.manual ? `<br><span class="tiny">Colocados a mano${rojo ? ' · ' + rojo : ''}</span>`
+      : mano || sin ? `<br><span class="tiny">${mano ? mano + ' a mano' : ''}${rojo ? (mano ? ' · ' : '') + rojo : ''} · <span data-a="es_reponer" style="text-decoration:underline;cursor:pointer">dejarlos como salieron</span></span>` : '')
     + (c.n ? `<br><span class="tiny">Toca un panel para quitarlo; arrástralo para moverlo.</span>` : '');
 }
 function esTotalHTML() {
@@ -16985,32 +17091,59 @@ function esFaldonHTML(f, i) {
   const E = esEstado(), c = E.calc[f.id] || { n: 0, kwp: 0 }, color = estudio.COLORES_FALDON[i % estudio.COLORES_FALDON.length], sel = f.id === E.sel, panel = esPanel();
   const punto = `<i class="es-punto" style="background:${color}"></i>`;
   if (!sel) return `<div class="card" data-a="es_sel" data-id="${f.id}" style="margin-top:8px;padding:12px 14px;cursor:pointer"><div class="row g8">${punto}<b style="flex:1;min-width:0" class="ell">${esc(f.nombre || 'Faldón ' + (i + 1))}</b><span class="tiny" style="flex:none">${esCifra(c.n)} paneles · ${esc(f.tipo === 'plana' ? 'Plana' : estudio.nombreOrientacion(f.azimut))}</span></div></div>`;
-  const plana = f.tipo === 'plana';
-  const campo = (k, rotulo, valor, extra) => `<label>${rotulo}<input class="inp" data-f="es:${k}" value="${esc(String(valor == null ? '' : valor).replace('.', ','))}" inputmode="decimal" autocomplete="off" ${extra || ''}></label>`;
-  return `<div class="card elegida" style="margin-top:8px;padding:14px">
-    <div class="row g8">${punto}<input class="inp" data-f="es:fnombre" value="${esc(f.nombre || '')}" placeholder="Nombre del faldón" autocomplete="off" style="flex:1;min-width:0;padding:8px 10px"></div>
-    <div class="row g8" style="margin-top:10px;flex-wrap:wrap">
-      <span class="chip${!plana ? ' on' : ''}" data-a="es_tipo" data-t="inclinada">Inclinada</span><span class="chip${plana ? ' on' : ''}" data-a="es_tipo" data-t="plana">Plana</span>
-      <span style="flex:1"></span>
+  const plana = f.tipo === 'plana', tab = E.tabF === 'paneles' ? 'paneles' : 'tejado';
+  const txt = (v) => esc(String(v == null ? '' : v).replace('.', ','));
+  // Una casilla con su unidad al lado; `pasos`: la clave de las dos flechas que suben y bajan el número.
+  const campo = (k, rotulo, valor, ud, extra, pasos) => {
+    const inp = `<input class="inp" data-f="es:${k}" value="${txt(valor)}" inputmode="decimal" autocomplete="off" ${extra || ''}>`;
+    return `<label>${rotulo}<span class="es-ud">${pasos
+      ? `<span class="es-paso"><button type="button" data-espaso="${pasos}:-1" aria-label="Un grado menos">‹</button>${inp}<button type="button" data-espaso="${pasos}:1" aria-label="Un grado más">›</button></span>` : inp}<i>${ud || ''}</i></span></label>`;
+  };
+  const o = estudio.centroDe(f.puntos), pol = f.puntos.map((p) => estudio.aLocal(p, o)), rect = estudio.medidasRect(pol, f.alero);
+  const cos = plana ? 1 : Math.max(0.2, Math.cos(esDec(f.inclinacion) * Math.PI / 180)), m2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
+  const tejado = `
+    <div class="row g8" style="margin-top:12px;flex-wrap:wrap"><span class="chip${!plana ? ' on' : ''}" data-a="es_tipo" data-t="inclinada">Inclinada</span><span class="chip${plana ? ' on' : ''}" data-a="es_tipo" data-t="plana">Plana</span></div>
+    <div class="es-campos">
+      ${rect ? campo('largo', plana ? 'Longitud' : 'Longitud del alero', m2(rect.largo), 'm') + campo('fondo', plana ? 'Anchura' : 'Fondo, en planta', m2(rect.fondo), 'm') : ''}
+      ${rect && !plana ? campo('fondo_real', 'Fondo, sobre el tejado', m2(rect.fondo / cos), 'm') : ''}
+      ${plana ? '' : campo('inclinacion', 'Inclinación del tejado', f.inclinacion, '°')}
+      ${campo('giro', 'Giro del tejado (0 sur, 90 oeste)', estudio.azimutDeAlero(pol, f.alero), '°', 'title="Hacia dónde mira el alero. Al cambiarlo gira el faldón entero, con sus paneles y sus obstáculos."', 'giro')}
+      ${campo('altura', plana ? 'Altura de la cubierta, para el 3D' : 'Altura del alero, para el 3D', f.altura == null ? estudio.ALTURA_ALERO : f.altura, 'm')}
+    </div>
+    ${rect ? '' : `<div class="tiny" style="margin-top:10px;line-height:1.5">Es un faldón de forma libre: lo que mide cada lado está en el mapa, y se cambia moviendo sus esquinas. Para escribirle las medidas tiene que ser un rectángulo: <span data-a="es_rect" style="text-decoration:underline;cursor:pointer;${E.rectSeguro === f.id ? 'color:var(--rojo)' : ''}">${E.rectSeguro === f.id ? '¿seguro? Se cambia lo dibujado por el rectángulo que lo envuelve' : 'hacerlo rectangular'}</span>.</div>`}
+    <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
+      <span class="pill" data-a="es_alero" style="${E.modo === 'alero' ? 'background:var(--verde);color:#fff' : ''}">${E.modo === 'alero' ? 'Toca ese lado en el mapa…' : plana ? 'Tocar el lado al que miran' : 'Tocar el alero'}</span>
+      <span class="pill" data-a="es_obstaculo" style="${E.modo === 'obstaculo' ? 'background:var(--verde);color:#fff' : ''}">+ Obstáculo</span>
+    </div>
+    ${(f.obstaculos || []).length ? `<div class="tiny" style="margin-top:8px">${f.obstaculos.map((_, k) => `Obstáculo ${k + 1} · <span data-a="es_quitarObst" data-i="${k}" style="text-decoration:underline;cursor:pointer">quitar</span>`).join('<br>')}</div>` : ''}
+    <div class="tiny" style="margin-top:10px;line-height:1.5">Para mover el faldón entero, arrastra en el mapa el botón redondo <b>✥</b> que tiene junto a una esquina.</div>`;
+  const paneles = `
+    <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
       <span class="chip${f.orientacion !== 'horizontal' ? ' on' : ''}" data-a="es_orient" data-o="vertical" title="El lado largo del panel, cuesta arriba">En vertical</span><span class="chip${f.orientacion === 'horizontal' ? ' on' : ''}" data-a="es_orient" data-o="horizontal" title="El lado largo del panel, a lo largo del alero">Tumbados</span>
     </div>
     <div class="es-campos">
-      ${campo('inclinacion', plana ? 'Inclinación de los paneles (°)' : 'Inclinación del tejado (°)', f.inclinacion)}
-      <label>Azimut (0 sur, −90 este, 90 oeste)<span class="es-giro"><input class="inp" data-f="es:azimut" value="${esc(String(f.azimut == null ? '' : f.azimut).replace('.', ','))}" inputmode="decimal" autocomplete="off"><button type="button" class="es-flecha" data-esaz="-1" title="Un grado menos (gira hacia el este)" aria-label="Un grado menos de azimut">▼</button><button type="button" class="es-flecha" data-esaz="1" title="Un grado más (gira hacia el oeste)" aria-label="Un grado más de azimut">▲</button></span></label>
-      ${campo('margen', 'Margen al borde (m)', f.margen)}
-      ${campo('margen_obst', 'Margen a obstáculos (m)', f.margen_obst)}
-      ${campo('sep_col', 'Entre paneles, de lado (m)', f.sep_col)}
-      ${campo('sep_fila', plana ? 'Pasillo entre filas (m)' : 'Entre filas (m)', f.sep_fila, plana ? `placeholder="${esc(esCifra(esPasilloAuto(f, panel, E.d.lat), 2))} (sin sombra, IDAE)"` : '')}
-      ${campo('altura', plana ? 'Altura de la cubierta (m), para el 3D' : 'Altura del alero (m), para el 3D', f.altura == null ? estudio.ALTURA_ALERO : f.altura)}
+      ${campo('azimut', 'Azimut (0 sur, 90 oeste)', f.azimut, '°', 'title="Hacia dónde miran los paneles. Al cambiarlo giran solo ellos; el tejado se queda."', 'az')}
+      ${plana ? campo('inclinacion', 'Inclinación de los paneles', f.inclinacion, '°') : '<span></span>'}
+      ${campo('margen', 'Margen al borde', f.margen, 'm')}
+      ${campo('margen_obst', 'Margen a obstáculos', f.margen_obst, 'm')}
+      ${campo('sep_col', 'Entre paneles, de lado', f.sep_col, 'm')}
+      ${campo('sep_fila', plana ? 'Pasillo entre filas' : 'Entre filas', f.sep_fila, 'm', plana ? `placeholder="${esc(esCifra(esPasilloAuto(f, panel, E.d.lat), 2))} (IDAE)" title="Vacío: el pasillo que hace falta para que una fila no dé sombra a la siguiente (IDAE)"` : '')}
     </div>
-    <div class="row g8" style="margin-top:10px;flex-wrap:wrap">
-      <span class="pill" data-a="es_alero" style="${E.modo === 'alero' ? 'background:var(--verde);color:#fff' : ''}">${E.modo === 'alero' ? 'Toca ese lado en el mapa…' : plana ? 'Tocar el lado al que miran' : 'Tocar el alero'}</span>
-      <span class="tiny" id="es-mira">${esMiraHTML(f)}</span>
+    <div class="tiny" id="es-mira" style="margin-top:8px">${esMiraHTML(f)}</div>
+    <div class="tiny" style="margin-top:12px">Colocación</div>
+    <div class="row g8" style="margin-top:6px;flex-wrap:wrap">
+      <span class="chip${f.manual ? '' : ' on'}" data-a="es_colocacion" data-m="auto" title="La app llena el faldón de paneles">Automática</span><span class="chip${f.manual ? ' on' : ''}" data-a="es_colocacion" data-m="mano" title="Se quedan los que hay y a partir de ahí los pones y quitas tú">A mano</span>
     </div>
-    <div id="es-cuenta" style="margin-top:12px;font:400 14px/1.5 var(--sans)">${esCuentaHTML(f)}</div>
-    ${(f.obstaculos || []).length ? `<div class="tiny" style="margin-top:8px">${f.obstaculos.map((_, k) => `Obstáculo ${k + 1} · <span data-a="es_quitarObst" data-i="${k}" style="text-decoration:underline;cursor:pointer">quitar</span>`).join('<br>')}</div>` : ''}
+    ${E.autoSeguro === f.id ? `<div class="tiny" style="margin-top:8px;color:var(--rojo);line-height:1.5">Al volver a «Automática» se pierde lo colocado a mano. <span data-a="es_colocacion" data-m="auto" style="text-decoration:underline;cursor:pointer">Sí, volver</span></div>` : ''}
     <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
-      <span class="pill" data-a="es_obstaculo" style="${E.modo === 'obstaculo' ? 'background:var(--verde);color:#fff' : ''}">+ Obstáculo</span>
+      <span class="pill" data-a="es_ponerPanel" style="${E.modo === 'panel' ? 'background:var(--verde);color:#fff' : ''}">${E.modo === 'panel' ? 'Toca en el mapa donde va cada panel · Listo' : '+ Añadir panel'}</span>
+    </div>`;
+  return `<div class="card elegida" style="margin-top:8px;padding:14px">
+    <div class="row g8">${punto}<input class="inp" data-f="es:fnombre" value="${esc(f.nombre || '')}" placeholder="Nombre del faldón" autocomplete="off" style="flex:1;min-width:0;padding:8px 10px"></div>
+    <div class="es-tabs"><span class="${tab === 'tejado' ? 'on' : ''}" data-a="es_tab" data-t="tejado">Tejado</span><span class="${tab === 'paneles' ? 'on' : ''}" data-a="es_tab" data-t="paneles">Paneles</span></div>
+    ${tab === 'tejado' ? tejado : paneles}
+    <div id="es-cuenta" style="margin-top:14px;font:400 14px/1.5 var(--sans)">${esCuentaHTML(f)}</div>
+    <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
       <span style="flex:1"></span>
       <span class="pill" data-a="es_quitarFaldon" style="${E.quitar === f.id ? 'background:var(--rojo);color:#fff' : ''}">${E.quitar === f.id ? '¿Seguro? Quitar' : 'Quitar faldón'}</span>
     </div>
@@ -17167,7 +17300,7 @@ function esLadoHTML() {
     <div class="row g8"><input class="inp" data-f="es:busq" value="${esc(E.busq || '')}" placeholder="Dirección: calle, número y municipio" autocomplete="off" style="flex:1;min-width:0;padding:11px 12px"><span class="pill" data-a="es_buscar" style="flex:none">${E.buscando ? '…' : 'Buscar'}</span></div>
     <div id="es-sug">${esSugHTML()}</div>
     <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
-      ${dibujando ? `<span class="pill" data-a="es_cancelar" style="background:var(--verde);color:#fff">Cancelar el dibujo</span>` : `<span class="pill pill-verde" data-a="es_dibujar">+ Dibujar faldón</span>`}
+      ${dibujando ? `<span class="pill" data-a="es_cancelar" style="background:var(--verde);color:#fff">Cancelar el dibujo</span>` : `<span class="pill pill-verde" data-a="es_dibujar">+ Dibujar faldón</span><span class="pill" data-a="es_porMedidas" title="Un faldón rectangular al que se le escriben las medidas">+ Por medidas</span>`}
       <span class="pill" data-a="es_catastro" style="${E.catastro ? 'background:var(--tinta-f);color:#fff' : ''}">Catastro</span>
     </div>
     ${dibujando ? `<div class="tiny" style="margin-top:8px;line-height:1.5">${E.modo === 'obstaculo' ? 'Marca las esquinas del obstáculo (chimenea, claraboya, máquina…)' : 'Marca las esquinas del faldón, una a una'} y cierra tocando la primera. Luego se pueden mover.</div>` : ''}

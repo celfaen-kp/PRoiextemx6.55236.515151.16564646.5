@@ -157,7 +157,7 @@ comprueba('y en el 3D cada panel va con el color de su ramal', col.colorPanel('S
 
 titulo('la altura del alero y los botones');
 var ficha2 = esFaldonHTML(E.d.faldones[0], 0);
-comprueba('la ficha del faldón pide la altura del alero, 3 m si no se ha escrito', /data-f="es:altura" value="3"/.test(ficha2) && /Altura del alero \(m\), para el 3D/.test(ficha2));
+comprueba('la ficha del faldón pide la altura del alero, 3 m si no se ha escrito', /data-f="es:altura" value="3"/.test(ficha2) && /Altura del alero, para el 3D/.test(ficha2));
 A.esCampo('altura', '6,5');
 igual('y se guarda tal cual se escribe', E.d.faldones[0].altura, '6,5');
 var lado = esLadoHTML();

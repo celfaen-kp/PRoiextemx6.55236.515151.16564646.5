@@ -200,4 +200,94 @@ var cC2 = ES.calcularFaldon(Object.assign({}, fC, mC), { largo_m: 1.762, ancho_m
 igual('guardado y vuelto a calcular: los mismos 16', cC2.n, 16);
 igual('con su panel suelto', cC2.paneles.filter(function (x) { return x.suelto != null && !x.nocabe; }).length, 1);
 cerca('y la misma potencia', cC2.kwp, 16 * 0.54, 1e-9);
+
+titulo('las medidas a mano: un faldón rectangular (Enzo, 9-12-2026)');
+var mR = ES.medidasRect(RECT, 0);
+cerca('el alero mide 10', mR.largo, 10, 1e-9);
+cerca('y el fondo, 6', mR.fondo, 6, 1e-9);
+cerca('con el alero en un lado corto, al revés', ES.medidasRect(RECT, 1).largo, 6, 1e-9);
+comprueba('girado sigue siendo rectángulo', Math.abs(ES.medidasRect(GIR, 0).largo - 10) < 1e-9);
+igual('con cinco esquinas no lo es', ES.medidasRect([[0, 0], [10, 0], [10, 6], [5, 7], [0, 6]], 0), null);
+igual('torcido (un trapecio) tampoco', ES.medidasRect([[0, 0], [10, 0], [9, 6], [0, 6]], 0), null);
+comprueba('con un grado de error al dibujarlo, sí', !!ES.medidasRect([[0, 0], [10, 0], [10.1, 6], [0, 6]], 0));
+var R8 = ES.rectangulo(8, 5, 0);
+cerca('un rectángulo de 8 × 5: 40 m²', ES.areaPoligono(R8), 40, 1e-9);
+igual('mirando al sur', ES.azimutDeAlero(R8, 0), 0);
+comprueba('en sentido antihorario', ES.areaConSigno(R8) > 0);
+igual('uno mirando 34° al oeste', ES.azimutDeAlero(ES.rectangulo(7.8, 6.3, 34), 0), 34);
+cerca('con sus medidas', ES.medidasRect(ES.rectangulo(7.8, 6.3, 34), 0).fondo, 6.3, 1e-9);
+// Cambiar las medidas de un faldón guardado (coordenadas del mapa).
+var fR = { puntos: geo, alero: 0 }, oR = ES.centroDe(geo);
+var n1 = ES.cambiarMedidas(fR, 12, 6), p1 = n1.map(function (q) { return ES.aLocal(q, oR); }), m1r = ES.medidasRect(p1, 0);
+cerca('alero de 10 a 12 m', m1r.largo, 12, 1e-4);
+cerca('el fondo no cambia', m1r.fondo, 6, 1e-4);
+cerca('crece por los dos lados: un metro por cada uno', p1[0][0], -6, 1e-4);
+cerca('el alero sigue en su línea', p1[0][1], -3, 1e-4);
+var n2 = ES.cambiarMedidas(fR, 10, 4.5), p2 = n2.map(function (q) { return ES.aLocal(q, oR); });
+cerca('fondo de 6 a 4,5 m', ES.medidasRect(p2, 0).fondo, 4.5, 1e-4);
+cerca('el alero no se mueve', p2[0][1], -3, 1e-4);
+cerca('la cumbrera baja', p2[2][1], 1.5, 1e-4);
+var n3 = ES.cambiarMedidas({ puntos: geo, alero: 1 }, 8, 10), p3 = n3.map(function (q) { return ES.aLocal(q, oR); });
+cerca('con el alero en el lado este: el alero pasa a 8', ES.medidasRect(p3, 1).largo, 8, 1e-4);
+cerca('y el fondo no se toca', ES.medidasRect(p3, 1).fondo, 10, 1e-4);
+cerca('ese alero sigue al este', p3[1][0], 5, 1e-4);
+var geoH = geo.slice().reverse(), n4 = ES.cambiarMedidas({ puntos: geoH, alero: 2 }, 12, 6);
+comprueba('dibujado en el otro sentido también sale un rectángulo', !!ES.medidasRect(n4.map(function (q) { return ES.aLocal(q, oR); }), 2));
+cerca('de 12 de alero', ES.medidasRect(n4.map(function (q) { return ES.aLocal(q, oR); }), 2).largo, 12, 1e-4);
+igual('una medida disparatada se recorta', Math.round(ES.medidasRect(ES.cambiarMedidas(fR, 0.01, 6).map(function (q) { return ES.aLocal(q, oR); }), 0).largo * 10), 5);
+igual('un faldón que no es rectángulo no se toca', ES.cambiarMedidas({ puntos: geo.concat([[39.5701, 2.6499]]), alero: 0 }, 5, 5), null);
+// Pasar a rectángulo un faldón dibujado a mano.
+var trap = [[0, 0], [10, 0], [9, 6], [1, 5.5]].map(function (q) { return [39.57 + q[1] / kk.lat, 2.65 + q[0] / kk.lng]; });
+var hr = ES.hacerRectangulo({ puntos: trap, alero: 0 }), oT = ES.centroDe(trap), pH = hr.puntos.map(function (q) { return ES.aLocal(q, oT); }), mH = ES.medidasRect(pH, 0);
+comprueba('el trapecio pasa a rectángulo', !!mH && hr.alero === 0);
+cerca('de 10 de alero', mH.largo, 10, 1e-3);
+cerca('y 6 de fondo (lo envuelve)', mH.fondo, 6, 1e-3);
+igual('mirando igual que antes', ES.azimutDeAlero(pH, 0), 0);
+
+titulo('girar y mover el faldón entero');
+var fG = { puntos: geo, obstaculos: [[[39.57002, 2.65002], [39.57003, 2.65002], [39.57003, 2.65004]]], quitados: [[39.57001, 2.65001]], sueltos: [[39.57002, 2.65003]] };
+var g34 = ES.girarFaldon(fG, 34), oG = ES.centroDe(geo), polG = g34.puntos.map(function (q) { return ES.aLocal(q, ES.centroDe(g34.puntos)); });
+igual('girado 34°: mira 34° al oeste', ES.azimutDeAlero(polG, 0), 34);
+cerca('con las mismas medidas', ES.medidasRect(polG, 0).largo, 10, 1e-4);
+cerca('y el mismo centro', ES.centroDe(g34.puntos)[0], oG[0], 1e-9);
+igual('−20°: hacia el este', ES.azimutDeAlero(ES.girarFaldon(fG, -20).puntos.map(function (q) { return ES.aLocal(q, oG); }), 0), -20);
+var dist = function (a, b) { var x = ES.aLocal(a, oG), y = ES.aLocal(b, oG); return Math.hypot(x[0] - y[0], x[1] - y[1]); };
+cerca('el panel suelto gira con el tejado (misma distancia a la esquina)', dist(g34.sueltos[0], g34.puntos[0]), dist(fG.sueltos[0], fG.puntos[0]), 1e-6);
+cerca('y el obstáculo', dist(g34.obstaculos[0][2], g34.puntos[1]), dist(fG.obstaculos[0][2], fG.puntos[1]), 1e-6);
+cerca('y los quitados', dist(g34.quitados[0], g34.puntos[2]), dist(fG.quitados[0], fG.puntos[2]), 1e-6);
+var ida34 = ES.girarFaldon(g34, -34);
+cerca('ida y vuelta: queda donde estaba', dist(ida34.puntos[0], geo[0]), 0, 1e-6);
+var tr = ES.trasladarFaldon(fG, 0.0001, -0.0002);
+cerca('movido: la latitud', tr.puntos[0][0], geo[0][0] + 0.0001, 1e-12);
+cerca('movido: la longitud', tr.puntos[0][1], geo[0][1] - 0.0002, 1e-12);
+cerca('el suelto se mueve con él', tr.sueltos[0][1], 2.65003 - 0.0002, 1e-12);
+cerca('y el obstáculo', tr.obstaculos[0][0][0], 39.57002 + 0.0001, 1e-12);
+igual('sin nada, no revienta', ES.trasladarFaldon({}, 1, 1).puntos.length + ES.girarFaldon({}, 10).sueltos.length, 0);
+
+titulo('paneles puestos a mano');
+// «A mano»: la rejilla no pone ninguno, pero sigue de guía.
+var aMano = ES.colocarPaneles(RECT, Object.assign({}, base, { manual: true }));
+igual('a mano y sin poner ninguno: cero paneles', aMano.n, 0);
+comprueba('pero se puede poner (hay guía)', !!aMano.marco && aMano.filas === 0);
+var guia = ES.sitioDeSuelto(aMano, [5.5, 3.05], -1, 0.3);
+comprueba('en un faldón vacío cabe donde se toque', guia.cabe);
+comprueba('y se alinea con la guía', r.paneles.some(function (x) { return Math.hypot(x.centro[0] - guia.centro[0], x.centro[1] - guia.centro[1]) < 1e-6; }));
+var cM = Object.assign({}, aMano, { origen: ORI }), pm1 = ES.ponerPanel({ quitados: [], sueltos: [] }, cM, guia.centro);
+igual('queda apuntado como suelto', pm1.sueltos.length, 1);
+var conUno = ES.colocarPaneles(RECT, Object.assign({}, base, { manual: true, sueltos: pm1.sueltos.map(aL) }));
+igual('un panel', conUno.n, 1);
+igual('una fila de uno', conUno.filas + '-' + conUno.columnas, '1-1');
+comprueba('encima del que hay no cabe otro', !ES.sitioDeSuelto(conUno, guia.centro, -1, 0).cabe);
+comprueba('al lado sí', ES.sitioDeSuelto(conUno, [guia.centro[0] + conUno.huella.pasoU, guia.centro[1]], -1, 0).cabe);
+// Todos los de la rejilla pasados a «a mano»: queda igual.
+var todos = ES.colocarPaneles(RECT, Object.assign({}, base, { manual: true, sueltos: r.paneles.map(function (x) { return x.centro; }) }));
+igual('los 24 de la rejilla, puestos a mano: 24', todos.n, 24);
+igual('en las mismas 3 filas de 8', todos.filas + '-' + todos.columnas, '3-8');
+igual('y se cablean igual', ES.ordenSerpiente(todos.paneles, 'abajo-izq').map(function (x) { return x.fila + '.' + x.col; }).join(' '), ES.ordenSerpiente(r.paneles, 'abajo-izq').map(function (x) { return x.fila + '.' + x.col; }).join(' '));
+// En automático: añadir uno en un hueco vacío de la rejilla lo devuelve; fuera de ella, queda suelto.
+var pm2 = ES.ponerPanel(fH, cH, huecoAlto.centro);
+igual('en un hueco de la rejilla: vuelve ese hueco', pm2.quitados.length + '-' + pm2.sueltos.length, '7-0');
+var pm3 = ES.ponerPanel(fH, cH, [huecoAlto.centro[0] + 0.3, huecoAlto.centro[1]]);
+igual('fuera de la rejilla: uno suelto', pm3.quitados.length + '-' + pm3.sueltos.length, '8-1');
+igual('y es un panel más', ES.colocarPaneles(RECT, Object.assign({}, base, { quitados: pm3.quitados.map(aL), sueltos: pm3.sueltos.map(aL) })).n, 17);
 resultado();

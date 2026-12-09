@@ -874,6 +874,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 <h3 id="pres-solar">Estudio solar</h3>
 <p>La pestaña <b>Solar</b> sirve para estudiar un tejado sin salir de la app: lo dibujas sobre la foto aérea, la app coloca los paneles, elige contigo el inversor, reparte los strings y calcula la producción del año. Cada estudio puede ser de un <b>cliente</b>, se ve en <b>3D</b>, calcula el <b>ahorro y la amortización</b> con la factura de luz del cliente y el importe del presupuesto, y se saca en un <b>informe</b> para imprimir o mandar en PDF. Se usa mejor en el ordenador o en una tableta; en el móvil funciona, con el mapa arriba y los datos debajo.</p>
 <figure class="ancha"><img src="img/pres-estudio.png" alt="Estudio solar: un faldón dibujado sobre la foto aérea, con sus paneles"><figcaption><b>El tejado.</b> A la izquierda, la foto aérea (ortofoto del PNOA, del Instituto Geográfico Nacional) con el faldón y sus paneles; a la derecha, sus datos.</figcaption></figure>
+<figure class="ancha"><img src="img/pres-estudio-paneles.png" alt="Estudio solar: la pestaña Paneles de la ficha del faldón, con un panel movido a mano"><figcaption><b>La pestaña Paneles.</b> El azimut con sus flechas, los márgenes, la colocación y <b>+ Añadir panel</b>. En el mapa, un panel movido a mano y dos huecos.</figcaption></figure>
 <div class="pantalla">
   <img src="img/pres-estudios.png" alt="Lista de estudios solares">
   <div class="txt">
@@ -881,8 +882,26 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
     <div class="paso"><b class="n">1</b><div><span class="btn">+ Nuevo</span>. Arriba, <b>el cliente</b>: escribe su nombre, su NIF o su teléfono y tócalo en la lista (tiene que estar dado de alta en <b>Clientes</b>). Si el estudio es nuevo, su dirección pasa sola al buscador del mapa. <span class="btn gris">Cambiar</span> lo sustituye por otro o deja el estudio sin cliente. No es obligatorio: se puede poner después.</div></div>
     <div class="paso"><b class="n">·</b><div><b>Busca la dirección</b> (o acércate a mano en el mapa). <span class="btn gris">Catastro</span> pinta encima las parcelas, por si ayuda a encontrar la casa.</div></div>
     <div class="paso"><b class="n">2</b><div><span class="btn verde">+ Dibujar faldón</span>: marca las esquinas una a una y <b>cierra tocando la primera</b>. Cada cara del tejado que mira a un lado distinto es un faldón aparte. Después las esquinas se pueden mover, y tocando el punto del medio de un lado sale una esquina nueva.</div></div>
-    <div class="paso"><b class="n">3</b><div>Dile <b>hacia dónde cae</b>: <span class="btn gris">Tocar el alero</span> y toca el lado de abajo del faldón (el del canalón). De ahí sale la orientación; el lado queda en amarillo con el rótulo «ALERO». Pon también la <b>inclinación</b>. Para afinar el giro, las dos flechas <span class="btn gris">▼</span> <span class="btn gris">▲</span> de la casilla <b>Azimut</b> suben o bajan un grado cada vez (con el dedo apretado siguen girando) y los paneles giran en el mapa a la vez.</div></div>
+    <div class="paso"><b class="n">·</b><div>O <span class="btn gris">+ Por medidas</span>, si ya sabes lo que mide: sale un rectángulo en el centro del mapa (acércate antes a la casa) y le escribes sus medidas en la ficha, como se explica más abajo.</div></div>
+    <div class="paso"><b class="n">3</b><div>Dile <b>hacia dónde cae</b>: <span class="btn gris">Tocar el alero</span> y toca el lado de abajo del faldón (el del canalón). De ahí sale la orientación; el lado queda en amarillo con el rótulo «ALERO». Pon también la <b>inclinación</b>.</div></div>
     <div class="paso"><b class="n">4</b><div>Los paneles se colocan solos, dejando el <b>margen al borde</b> y la separación que pongas. <b>En vertical</b> o <b>Tumbados</b>. Toca un panel para <b>quitarlo</b> y otra vez para devolverlo. <span class="btn gris">+ Obstáculo</span> marca una chimenea o una claraboya y los paneles la esquivan.</div></div>
+    <h4>La ficha del faldón: Tejado y Paneles</h4>
+    <p>La ficha del faldón elegido tiene dos pestañas. Cada casilla lleva su unidad al lado, y las de ángulos tienen una flecha a cada lado del número, <span class="btn gris">‹</span> <span class="btn gris">›</span>: un grado por toque, y con el dedo apretado sigue girando mientras lo ves en el mapa.</p>
+    <table>
+      <tr><th>Tejado</th><th>Para qué</th></tr>
+      <tr><td>Longitud del alero y fondo</td><td>Lo que mide el faldón, si es un <b>rectángulo</b>. Escribe la medida y sal de la casilla (o Intro): el alero se queda en su línea y el faldón crece o encoge. El fondo se puede dar <b>en planta</b> (como se ve en la foto) o <b>sobre el tejado</b> (lo que mides con la cinta); la app pasa de uno a otro con la inclinación.</td></tr>
+      <tr><td>Giro del tejado</td><td>Hacia dónde mira el alero. Al cambiarlo <b>gira el faldón entero</b>, con sus paneles y sus obstáculos, para cuadrarlo con la foto.</td></tr>
+      <tr><td>Inclinación y altura del alero</td><td>La inclinación cuenta para los paneles que caben y para la producción; la altura, solo para el dibujo en 3D.</td></tr>
+      <tr><td>Mover el faldón</td><td>En el mapa, arrastra el botón redondo <b>✥</b> que tiene junto a una esquina: se mueve entero.</td></tr>
+    </table>
+    <p>Un faldón dibujado a mano que no sea un rectángulo no tiene casillas de medidas (lo que mide cada lado está en el mapa). <b>Hacerlo rectangular</b> lo cambia por el rectángulo que lo envuelve; pregunta antes, porque sustituye lo dibujado.</p>
+    <table>
+      <tr><th>Paneles</th><th>Para qué</th></tr>
+      <tr><td>Azimut de los paneles</td><td>Hacia dónde miran los paneles. Sale del alero; si lo cambias aquí <b>giran solo los paneles</b> y el tejado se queda (lo normal en una cubierta plana).</td></tr>
+      <tr><td>Márgenes y separaciones</td><td>Al borde, a los obstáculos, entre paneles y entre filas.</td></tr>
+      <tr><td>Colocación</td><td><b>Automática</b>: la app llena el faldón. <b>A mano</b>: se quedan los paneles que hay y desde ahí no se coloca ninguno solo, aunque cambies un margen; los pones y quitas tú. Volver a «Automática» tira lo puesto a mano (pregunta antes).</td></tr>
+      <tr><td><span class="btn gris">+ Añadir panel</span></td><td>Con el botón en verde, <b>cada toque en el mapa pone un panel</b> ahí, alineado con los demás si cae cerca. Con ratón se ve antes su silueta: verde si cabe, roja si no. Toca otra vez el botón para acabar.</td></tr>
+    </table>
     <div class="paso"><b class="n">·</b><div><b>Agarra un panel y arrástralo</b> para ponerlo en otro sitio del faldón. Al pasar cerca de una fila o una columna se pega a ella; si se pone <b>rojo</b>, ahí no se puede dejar (se sale del faldón, pisa el margen, un obstáculo u otro panel) y al soltarlo vuelve a donde estaba. Su hueco queda vacío, así que el número de paneles no cambia. Tocar un panel movido lo quita; <b>dejarlos como salieron</b>, debajo de la cuenta de paneles, deshace todo lo hecho a mano en ese faldón.</div></div>
     <p>En una cubierta <b>Plana</b> los paneles van en filas inclinadas mirando a donde digas, con el pasillo entre filas que hace falta para que una no dé sombra a la siguiente (regla del IDAE para la latitud del tejado). Si escribes tú el pasillo, manda el tuyo.</p>
     <h4>Strings y producción</h4>
@@ -1097,7 +1116,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 36.4 (9-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 36.5 (9-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

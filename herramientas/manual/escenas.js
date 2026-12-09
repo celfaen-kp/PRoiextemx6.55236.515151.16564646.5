@@ -421,6 +421,16 @@
       E.lista = [{ id: 's1', nombre: 'Nave Vidal · cubierta sur', direccion: 'Polígono de ejemplo, Palma', cliente: { nombre: 'Pep Vidal' }, n_paneles: 16, kwp: 8.16, kwh_anual: 12811, updated_at: iso(1, 10) },
         { id: 's2', nombre: 'Casa Roca', direccion: 'Esporles', cliente: { nombre: 'Familia Roca' }, n_paneles: 0, kwp: 0, kwh_anual: null, updated_at: iso(4, 17) }]; },
     'pres-estudio': () => { estudioEscena(false); },
+    // La pestaña «Paneles» de la ficha del faldón, con un panel movido a mano y dos huecos.
+    'pres-estudio-paneles': () => {
+      estudioEscena(false);
+      const E = m.es.estado(), G = m.es.modulo, f = E.d.faldones[0]; E.tabF = 'paneles';
+      m.es.recalcular();
+      const c = E.calc.F1, de = (fila, col) => c.paneles.find((p) => p.fila === fila && p.col === col), geo = (p) => G.aGeo(p.centro, c.origen);
+      f.quitados = [geo(de(1, 6)), geo(de(1, 7)), geo(de(1, 5))];
+      f.sueltos = [G.aGeo([(de(1, 6).centro[0] + de(1, 7).centro[0]) / 2, (de(1, 6).centro[1] + de(1, 7).centro[1]) / 2], c.origen)];
+      m.es.recalcular();
+    },
     'pres-estudio-strings': () => { estudioEscena(true); window.__scrollLado = 'Strings en'; },
     // La vista en 3D (V36.2): el mismo estudio, con el tejado levantado y cada string de su color.
     'pres-estudio-3d': () => { estudioEscena(true); m.es.estado().v3d = true; },
