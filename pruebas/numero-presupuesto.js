@@ -41,3 +41,14 @@ var fuente = read(RUTA_TMP + '/app.js');
 comprueba('el PDF lleva el número en la cabecera', fuente.indexOf("esc(T.presupuesto)}${numPresu(d) ? ' · ' + esc(T.num || 'Nº') + ' ' + esc(numPresu(d)) : ''}") > 0);
 comprueba('no se manda al cliente sin número', fuente.indexOf('no tiene número y no se manda sin él') > 0 && fuente.indexOf('await presuAsegurarNumero(d)') > 0);
 comprueba('al subir, primero la oferta y después el PDF con su número', fuente.indexOf('primera = await visitasDB.presupuestoATeamleader(id, false, null)') > 0);
+
+titulo('el descuento al pie, al actualizar la oferta en Teamleader');
+// Enzo, 9-12-2026: 18 ofertas con descuento llevaban semanas sin actualizarse («Discount not found»).
+var LIN = [{ precio_venta: 900 }, { precio_venta: 450 }];
+igual('las líneas de la app ya llevan el descuento dentro: no se manda otra vez', NUMERO.descuentosDeOferta({ dto_global_pct: 10, total_venta: 1350 }, LIN).length, 0);
+igual('aunque baile un céntimo por el redondeo', NUMERO.descuentosDeOferta({ dto_global_pct: 10, total_venta: 1350.01 }, LIN).length, 0);
+igual('sin descuento, nada', NUMERO.descuentosDeOferta({ dto_global_pct: 0, total_venta: 1350 }, LIN).length, 0);
+var bruto = NUMERO.descuentosDeOferta({ dto_global_pct: 10, total_venta: 1215 }, LIN);
+igual('si las líneas vienen sin él (oferta hecha en Teamleader, sin recalcular), sí va', bruto.length + ' ' + bruto[0].type + ' ' + bruto[0].value, '1 percentage 10');
+igual('con dos decimales', NUMERO.descuentosDeOferta({ dto_global_pct: 7.456, total_venta: 1000 }, LIN)[0].value, 7.46);
+igual('sin líneas y con descuento, se manda', NUMERO.descuentosDeOferta({ dto_global_pct: 5, total_venta: 100 }, null).length, 1);

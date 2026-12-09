@@ -103,7 +103,7 @@ if ruta.exists():
     m = re.search(r"// --- PURO: inicio \(número de la oferta\).*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
     t = re.sub(r": (any|number|string)\b", "", m.group(1) if m else '')
     (FUERA / 'numero-presupuesto.js').write_text('var NUMERO = (function () {\n' + t
-        + '\nreturn { numeroDeNombre: numeroDeNombre, numerosDeOportunidad: numerosDeOportunidad };\n})();\n')
+        + '\nreturn { numeroDeNombre: numeroDeNombre, numerosDeOportunidad: numerosDeOportunidad, descuentosDeOferta: descuentosDeOferta };\n})();\n')
 
 
 # Los adjuntos extra del correo del presupuesto (4-12-2026): lo que comprueba la función antes de mandarlos.

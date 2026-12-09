@@ -324,6 +324,23 @@ function numerosDeOportunidad(refOportunidad: any, ofertas: any) {
   });
   return salida;
 }
+/**
+ * El descuento al pie que se manda a Teamleader al ACTUALIZAR una oferta (Enzo, 9-12-2026).
+ * Las líneas de la app ya lo llevan dentro (precio_venta es lo que queda de cada línea, y su
+ * suma es el total): mandarlo además como descuento de la oferta lo aplicaría dos veces, y
+ * Teamleader lo rechaza («Discount not found»), así que 18 ofertas con descuento llevaban
+ * semanas sin actualizarse allí. Al crear la oferta tampoco se manda. Solo va si las líneas
+ * vienen sin él (una oferta hecha en Teamleader que aquí no se ha recalculado todavía).
+ */
+// deno-lint-ignore no-explicit-any
+function descuentosDeOferta(p: any, lineas: any) {
+  const pct = Number(p && p.dto_global_pct) || 0;
+  if (!(pct > 0)) return [];
+  // deno-lint-ignore no-explicit-any
+  const suma = (lineas || []).reduce((t: number, l: any) => t + (Number(l.precio_venta) || 0), 0);
+  if (Math.abs(suma - (Number(p.total_venta) || 0)) <= 0.05) return [];
+  return [{ type: 'percentage', value: Math.round(pct * 100) / 100, description: 'Descuento' }];
+}
 // --- PURO: fin (número de la oferta) ---
 
 /** Los números de las ofertas de una oportunidad, preguntando a Teamleader. */
@@ -942,7 +959,7 @@ async function actualizarOfertaEnTl(sb: any, id: string) {
     await crm(token, 'quotations.update', {
       id: yaOferta, currency: { code: 'EUR', exchange_rate: 1 },
       grouped_lines: grupos.map((g) => ({ section: { title: g.titulo }, line_items: itemsDe(g, ivas) })),
-      discounts: Number(p.dto_global_pct) > 0 ? [{ type: 'percentage', value: dosDec(Number(p.dto_global_pct)), description: 'Descuento' }] : [],
+      discounts: descuentosDeOferta(p, lineas),
     });
     if (dealIdQ) { try { await crm(token, 'deals.update', { id: dealIdQ, estimated_value: { amount: dosDec(Number(p.total_venta) || 0), currency: 'EUR' } }); } catch (_) { /* el importe es lo de menos */ } }
     // La fecha de la oferta tras nuestro cambio, para que la sincronización no lo traiga de vuelta.
