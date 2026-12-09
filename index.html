@@ -217,6 +217,11 @@ a:hover{color:var(--tinta)}
 .es-campos{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;margin-top:12px}
 .es-campos label{display:block;font:400 11px/1.3 var(--sans);color:var(--t2)}
 .es-campos .inp{padding:9px 10px;margin-top:4px}
+/* El azimut, con dos flechas para girar los paneles grado a grado y verlo en el mapa (Enzo, 9-12-2026). */
+.es-giro{display:flex;gap:5px;align-items:stretch;margin-top:4px}
+.es-giro .inp{margin-top:0;flex:1;min-width:0}
+.es-flecha{flex:none;width:34px;border-radius:11px;border:1px solid var(--l2);background:var(--blanco);color:var(--tinta);font:400 11px/1 var(--sans);cursor:pointer;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.es-flecha:active{background:rgba(var(--tinta-rgb),.1)}
 .es-tabla{width:100%;border-collapse:collapse;font:400 12px/1.35 var(--sans);margin-top:8px}
 .es-tabla th{font:400 10px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--t3);padding:4px;text-align:right}
 .es-tabla td{padding:7px 4px;border-top:1px solid var(--l1);text-align:right;vertical-align:top}
@@ -589,7 +594,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.3'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.4'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -16533,7 +16538,7 @@ const ES_ESCUCHA = {
       return esCambio();
     }
     const origen = estudio.centroDe(pts), pol = pts.map((p) => estudio.aLocal(p, origen)), alero = estudio.aleroDeAzimut(pol, 0);
-    const f = Object.assign({ id: uid(), nombre: 'Faldón ' + (d.faldones.length + 1), puntos: pts, alero, azimut: estudio.azimutDeAlero(pol, alero), obstaculos: [], quitados: [] }, ES_FALDON);
+    const f = Object.assign({ id: uid(), nombre: 'Faldón ' + (d.faldones.length + 1), puntos: pts, alero, azimut: estudio.azimutDeAlero(pol, alero), obstaculos: [], quitados: [], sueltos: [] }, ES_FALDON);
     d.faldones.push(f); E.sel = f.id;
     if (d.lat == null) { d.lat = origen[0]; d.lng = origen[1]; }
     esCambio();
@@ -16551,8 +16556,10 @@ const ES_ESCUCHA = {
     const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); if (!f || !f.obstaculos || !f.obstaculos[i] || pts.length < 3) return;
     f.obstaculos[i] = pts; esCambio(true);
   },
-  alPanel(id, centro, estaba) {
+  alPanel(id, centro, estaba, suelto) {
     const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); if (!f) return;
+    // Uno movido a mano: tocarlo lo quita del todo (su hueco de la rejilla sigue vacío; tocándolo vuelve).
+    if (suelto != null) { f.sueltos = (f.sueltos || []).filter((_, k) => k !== suelto); return esCambio(true); }
     const q = f.quitados || [];
     if (estaba) {
       let mejor = -1, menor = Infinity;
@@ -16561,6 +16568,13 @@ const ES_ESCUCHA = {
     } else q.push(centro);
     f.quitados = q; esCambio(true);
   },
+  // Un panel arrastrado y soltado donde cabe (Enzo, 9-12-2026: «quiero poder agarrar y arrastrar un panel»).
+  alArrastrar(id, i, centro) {
+    const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id), c = E.calc[id]; if (!f || !c) return;
+    const r = estudio.moverPanel(f, c, i, centro);
+    f.quitados = r.quitados; f.sueltos = r.sueltos; esCambio(true);
+  },
+  alNoCabe() { toast('Ahí no cabe: se sale del faldón, pisa el margen o toca otro panel'); },
   alFaldon(id) { const E = esEstado(); if (E.sel === id) return; E.sel = id; esPintarMapa(); esRefrescarLado(); },
   alAlero(id, lado) {
     const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); E.modo = null; if (!f) return;
@@ -16688,7 +16702,7 @@ A.es = async (a, d) => {
     return esCambio();
   }
   if (a === 'es_orient' && f) { f.orientacion = d.o; return esCambio(); }
-  if (a === 'es_reponer' && f) { f.quitados = []; return esCambio(); }
+  if (a === 'es_reponer' && f) { f.quitados = []; f.sueltos = []; return esCambio(); }
   if (a === 'es_quitarObst' && f) { f.obstaculos.splice(Number(d.i), 1); return esCambio(); }
   if (a === 'es_quitarFaldon' && f) {
     if (E.quitar !== f.id) { E.quitar = f.id; return esRefrescarLado(); }
@@ -16830,6 +16844,34 @@ A.esCampo = (k, valor, el) => {
     esCampoT = setTimeout(() => { esRecalcular(); esPintarMapa(k !== 'azimut'); const r = document.getElementById('es-cuenta'); if (r) r.innerHTML = esCuentaHTML(esFaldonSel()); const t = document.getElementById('es-total'); if (t) t.innerHTML = esTotalHTML(); const c = document.getElementById('es-res'); if (c) c.innerHTML = esResultadoHTML(); }, 250);
   }
 };
+/* Las dos flechas del azimut (Enzo, 9-12-2026: «en azimut poder subir y bajar los grados con dos flechitas para ver en real
+ * cómo se rota»). Cada toque es un grado; con el dedo apretado sigue girando. No se repinta la ficha (la flecha desaparecería
+ * de debajo del dedo): solo el mapa, el 3D, la casilla y los números. También valen las flechas del teclado en la casilla. */
+const esAzNormal = (a) => { let x = a % 360; if (x > 180) x -= 360; if (x <= -180) x += 360; return x || 0; };
+function esAzPaso(paso) {
+  const E = esEstado(), f = esFaldonSel(); if (!f || !E.d || (f.puntos || []).length < 3) return;
+  clearTimeout(esCampoT);
+  const a = esAzNormal(Math.round(esDec(f.azimut)) + paso), o = estudio.centroDe(f.puntos);
+  f.azimut = a; f.az_mano = true; f.alero = estudio.aleroDeAzimut(f.puntos.map((p) => estudio.aLocal(p, o)), a);
+  E.sucio = true;
+  esRecalcular(); esPintarMapa(true);
+  const pon = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  const casilla = document.querySelector('[data-f="es:azimut"]'); if (casilla) casilla.value = String(a);
+  pon('es-mira', esMiraHTML(f)); pon('es-cuenta', esCuentaHTML(f)); pon('es-total', esTotalHTML()); pon('es-res', esResultadoHTML());
+}
+let esAzT = 0;
+const esAzParar = () => { clearTimeout(esAzT); esAzT = 0; };
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target && e.target.closest && e.target.closest('[data-esaz]'); if (!b || V.view !== 'estudio') return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault();   // que no se lleve el foco ni salga el menú de mantener apretado
+  const paso = Number(b.dataset.esaz) || 0, sigue = () => { esAzPaso(paso); esAzT = setTimeout(sigue, 70); };
+  esAzParar(); esAzPaso(paso); esAzT = setTimeout(sigue, 420);
+});
+['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, esAzParar, true));
+// Con el teclado (Intro o espacio sobre la flecha) no hay «pointerdown»: un grado por pulsación.
+document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('[data-esaz]'); if (b && e.detail === 0 && V.view === 'estudio') esAzPaso(Number(b.dataset.esaz) || 0); });
+document.addEventListener('keydown', (e) => { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target && e.target.dataset && e.target.dataset.f === 'es:azimut' && V.view === 'estudio') { e.preventDefault(); esAzPaso(e.key === 'ArrowUp' ? 1 : -1); } });
 // Al salir de una casilla (o elegir en un desplegable) sí se repinta la ficha, ya con los números nuevos.
 document.addEventListener('change', (e) => { const f = e.target && e.target.dataset && e.target.dataset.f; if (f && f.startsWith('es:') && f !== 'es:busq' && f !== 'es:cli' && f !== 'es:nombre' && V.view === 'estudio') { clearTimeout(esCampoT); esRecalcular(); esPintarMapa(); esRefrescarLado(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.f === 'es:busq') { clearTimeout(esBuscaT); esBuscar(); } });
@@ -16925,15 +16967,20 @@ function esCuentaHTML(f) {
   const E = esEstado(), c = f && E.calc[f.id];
   if (!c) return '';
   if (c.demasiado) return 'Es un faldón demasiado grande para colocar los paneles uno a uno.';
-  const quit = c.paneles.length - c.n;
+  // Los movidos a mano dejan su hueco de la rejilla vacío: ese hueco no se cuenta como «quitado».
+  const mov = c.paneles.filter((p) => p.suelto != null && !p.nocabe).length, sin = c.paneles.filter((p) => p.nocabe).length;
+  const quit = Math.max(0, (c.huecos || 0) - mov - sin);
+  const mano = [mov ? mov + (mov === 1 ? ' movido' : ' movidos') : '', quit ? quit + (quit === 1 ? ' quitado' : ' quitados') : ''].filter(Boolean).join(' y ');
   return `<b>${esCifra(c.n)} ${c.n === 1 ? 'panel' : 'paneles'}</b> · ${esCifra(c.kwp, 2)} kWp${c.n ? ' · ' + c.filas + (c.filas === 1 ? ' fila' : ' filas') + ' de hasta ' + c.columnas : ''}`
     + `<br><span class="tiny">${f.tipo === 'plana' ? 'Cubierta de ' + esCifra(c.area_planta, 1) + ' m²' : 'Faldón de ' + esCifra(c.area_real, 1) + ' m² (' + esCifra(c.area_planta, 1) + ' m² en planta)'}</span>`
-    + (quit ? `<br><span class="tiny">${quit} ${quit === 1 ? 'quitado' : 'quitados'} a mano · <span data-a="es_reponer" style="text-decoration:underline;cursor:pointer">devolverlos</span></span>` : '');
+    + (mano || sin ? `<br><span class="tiny">${mano ? mano + ' a mano' : ''}${sin ? (mano ? ' · ' : '') + `<span style="color:var(--rojo)">${sin} movido${sin === 1 ? '' : 's'} que ya no cabe${sin === 1 ? '' : 'n'} (en rojo: no cuenta${sin === 1 ? '' : 'n'})</span>` : ''} · <span data-a="es_reponer" style="text-decoration:underline;cursor:pointer">dejarlos como salieron</span></span>` : '')
+    + (c.n ? `<br><span class="tiny">Toca un panel para quitarlo; arrástralo para moverlo.</span>` : '');
 }
 function esTotalHTML() {
   const E = esEstado(), t = esTotales(), p = esPanel();
   return `<b>${esCifra(t.n)} ${t.n === 1 ? 'panel' : 'paneles'} · ${esCifra(t.kwp, 2)} kWp</b>${p ? `<br><span class="tiny">${esc(p.marca + ' ' + p.modelo)} · ${esCifra(p.largo_m * 1000)} × ${esCifra(p.ancho_m * 1000)} mm</span>` : ''}`;
 }
+const esMiraHTML = (f) => `Mira al <b>${esc(estudio.nombreOrientacion(f.azimut).toLowerCase())}</b>${f.az_mano ? ' (azimut a mano)' : ''}`;
 function esFaldonHTML(f, i) {
   const E = esEstado(), c = E.calc[f.id] || { n: 0, kwp: 0 }, color = estudio.COLORES_FALDON[i % estudio.COLORES_FALDON.length], sel = f.id === E.sel, panel = esPanel();
   const punto = `<i class="es-punto" style="background:${color}"></i>`;
@@ -16949,7 +16996,7 @@ function esFaldonHTML(f, i) {
     </div>
     <div class="es-campos">
       ${campo('inclinacion', plana ? 'Inclinación de los paneles (°)' : 'Inclinación del tejado (°)', f.inclinacion)}
-      ${campo('azimut', 'Azimut (0 sur, −90 este, 90 oeste)', f.azimut)}
+      <label>Azimut (0 sur, −90 este, 90 oeste)<span class="es-giro"><input class="inp" data-f="es:azimut" value="${esc(String(f.azimut == null ? '' : f.azimut).replace('.', ','))}" inputmode="decimal" autocomplete="off"><button type="button" class="es-flecha" data-esaz="-1" title="Un grado menos (gira hacia el este)" aria-label="Un grado menos de azimut">▼</button><button type="button" class="es-flecha" data-esaz="1" title="Un grado más (gira hacia el oeste)" aria-label="Un grado más de azimut">▲</button></span></label>
       ${campo('margen', 'Margen al borde (m)', f.margen)}
       ${campo('margen_obst', 'Margen a obstáculos (m)', f.margen_obst)}
       ${campo('sep_col', 'Entre paneles, de lado (m)', f.sep_col)}
@@ -16958,7 +17005,7 @@ function esFaldonHTML(f, i) {
     </div>
     <div class="row g8" style="margin-top:10px;flex-wrap:wrap">
       <span class="pill" data-a="es_alero" style="${E.modo === 'alero' ? 'background:var(--verde);color:#fff' : ''}">${E.modo === 'alero' ? 'Toca ese lado en el mapa…' : plana ? 'Tocar el lado al que miran' : 'Tocar el alero'}</span>
-      <span class="tiny">Mira al <b>${esc(estudio.nombreOrientacion(f.azimut).toLowerCase())}</b>${f.az_mano ? ' (azimut a mano)' : ''}</span>
+      <span class="tiny" id="es-mira">${esMiraHTML(f)}</span>
     </div>
     <div id="es-cuenta" style="margin-top:12px;font:400 14px/1.5 var(--sans)">${esCuentaHTML(f)}</div>
     ${(f.obstaculos || []).length ? `<div class="tiny" style="margin-top:8px">${f.obstaculos.map((_, k) => `Obstáculo ${k + 1} · <span data-a="es_quitarObst" data-i="${k}" style="text-decoration:underline;cursor:pointer">quitar</span>`).join('<br>')}</div>` : ''}

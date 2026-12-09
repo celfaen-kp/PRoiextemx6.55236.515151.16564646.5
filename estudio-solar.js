@@ -173,12 +173,15 @@ export function pasilloEntreFilas(lat, alto) {
  * Coloca los paneles en un faldón.
  *   pol       [[x, y]…] en metros
  *   o         { azimut, inclinacion, tipo: 'inclinada' | 'plana', largo, ancho, orientacion: 'vertical' | 'horizontal',
- *               margen, sep_col, sep_fila, obstaculos: [[[x, y]…]…], margen_obst, quitados: [[x, y]…] }
- * Devuelve { paneles: [{ fila, col, esquinas: [[x, y]×4], centro: [x, y], quitado }], n, filas, columnas, huella }.
+ *               margen, sep_col, sep_fila, obstaculos: [[[x, y]…]…], margen_obst, quitados: [[x, y]…],
+ *               sueltos: [[x, y]…] (los centros de los paneles movidos a mano) }
+ * Devuelve { paneles: [{ fila, col, esquinas: [[x, y]×4], centro: [x, y], quitado, suelto (su número, si es uno movido),
+ *            nocabe }], n, filas, columnas, huella, marco (lo que hace falta para mover un panel: sitioDeSuelto),
+ *            huecos (cuántos sitios de la rejilla están vacíos a mano) }.
  * La fila 0 es la del alero y la columna 0 la de la izquierda mirando el tejado desde abajo.
  */
 export function colocarPaneles(pol, o) {
-  const vacio = { paneles: [], n: 0, filas: 0, columnas: 0, huella: null };
+  const vacio = { paneles: [], n: 0, filas: 0, columnas: 0, huella: null, marco: null, huecos: 0 };
   if (!pol || pol.length < 3 || !(o.largo > 0) || !(o.ancho > 0)) return vacio;
   const ejes = ejesDeAzimut(o.azimut), h = huellaPanel(o);
   const margen = Math.max(0, Number(o.margen) || 0), margenObst = Math.max(0, Number(o.margen_obst) || 0);
@@ -206,9 +209,12 @@ export function colocarPaneles(pol, o) {
     const u0 = u1 + i * h.pasoU / NU, v0 = v1 + j * h.pasoV / NV, r = rejilla(u0, v0);
     if (!mejor || r.length > mejor.length) { mejor = r; mu = u0; mv = v0; }
   }
-  if (!mejor || !mejor.length) return Object.assign(vacio, { huella: h });
+  const sueltos = (o.sueltos || []).filter((q) => q && q.length >= 2);
+  if ((!mejor || !mejor.length) && !sueltos.length) return Object.assign(vacio, { huella: h });
+  mejor = mejor || [];
   // Y se centra en el hueco, si al centrarla no se pierde ninguno.
   const centrar = (eje) => {
+    if (!mejor.length) return;
     let a = Infinity, b = -Infinity;
     mejor.forEach((x) => { const q = eje ? x[3] : x[2]; a = Math.min(a, q); b = Math.max(b, q + (eje ? h.fv : h.fu)); });
     const d = eje ? ((v2 - b) - (a - v1)) / 2 : ((u2 - b) - (a - u1)) / 2;
@@ -218,16 +224,78 @@ export function colocarPaneles(pol, o) {
   };
   centrar(0); centrar(1);
 
-  const f0 = Math.min.apply(null, mejor.map((x) => x[0])), c0 = Math.min.apply(null, mejor.map((x) => x[1]));
-  const quit = (o.quitados || []), tol = Math.min(h.fu, h.fv) * 0.45;
-  const paneles = mejor.map((x) => {
-    const a = x[2], b = x[3];
-    const esquinas = [[a, b], [a + h.fu, b], [a + h.fu, b + h.fv], [a, b + h.fv]].map((q) => esXY(q, ejes));
-    const centro = esXY([a + h.fu / 2, b + h.fv / 2], ejes);
-    return { fila: x[0] - f0, col: x[1] - c0, esquinas, centro, quitado: quit.some((q) => Math.hypot(q[0] - centro[0], q[1] - centro[1]) < tol) };
+  // Los paneles movidos a mano («sueltos»): cada uno donde se dejó, con el giro del faldón. Mandan sobre la rejilla: el de
+  // la rejilla que se les eche encima no se pone. El que ya no cabe (se cambió el tejado o un margen) se enseña, pero no cuenta.
+  const marco = { ejes, P, O, margen, margenObst, u0: mu, v0: mv };
+  const libres = [];
+  sueltos.forEach((q, k) => {
+    const c = esUV(q, ejes), a = c[0] - h.fu / 2, b = c[1] - h.fv / 2;
+    const cabe = esCabe(a, b, a + h.fu, b + h.fv, P, margen, O, margenObst) && !libres.some((x) => x.cabe && esPisa(x.a, x.b, a, b, h));
+    libres.push({ k, a, b, cabe });
   });
-  const filas = Math.max.apply(null, paneles.map((p) => p.fila)) + 1, columnas = Math.max.apply(null, paneles.map((p) => p.col)) + 1;
-  return { paneles, n: paneles.filter((p) => !p.quitado).length, filas, columnas, huella: h };
+  const firmes = libres.filter((x) => x.cabe);
+
+  const quit = (o.quitados || []), tol = Math.min(h.fu, h.fv) * 0.45;
+  const panel = (a, b) => ({ esquinas: [[a, b], [a + h.fu, b], [a + h.fu, b + h.fv], [a, b + h.fv]].map((q) => esXY(q, ejes)), centro: esXY([a + h.fu / 2, b + h.fv / 2], ejes) });
+  const deRejilla = mejor.map((x) => {
+    const p = panel(x[2], x[3]);
+    return Object.assign(p, { fila: x[0], col: x[1], quitado: quit.some((q) => Math.hypot(q[0] - p.centro[0], q[1] - p.centro[1]) < tol), a: x[2], b: x[3] });
+  });
+  const huecos = deRejilla.filter((p) => p.quitado).length;   // los huecos vacíos de la rejilla, también los que tapa un panel movido
+  const paneles = deRejilla.filter((p) => !firmes.some((s) => esPisa(s.a, s.b, p.a, p.b, h))).map((p) => { delete p.a; delete p.b; return p; }).concat(libres.map((x) => Object.assign(panel(x.a, x.b), {
+    // Su fila y su columna, las de la rejilla que le quedan más cerca: es lo que ordena el cableado.
+    fila: Math.round((x.b - mv) / h.pasoV), col: Math.round((x.a - mu) / h.pasoU), quitado: !x.cabe, suelto: x.k, nocabe: !x.cabe,
+  })));
+  const puestos = paneles.filter((p) => !p.quitado), validos = paneles.filter((p) => !p.nocabe), base = validos.length ? validos : paneles;
+  const f0 = Math.min.apply(null, base.map((p) => p.fila)), c0 = Math.min.apply(null, base.map((p) => p.col));
+  paneles.forEach((p) => { p.fila -= f0; p.col -= c0; });
+  const filas = Math.max.apply(null, base.map((p) => p.fila)) + 1, columnas = Math.max.apply(null, base.map((p) => p.col)) + 1;
+  return { paneles, n: puestos.length, filas, columnas, huella: h, marco, huecos };
+}
+/* ¿Se pisan dos paneles con la esquina de abajo a la izquierda en (a1, b1) y (a2, b2)? Cuenta también la separación entre paneles. */
+function esPisa(a1, b1, a2, b2, h) { return Math.abs(a1 - a2) < h.pasoU - 1e-4 && Math.abs(b1 - b2) < h.pasoV - 1e-4; }
+
+/**
+ * Dónde queda un panel que se está arrastrando y si se puede dejar ahí.
+ *   c       lo que devuelve colocarPaneles (o calcularFaldon)
+ *   centro  [x, y] en metros del faldón: donde se quiere dejar el centro del panel
+ *   menos   el índice en c.paneles del panel que se mueve (no se estorba a sí mismo)
+ *   iman    metros: si queda a menos de eso de una línea de la rejilla, se pega a ella (0 = sin imán)
+ * Devuelve { centro, esquinas, cabe }. No cabe si se sale del faldón, pisa el margen, un obstáculo u otro panel.
+ */
+export function sitioDeSuelto(c, centro, menos, iman) {
+  const m = c && c.marco, h = c && c.huella;
+  if (!m || !h) return { centro, esquinas: [], cabe: false };
+  const q = esUV(centro, m.ejes);
+  let a = q[0] - h.fu / 2, b = q[1] - h.fv / 2;
+  if (iman > 0) {
+    const ga = m.u0 + Math.round((a - m.u0) / h.pasoU) * h.pasoU, gb = m.v0 + Math.round((b - m.v0) / h.pasoV) * h.pasoV;
+    if (Math.abs(a - ga) <= iman) a = ga;
+    if (Math.abs(b - gb) <= iman) b = gb;
+  }
+  let cabe = esCabe(a, b, a + h.fu, b + h.fv, m.P, m.margen, m.O, m.margenObst);
+  if (cabe) cabe = !c.paneles.some((p, i) => {
+    if (i === menos || p.quitado) return false;
+    const e = esUV(p.esquinas[0], m.ejes);
+    return esPisa(e[0], e[1], a, b, h);
+  });
+  return { centro: esXY([a + h.fu / 2, b + h.fv / 2], m.ejes), esquinas: [[a, b], [a + h.fu, b], [a + h.fu, b + h.fv], [a, b + h.fv]].map((x) => esXY(x, m.ejes)), cabe };
+}
+
+/**
+ * Lo que queda apuntado en el faldón al soltar el panel `i` (de c.paneles) con el centro en `centro` (metros del faldón).
+ * Devuelve { quitados, sueltos } en [lat, lng], como se guardan. El hueco que deja en la rejilla queda como «quitado»
+ * (si no, la rejilla lo volvería a llenar y saldría un panel de más); y si se suelta justo en un hueco de la rejilla,
+ * no queda suelto: ese hueco vuelve a estar puesto.
+ */
+export function moverPanel(f, c, i, centro) {
+  const quitados = ((f && f.quitados) || []).slice(), sueltos = ((f && f.sueltos) || []).slice(), p = c && c.paneles[i];
+  if (!p || !c.origen || !c.huella) return { quitados, sueltos };
+  const geo = (xy) => aGeo(xy, c.origen), tol = Math.min(c.huella.fu, c.huella.fv) * 0.45;
+  if (p.suelto != null) sueltos.splice(p.suelto, 1); else quitados.push(geo(p.centro));
+  const hueco = c.paneles.find((x) => x.suelto == null && (x.quitado || x === p) && Math.hypot(x.centro[0] - centro[0], x.centro[1] - centro[1]) < 0.02);
+  if (!hueco) { sueltos.push(geo(centro)); return { quitados, sueltos }; }
+  return { quitados: quitados.filter((q) => { const l = aLocal(q, c.origen); return Math.hypot(l[0] - hueco.centro[0], l[1] - hueco.centro[1]) >= tol; }), sueltos };
 }
 
 /**
@@ -267,6 +335,7 @@ export function calcularFaldon(f, panel) {
     orientacion: f.orientacion, margen: f.margen, sep_col: f.sep_col, sep_fila: f.sep_fila,
     obstaculos: (f.obstaculos || []).map((ob) => ob.map((p) => aLocal(p, origen))), margen_obst: f.margen_obst,
     quitados: (f.quitados || []).map((p) => aLocal(p, origen)),
+    sueltos: (f.sueltos || []).map((p) => aLocal(p, origen)),
   });
   const area = areaPoligono(pol);
   return Object.assign(r, {
@@ -447,7 +516,8 @@ const puntosDe = (capa) => { const ll = capa.getLatLngs(); return (Array.isArray
  * Cuelga el mapa de `sitio` (un elemento vacío con alto). La primera vez lo crea.
  *   o.centro [lat, lng], o.zoom
  *   o.escucha { alDibujar(tipo, puntos), alEditar(idFaldon, puntos), alEditarObstaculo(idFaldon, i, puntos),
- *               alPanel(idFaldon, centro [lat, lng], estabaQuitado), alFaldon(id), alAlero(idFaldon, lado), alMover(lat, lng, zoom) }
+ *               alPanel(idFaldon, centro [lat, lng], estabaQuitado, suelto), alFaldon(id), alAlero(idFaldon, lado), alMover(lat, lng, zoom),
+ *               alArrastrar(idFaldon, iPanel, centro [x, y] en metros del faldón), alNoCabe(idFaldon) }
  */
 export function montar(sitio, o) {
   if (!Lf || !sitio) return false;
@@ -503,7 +573,7 @@ export function elegirAlero() { if (!mapa) return; cancelar(); soltarTiradores()
 function soltarTiradores() { if (gFaldones) gFaldones.eachLayer((c) => { try { if (c.pm && c.pm.enabled()) c.pm.disable(); } catch (_) { /* sin tiradores */ } }); }
 /** Vuelve a pintar lo último (para devolver los tiradores tras cancelar un dibujo). */
 export function repintar() { if (mapa && pintado) pintar(pintado); }
-export function cancelar() { if (!mapa) return; try { mapa.pm.disableDraw(); } catch (_) { /* nada que parar */ } modo = null; }
+export function cancelar() { if (!mapa) return; if (arrastre) finDeArrastre(); try { mapa.pm.disableDraw(); } catch (_) { /* nada que parar */ } modo = null; }
 export const modoActual = () => modo;
 
 function clicAlero(latlng) {
@@ -514,6 +584,76 @@ function clicAlero(latlng) {
   if (escucha.alAlero) escucha.alAlero(f.id, lado);
 }
 
+/* ---------------------------------------------------------------------------
+ * Agarrar un panel y arrastrarlo (Enzo, 9-12-2026: «quiero poder agarrar y
+ * arrastrar un panel»). Solo los del faldón elegido. Mientras se arrastra, el
+ * panel sigue al dedo con el giro del faldón, se pega a la rejilla si pasa cerca
+ * y se pone rojo donde no se puede dejar (fuera del faldón, en el margen, sobre
+ * un obstáculo o pisando a otro). Al soltar se avisa a la app, que lo apunta.
+ * Un toque sin arrastrar sigue quitando el panel, como antes.
+ * ------------------------------------------------------------------------- */
+const ESTILO_NO_CABE = { color: '#ef4444', weight: 2, opacity: 1, dashArray: '4,3', fillColor: '#ef4444', fillOpacity: 0.3 };
+const ARRASTRE_PX = 5, IMAN_PX = 9;
+let arrastre = null, finArrastre = 0;
+function agarrable(capa, f, i, estilo) {
+  const el = capa.getElement && capa.getElement();
+  if (!el || !el.addEventListener) return;
+  el.style.cursor = 'grab';
+  const mio = () => !modo && pintado && pintado.sel === f.id;
+  // El mapa empieza a moverse con estos: si el dedo cae en un panel del faldón elegido, no le llegan (con dos dedos sí: es el zoom).
+  // En el de ratón, además, se evita que el navegador se ponga a seleccionar texto mientras se arrastra.
+  el.addEventListener('mousedown', (e) => { if (e.button === 0 && mio()) { e.stopPropagation(); e.preventDefault(); } });
+  el.addEventListener('touchstart', (e) => { if (e.touches.length === 1 && mio()) e.stopPropagation(); }, { passive: true });
+  el.addEventListener('pointerdown', (e) => {
+    if (arrastre) return;                        // un segundo dedo: lo atiende otroDedo
+    if (!mio() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const c = f.calculo, p = c && c.paneles[i];
+    if (!p || !c.origen || !c.marco) return;
+    if (e.pointerType !== 'mouse') e.stopPropagation();
+    arrastre = { id: e.pointerId, capa, el, f, i, estilo, x: e.clientX, y: e.clientY, en: aLocal(geoDeRaton(e), c.origen), centro: p.centro, movido: false, sitio: null };
+    window.addEventListener('pointermove', moverArrastre, true);
+    window.addEventListener('pointerup', soltarArrastre, true);
+    window.addEventListener('pointercancel', cancelarArrastre, true);
+    window.addEventListener('pointerdown', otroDedo, true);
+  });
+}
+// Un segundo dedo mientras se arrastra: el panel vuelve a su sitio y manda el zoom con dos dedos.
+function otroDedo(e) { if (arrastre && e.pointerId !== arrastre.id) soltarArrastre(null); }
+const geoDeRaton = (e) => { const ll = mapa.mouseEventToLatLng(e); return [ll.lat, ll.lng]; };
+function moverArrastre(e) {
+  const a = arrastre; if (!a || e.pointerId !== a.id) return;
+  if (!a.movido) {
+    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < ARRASTRE_PX) return;
+    a.movido = true; a.el.style.cursor = 'grabbing';
+    try { a.capa.closeTooltip(); a.capa.unbindTooltip(); a.capa.bringToFront(); } catch (_) { /* sin rótulo */ }
+  }
+  const c = a.f.calculo, ahora = aLocal(geoDeRaton(e), c.origen);
+  // El imán, en metros: lo que ocupan unos píxeles con el zoom que hay, sin pasar de un cuarto de panel.
+  const centroMapa = mapa.getCenter(), pxPorMetro = mapa.latLngToContainerPoint(aGeo([1, 0], [centroMapa.lat, centroMapa.lng])).distanceTo(mapa.latLngToContainerPoint(centroMapa)) || 1;
+  const iman = Math.min(IMAN_PX / pxPorMetro, Math.min(c.huella.pasoU, c.huella.pasoV) / 4);
+  a.sitio = sitioDeSuelto(c, [a.centro[0] + ahora[0] - a.en[0], a.centro[1] + ahora[1] - a.en[1]], a.i, iman);
+  a.capa.setLatLngs(a.sitio.esquinas.map((q) => aGeo(q, c.origen)));
+  a.capa.setStyle(a.sitio.cabe ? { color: '#fff', weight: 2, opacity: 1, dashArray: null, fillColor: a.estilo.fillColor, fillOpacity: 0.7 } : ESTILO_NO_CABE);
+}
+function finDeArrastre() {
+  window.removeEventListener('pointermove', moverArrastre, true);
+  window.removeEventListener('pointerup', soltarArrastre, true);
+  window.removeEventListener('pointercancel', cancelarArrastre, true);
+  window.removeEventListener('pointerdown', otroDedo, true);
+  const a = arrastre; arrastre = null;
+  if (a && a.movido) finArrastre = Date.now();
+  return a;
+}
+function cancelarArrastre() { const a = finDeArrastre(); if (a && a.movido) repintar(); }
+function soltarArrastre(e) {
+  if (e && arrastre && e.pointerId !== arrastre.id) return;
+  const a = finDeArrastre();
+  if (!a || !a.movido) return;            // no llegó a moverse: es un toque, y lo atiende el clic de siempre
+  if (!e || !a.sitio) return repintar();  // se dejó a medias (segundo dedo): vuelve a su sitio
+  if (!a.sitio.cabe) { repintar(); if (escucha.alNoCabe) escucha.alNoCabe(a.f.id); return; }
+  if (escucha.alArrastrar) escucha.alArrastrar(a.f.id, a.i, a.sitio.centro); else repintar();
+}
+
 /**
  * Pinta el estudio. estado = { sel, faldones: [{ id, color, puntos, obstaculos, alero, calculo (de calcularFaldon),
  *   strings: [{ panel (índice en calculo.paneles), string, puesto }] }] }.
@@ -522,6 +662,7 @@ function clicAlero(latlng) {
 export function pintar(estado, soloPaneles) {
   pintado = estado;
   if (!mapa) return;
+  if (arrastre) finDeArrastre();   // se repinta con un panel en la mano: se suelta
   if (!soloPaneles) {
     gFaldones.clearLayers();
     estado.faldones.forEach((f) => {
@@ -548,18 +689,22 @@ export function pintar(estado, soloPaneles) {
     (f.strings || []).forEach((s) => { deString[s.panel] = s; });
     c.paneles.forEach((p, i) => {
       const s = deString[i], conString = s && s.string >= 0;
-      const estilo = p.quitado
+      const estilo = p.nocabe
+        ? Object.assign({ pane: 'esModulos' }, ESTILO_NO_CABE)   // movido a mano y ya no cabe ahí: no cuenta; tocarlo lo quita
+        : p.quitado
         ? { pane: 'esModulos', color: '#fff', weight: 1, opacity: 0.7, dashArray: '3,3', fillColor: '#fff', fillOpacity: 0.05 }
         : { pane: 'esModulos', color: '#fff', weight: 1, opacity: 0.9, fillColor: conString ? COLORES_STRING[s.string % COLORES_STRING.length] : COLOR_PANEL, fillOpacity: 0.86 };
       const capa = Lf.polygon(p.esquinas.map((q) => aGeo(q, c.origen)), estilo).addTo(gPaneles);
       if (conString) capa.bindTooltip('String ' + (s.etiqueta || s.string + 1) + ' · panel ' + s.puesto, { direction: 'top', sticky: true });
       capa.on('click', (e) => {
+        if (Date.now() - finArrastre < 450) return;   // el toque con que se suelta un panel arrastrado no lo quita
         if (modo === 'alero') return clicAlero(e.latlng);
         if (modo) return;
         Lf.DomEvent.stopPropagation(e);
         if (!sel) { if (escucha.alFaldon) escucha.alFaldon(f.id); return; }
-        if (escucha.alPanel) escucha.alPanel(f.id, aGeo(p.centro, c.origen), !!p.quitado);
+        if (escucha.alPanel) escucha.alPanel(f.id, aGeo(p.centro, c.origen), !!p.quitado, p.suelto == null ? null : p.suelto);
       });
+      if (sel && !p.quitado) agarrable(capa, f, i, estilo);
     });
     // El recorrido de cada string, del + al −.
     const porString = {};

@@ -106,4 +106,98 @@ cerca('12,96 kWp', cf.kwp, 12.96, 1e-9);
 cerca('60 m² en planta', cf.area_planta, 60, 0.05);
 cerca('69,3 m² de faldón', cf.area_real, 60 / Math.cos(Math.PI / 6), 0.06);
 igual('sin puntos, nada', ES.calcularFaldon({ puntos: [] }, { largo_m: 1.7, ancho_m: 1.1, wp: 500 }).n, 0);
+
+titulo('agarrar un panel y arrastrarlo (Enzo, 9-12-2026)');
+// El faldón de 10 × 6 con sus 24 paneles (8 × 3) y la fila de arriba quitada: queda sitio para mover.
+var filaAlta = r.paneles.filter(function (x) { return x.fila === 2; }).map(function (x) { return x.centro; });
+var conHueco = ES.colocarPaneles(RECT, Object.assign({}, base, { quitados: filaAlta }));
+igual('con la fila de arriba quitada quedan 16', conHueco.n, 16);
+comprueba('el cálculo trae lo que hace falta para mover', !!conHueco.marco && conHueco.marco.P.length === 4);
+var hh = conHueco.huella, iM = conHueco.paneles.findIndex(function (x) { return x.fila === 1 && x.col === 3; }), pM = conHueco.paneles[iM];
+// Se sube a la zona de la fila quitada, 30 cm a la derecha y 20 cm más arriba de la rejilla.
+var destino = [pM.centro[0] + 0.3, pM.centro[1] + hh.pasoV + 0.2];
+var s0 = ES.sitioDeSuelto(conHueco, destino, iM, 0);
+comprueba('ahí cabe', s0.cabe);
+cerca('sin imán se queda donde se suelta (x)', s0.centro[0], destino[0], 1e-9);
+cerca('sin imán se queda donde se suelta (y)', s0.centro[1], destino[1], 1e-9);
+igual('trae sus cuatro esquinas', s0.esquinas.length, 4);
+var s1 = ES.sitioDeSuelto(conHueco, destino, iM, 0.25);
+cerca('con imán de 25 cm se pega a la fila (estaba a 20)', s1.centro[1], pM.centro[1] + hh.pasoV, 1e-9);
+cerca('pero no a la columna (estaba a 30)', s1.centro[0], destino[0], 1e-9);
+comprueba('y sigue cabiendo', s1.cabe);
+var vecino = conHueco.paneles.find(function (x) { return x.fila === 1 && x.col === 4; });
+comprueba('encima de otro panel no cabe', !ES.sitioDeSuelto(conHueco, vecino.centro, iM, 0).cabe);
+comprueba('a medio panel de otro tampoco', !ES.sitioDeSuelto(conHueco, [vecino.centro[0] - hh.pasoU / 2, vecino.centro[1]], iM, 0).cabe);
+comprueba('en su propio sitio sí (no se estorba a sí mismo)', ES.sitioDeSuelto(conHueco, pM.centro, iM, 0).cabe);
+comprueba('fuera del faldón no cabe', !ES.sitioDeSuelto(conHueco, [12, 3], iM, 0).cabe);
+comprueba('pisando el margen del borde tampoco', !ES.sitioDeSuelto(conHueco, [pM.centro[0], 6 - 0.3 - hh.fv / 2 + 0.05], iM, 0).cabe);
+comprueba('justo en el margen sí', ES.sitioDeSuelto(conHueco, [pM.centro[0], 6 - 0.3 - hh.fv / 2 - 0.001], iM, 0).cabe);
+var conChimH = ES.colocarPaneles(RECT, Object.assign({}, base, { quitados: filaAlta, obstaculos: [[[4.6, 4.4], [5.4, 4.4], [5.4, 5.2], [4.6, 5.2]]], margen_obst: 0.2 }));
+comprueba('encima de un obstáculo no cabe', !ES.sitioDeSuelto(conChimH, [5, 4.8], 0, 0).cabe);
+comprueba('sin cálculo, no cabe', !ES.sitioDeSuelto({ paneles: [] }, [1, 1], 0, 0).cabe);
+
+// Lo que se apunta al soltarlo. Aquí las coordenadas guardadas son [lat, lng]: se usa un origen cualquiera.
+var ORI = [39.57, 2.65], aG = function (q) { return ES.aGeo(q, ORI); }, aL = function (q) { return ES.aLocal(q, ORI); };
+var cH = Object.assign({}, conHueco, { origen: ORI }), fH = { quitados: filaAlta.map(aG), sueltos: [] };
+var m1 = ES.moverPanel(fH, cH, iM, s0.centro);
+igual('el hueco que deja queda quitado', m1.quitados.length, 9);
+igual('y el panel queda suelto', m1.sueltos.length, 1);
+var despues = ES.colocarPaneles(RECT, Object.assign({}, base, { quitados: m1.quitados.map(aL), sueltos: m1.sueltos.map(aL) }));
+igual('siguen siendo 16 paneles: ni uno más ni uno menos', despues.n, 16);
+var elSuelto = despues.paneles.find(function (x) { return x.suelto === 0; });
+comprueba('el suelto está donde se dejó', !!elSuelto && Math.hypot(elSuelto.centro[0] - s0.centro[0], elSuelto.centro[1] - s0.centro[1]) < 1e-6);
+comprueba('cuenta como puesto', !elSuelto.quitado && !elSuelto.nocabe);
+igual('y entra en el cableado, en la fila de arriba', ES.ordenSerpiente(despues.paneles, 'abajo-izq').filter(function (x) { return x.suelto === 0 && x.fila === 2; }).length, 1);
+igual('se cablean los 16', ES.ordenSerpiente(despues.paneles, 'abajo-izq').length, 16);
+// Moverlo otra vez: cambia de sitio, no se duplica.
+var cD = Object.assign({}, despues, { origen: ORI }), fD = { quitados: m1.quitados, sueltos: m1.sueltos }, iS = despues.paneles.indexOf(elSuelto);
+var m2 = ES.moverPanel(fD, cD, iS, [s0.centro[0] + 1, s0.centro[1]]);
+igual('moverlo otra vez: sigue habiendo un suelto', m2.sueltos.length, 1);
+igual('y los mismos huecos', m2.quitados.length, 9);
+// Devolverlo a su hueco de la rejilla: deja de estar suelto y el hueco se llena.
+var m3 = ES.moverPanel(fD, cD, iS, pM.centro);
+igual('devuelto a su hueco: ningún suelto', m3.sueltos.length, 0);
+igual('y un hueco menos', m3.quitados.length, 8);
+igual('vuelve a estar como al principio', ES.colocarPaneles(RECT, Object.assign({}, base, { quitados: m3.quitados.map(aL), sueltos: [] })).n, 16);
+// Soltar uno de la rejilla en otro hueco de la rejilla (con el imán): cambia de hueco, sin sueltos.
+var huecoAlto = conHueco.paneles.find(function (x) { return x.fila === 2 && x.col === 6; });
+var m4 = ES.moverPanel(fH, cH, iM, huecoAlto.centro);
+igual('de un hueco a otro de la rejilla: ningún suelto', m4.sueltos.length, 0);
+igual('los mismos 8 huecos, uno cambiado', m4.quitados.length, 8);
+var r4 = ES.colocarPaneles(RECT, Object.assign({}, base, { quitados: m4.quitados.map(aL) }));
+comprueba('el de origen queda vacío y el de destino, puesto', r4.paneles.find(function (x) { return x.fila === 1 && x.col === 3; }).quitado && !r4.paneles.find(function (x) { return x.fila === 2 && x.col === 6; }).quitado);
+// Soltarlo donde estaba no cambia nada.
+var m5 = ES.moverPanel(fH, cH, iM, pM.centro);
+igual('soltarlo donde estaba: nada cambia', m5.quitados.length + '-' + m5.sueltos.length, '8-0');
+
+titulo('los paneles sueltos y la rejilla');
+// Un suelto entre dos de la rejilla: manda él, y los dos que pisa no se ponen.
+var p03 = r.paneles.find(function (x) { return x.fila === 0 && x.col === 3; });
+var entre = ES.colocarPaneles(RECT, Object.assign({}, base, { sueltos: [[p03.centro[0] + r.huella.pasoU / 2, p03.centro[1]]] }));
+igual('24 − 2 que pisa + él = 23', entre.n, 23);
+igual('los que pisa desaparecen', entre.paneles.length, 23);
+// Si se agranda el margen y ya no cabe donde estaba, se enseña pero no cuenta.
+var fuera = ES.colocarPaneles(RECT, Object.assign({}, base, { margen: 1, sueltos: [[5, 5.7 - r.huella.fv / 2]] }));
+var elFuera = fuera.paneles.find(function (x) { return x.suelto === 0; });
+comprueba('el que ya no cabe sale marcado', !!elFuera && elFuera.nocabe && elFuera.quitado);
+igual('y no cuenta', fuera.n, 12);
+igual('ni se cablea', ES.ordenSerpiente(fuera.paneles, 'abajo-izq').length, 12);
+// Dos sueltos en el mismo sitio: el segundo no cabe.
+var dos = ES.colocarPaneles(RECT, Object.assign({}, base, { quitados: filaAlta, sueltos: [s0.centro, [s0.centro[0] + 0.1, s0.centro[1]]] }));
+igual('dos sueltos encimados: solo cuenta el primero', dos.paneles.filter(function (x) { return x.suelto != null && !x.nocabe; }).length, 1);
+// En un faldón girado, el panel suelto va girado como los demás.
+var rG = ES.colocarPaneles(GIR, Object.assign({}, base, { azimut: az })), pG = rG.paneles[0];
+var sG = ES.sitioDeSuelto(rG, pG.centro, 0, 0.1), lado = function (e) { return [e[1][0] - e[0][0], e[1][1] - e[0][1]]; };
+cerca('el suelto sale con el mismo giro (x)', lado(sG.esquinas)[0], lado(pG.esquinas)[0], 1e-9);
+cerca('el suelto sale con el mismo giro (y)', lado(sG.esquinas)[1], lado(pG.esquinas)[1], 1e-9);
+// Tal como se guarda, con las coordenadas del mapa.
+var cfS = ES.calcularFaldon({ puntos: geo, azimut: 0, inclinacion: 30, tipo: 'inclinada', orientacion: 'vertical', margen: 0.3, sep_col: 0.02, sep_fila: 0.02 }, { largo_m: 1.762, ancho_m: 1.134, wp: 540 });
+var altos = cfS.paneles.filter(function (x) { return x.fila === 2; }), iC = cfS.paneles.findIndex(function (x) { return x.fila === 1 && x.col === 3; });
+var fC = { puntos: geo, azimut: 0, inclinacion: 30, tipo: 'inclinada', orientacion: 'vertical', margen: 0.3, sep_col: 0.02, sep_fila: 0.02, quitados: altos.map(function (x) { return ES.aGeo(x.centro, cfS.origen); }), sueltos: [] };
+var cC = ES.calcularFaldon(fC, { largo_m: 1.762, ancho_m: 1.134, wp: 540 }), iC2 = cC.paneles.findIndex(function (x) { return x.fila === 1 && x.col === 3; });
+var mC = ES.moverPanel(fC, cC, iC2, [cC.paneles[iC2].centro[0] + 0.3, cC.paneles[iC2].centro[1] + cC.huella.pasoV + 0.2]);
+var cC2 = ES.calcularFaldon(Object.assign({}, fC, mC), { largo_m: 1.762, ancho_m: 1.134, wp: 540 });
+igual('guardado y vuelto a calcular: los mismos 16', cC2.n, 16);
+igual('con su panel suelto', cC2.paneles.filter(function (x) { return x.suelto != null && !x.nocabe; }).length, 1);
+cerca('y la misma potencia', cC2.kwp, 16 * 0.54, 1e-9);
 resultado();
