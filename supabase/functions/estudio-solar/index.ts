@@ -107,6 +107,66 @@ const esHuaweiMC0 = (kw) => esHuawei(kw + 'K-MC0', kw, 3, false, { vdc_max: 1100
   mppt: kw >= 50 ? [ES_MPPT(2, 30, 40), ES_MPPT(2, 33, 44), ES_MPPT(2, 33, 44), ES_MPPT(2, 30, 40)] : [ES_MPPT(2, 27, 40), ES_MPPT(2, 27, 40), ES_MPPT(2, 27, 40), ES_MPPT(2, 27, 40)],
   fuente: ES_H + (kw >= 50 ? 'SUN2000-50K-MC0' : 'SUN2000-30/40K-MC0') + ' (sin versión en la ficha)' });
 
+// Deye, híbridos (Enzo, 9-12-2026: «más variedad de inversores»). Ficha técnica de cada serie, edición 20260911, página 2
+// (deyeinverter.com, centro de descargas; descargadas el 9-12-2026). De la ficha: tensión FV máxima, arranque, rango MPPT,
+// seguidores y strings por seguidor, y corriente de funcionamiento y de cortocircuito POR SEGUIDOR.
+// `wp_max` es «Max. PV access power» (2 × la potencia nominal); la ficha da además «Max. PV Input Power» (1,6 ×) sin
+// decir cuál es el tope del campo de paneles: queda por confirmar. La corriente de cortocircuito se compara con la del
+// panel en caliente, sin el factor 1,25 (la ficha no lo pide), como en Huawei.
+// El SUN-80K-SG01HP3-EU-BM4 del catálogo no está: Deye no tiene ficha de ese modelo (la serie BM4 llega a 50 kW).
+const ES_D = 'Deye, ficha técnica ';
+const esDeye = (modelo, kw, fases, wp, n, entradas, idc, isc, o) => ES_INV('deye-sun-' + modelo.toLowerCase(), 'Deye SUN-' + modelo, 'deye', kw, fases, true,
+  Object.assign({ wp_max: wp, mppt: Array.from({ length: n }, () => ES_MPPT(entradas, idc, isc)), refs: ['FV-DEYE-SUN-' + modelo] }, o));
+// Monofásicos, batería de baja tensión: 500 V, arranque 125 V, MPPT 150-425 V.
+const esDeyeLP1 = (modelo, kw, wp, n, entradas, idc, isc, serie) => esDeye(modelo, kw, 1, wp, n, entradas, idc, isc, { vdc_max: 500, v_mpp_min: 150, v_mpp_max: 425, v_arranque: 125, fuente: ES_D + serie + ' (20260911), p. 2' });
+// Trifásicos, batería de baja tensión: 800 V, arranque 160 V, MPPT 200-650 V (160-650 V en los de 15 y 20 kW).
+const esDeyeLP3 = (modelo, kw, wp, entradas, idc, isc, vmin, serie) => esDeye(modelo, kw, 3, wp, 2, entradas, idc, isc, { vdc_max: 800, v_mpp_min: vmin, v_mpp_max: 650, v_arranque: 160, fuente: ES_D + serie + ' (20260911), p. 2' });
+// Trifásicos, batería de alta tensión: 1000 V, arranque 180 V, MPPT 150-850 V.
+const esDeyeHP3 = (modelo, kw, wp, n, idc, isc, serie) => esDeye(modelo, kw, 3, wp, n, 2, idc, isc, { vdc_max: 1000, v_mpp_min: 150, v_mpp_max: 850, v_arranque: 180, fuente: ES_D + serie + ' (20260911), p. 2' });
+const DEYE_ESTUDIO = [
+  esDeyeLP1('3K-SG04LP1-24-EU-SM1', 3, 6000, 1, 1, 18, 27, 'SUN-3K-SG04LP1-24-EU-SM1 / SUN-3.6/5/6K-SG04LP1-EU-SM2'),
+  esDeyeLP1('5K-SG05LP1-EU-AM2-P', 5, 10000, 2, 1, 18, 27, 'SUN-3.6/5/6/7/7.6/8/10K-SG05LP1-EU-AM2-P'),
+  esDeyeLP1('6K-SG05LP1-EU-AM2-P', 6, 12000, 2, 1, 18, 27, 'SUN-3.6/5/6/7/7.6/8/10K-SG05LP1-EU-AM2-P'),
+  esDeyeLP1('8K-SG05LP1-EU-AM2-P', 8, 16000, 2, 2, 32, 48, 'SUN-3.6/5/6/7/7.6/8/10K-SG05LP1-EU-AM2-P'),
+  esDeyeLP1('10K-SG02LP1-EU-AM3-P', 10, 20000, 3, 2, 32, 60, 'SUN-7.6/8K-SG02LP1-EU-AM2-P, SUN-10/12K-SG02LP1-EU-AM3-P'),
+  esDeyeLP1('12K-SG02LP1-EU-AM3-P', 12, 24000, 3, 2, 32, 60, 'SUN-7.6/8K-SG02LP1-EU-AM2-P, SUN-10/12K-SG02LP1-EU-AM3-P'),
+  esDeyeLP1('16K-SG01LP1-EU-AM3-P', 16, 32000, 3, 2, 36, 54, 'SUN-12/14/16/18K-SG01LP1-EU-AM3-P'),
+  esDeyeLP1('18K-SG01LP1-EU-AM3-P', 18, 36000, 3, 2, 36, 54, 'SUN-12/14/16/18K-SG01LP1-EU-AM3-P'),
+  esDeyeLP3('6K-SG05LP3-EU-SM2', 6, 12000, 1, 20, 30, 200, 'SUN-3/4/5/6/8/10/12K-SG05LP3-EU-SM2'),
+  esDeyeLP3('10K-SG05LP3-EU-SM2', 10, 20000, 2, 26, 39, 200, 'SUN-3/4/5/6/8/10/12K-SG05LP3-EU-SM2'),
+  esDeyeLP3('12K-SG05LP3-EU-SM2', 12, 24000, 2, 26, 39, 200, 'SUN-3/4/5/6/8/10/12K-SG05LP3-EU-SM2'),
+  esDeyeLP3('15K-SG05LP3-EU-SM2', 15, 30000, 2, 36, 54, 160, 'SUN-14/15/16/18/20K-SG05LP3-EU-SM2'),
+  esDeyeLP3('20K-SG05LP3-EU-SM2', 20, 40000, 2, 36, 54, 160, 'SUN-14/15/16/18/20K-SG05LP3-EU-SM2'),
+  esDeyeHP3('30K-SG02HP3-EU-AM3', 30, 60000, 3, 36, 54, 'SUN-25/29.9/30K-SG02HP3-EU-AM3'),
+  esDeyeHP3('50K-SG01HP3-EU-BM4', 50, 100000, 4, 36, 55, 'SUN-29.9/30/35K-SG01HP3-EU-BM3, SUN-40/50K-SG01HP3-EU-BM4'),
+  esDeyeHP3('100K-SG02HP3-EU-GM10', 100, 200000, 10, 42, 63, 'SUN-100K-SG02HP3-EU-GM8, SUN-100/125K-SG02HP3-EU-GM10'),
+  esDeyeHP3('125K-SG02HP3-EU-GM10', 125, 250000, 10, 42, 63, 'SUN-100K-SG02HP3-EU-GM8, SUN-100/125K-SG02HP3-EU-GM10'),
+];
+
+// Microinversores (Enzo, 9-12-2026: «más variedad de inversores, no veo los Enphase»). Va uno por panel, así que no hay
+// strings: se comprueba que el panel vale para la entrada del micro y se reparten en ramales de alterna.
+//   va: potencia asignada de salida (Pca,a), en W;  p_dc_max: potencia máxima de entrada (Pccmáx), en W
+//   vdc_max: tensión máxima de entrada (Uccmáx);  v_mpp_min / v_mpp_max: rango de seguimiento del punto de máxima potencia
+//   idc_max: corriente máxima de entrada (Iccmáx);  isc_modulo: corriente de cortocircuito máxima del módulo (20 A en todos)
+//   i_ca: corriente máxima de salida;  ramal: unidades máximas por circuito de 20 A, [L+N, 3L+N]
+//   cable: unidades máximas por sección de IQ Cable, [L+N, 3L+N]
+// Todo leído en la tabla de la página 2 de cada ficha europea en español (enphase.com/es-es, descargadas el 9-12-2026).
+// El resumen técnico TEB-00337-1.0-ES (enero 2026) da para el IQ9N 9/27 por circuito; aquí va lo de la ficha (8/24), que es menos.
+const ES_E = 'Enphase, ficha técnica ';
+const esEnphase = (clave, nombre, o) => ES_INV('enphase-' + clave, 'Enphase ' + nombre, 'enphase', null, null, false, Object.assign({ tipo: 'micro', isc_modulo: 20 }, o));
+const MICROS_ESTUDIO = [
+  esEnphase('iq7plus', 'IQ 7+', { va: 290, p_dc_max: 440, vdc_max: 60, v_mpp_min: 27, v_mpp_max: 45, v_arranque: 22, idc_max: 12, i_ca: 1.28, ramal: [12, 36], cable: [12, 21],
+    refs: ['FV-ENPHASE-IQ-7-PLUS'], fuente: ES_E + 'IQ7-MC4-DSH-00025-3.0-ES-EU (10-4-2024), p. 2' }),
+  esEnphase('iq8ac', 'IQ 8AC', { va: 360, p_dc_max: 530, vdc_max: 60, v_mpp_min: 28, v_mpp_max: 45, v_arranque: 22, idc_max: 14, i_ca: 1.59, ramal: [11, 33], cable: [8, 18],
+    refs: ['FV-ENPHASE-IQ-8AC-MICROINVERSOR-CON-CONECTORES-MC4-INTEGRADOS'], fuente: ES_E + 'DSH-00568-3.0-ES (12-12-2025), p. 2' }),
+  esEnphase('iq8hc', 'IQ 8HC', { va: 380, p_dc_max: 560, vdc_max: 60, v_mpp_min: 29.5, v_mpp_max: 45, v_arranque: 22, idc_max: 14, i_ca: 1.67, ramal: [10, 30], cable: [8, 18],
+    refs: ['FV-ENPHASE-IQ-8HC-MICROINVERSOR-CON-CONECTORES-MC4-INTEGRADOS'], fuente: ES_E + 'DSH-00568-3.0-ES (12-12-2025), p. 2' }),
+  esEnphase('iq8p', 'IQ 8P', { va: 475, p_dc_max: 670, vdc_max: 65, v_mpp_min: 36, v_mpp_max: 55, v_arranque: 22, idc_max: 14, i_ca: 2.09, ramal: [8, 24], cable: [7, 15],
+    refs: ['FV-ENPHASE-IQ-8P-MICROINVERSOR-CON-CONECTORES-MC4'], fuente: ES_E + 'DSH-00385-5.0-ES (17-12-2025), p. 2' }),
+  esEnphase('iq9n', 'IQ 9N', { va: 427, p_dc_max: 600, vdc_max: 60, v_mpp_min: 28, v_mpp_max: 45, v_arranque: 21, idc_max: 16, i_ca: 1.86, ramal: [8, 24], cable: [7, 15],
+    refs: ['FV-ENPHASE-IQ-9N-MICROINVERSOR-CON-CONECTORES-MC4-INTEGRADOS'], fuente: ES_E + 'DSH-00753-1.0-ES (1-12-2025), p. 2' }),
+];
+
 const INVERSORES_ESTUDIO = [
   esFroniusPrimoSC(3.0, 4500), esFroniusPrimoSC(3.6, 5600), esFroniusPrimoSC(4.0, 6000), esFroniusPrimoSC(4.6, 6900), esFroniusPrimoSC(5.0, 7500), esFroniusPrimoSC(6.0, 9000),
   esFroniusPrimo(3.6, 5520, 530, ['FV-FRONIUS-PRIMO-GEN24-3.6-PLUS']),
@@ -124,7 +184,7 @@ const INVERSORES_ESTUDIO = [
   esHuaweiMB0(12, 18000), esHuaweiMB0(15, 22500), esHuaweiMB0(17, 22500), esHuaweiMB0(20, 30000), esHuaweiMB0(25, 37500),
   esHuaweiM1(3, 4500), esHuaweiM1(8, 12000), esHuaweiM1(10, 15000),
   esHuaweiMC0(30), esHuaweiMC0(40), esHuaweiMC0(50),
-];
+].concat(DEYE_ESTUDIO, MICROS_ESTUDIO);
 
 /** Las tensiones y corrientes del panel en frío y en caliente. La de máxima potencia se corrige con el coeficiente de potencia (la ficha no da otro). */
 function esPanelExtremos(p, t) {
@@ -190,37 +250,54 @@ function esReparto(grupos, panel, inv, t) {
   if (lim.serie_max < lim.serie_min || lim.serie_max < 1) { fuera.avisos.push('Este panel no entra en ' + inv.nombre + ': la tensión no cuadra con su entrada.'); return fuera; }
   if (!lim.mppt.some((m) => m.paralelo >= 1)) { fuera.avisos.push('Este panel da más corriente de la que admite la entrada de ' + inv.nombre + '.'); return fuera; }
 
-  // Seguidores iguales son intercambiables: se prueban los repartos sin repetir los que solo cambian el orden.
+  // Seguidores iguales son intercambiables: basta decidir cuántos de cada clase se lleva cada faldón. Se resuelve faldón a
+  // faldón guardando lo mejor para cada «seguidores que quedan» (con los Deye de 10 seguidores, probar todos los repartos
+  // uno a uno tardaba segundos con muchos faldones).
   const clase = lim.mppt.map((m) => m.paralelo + '/' + m.entradas + '/' + m.idc_max + '/' + m.isc_max);
+  const clases = [];
+  lim.mppt.forEach((m, i) => { if (m.paralelo < 1) return; let c = clases.find((q) => q.clave === clase[i]); if (!c) { c = { clave: clase[i], idx: [] }; clases.push(c); } c.idx.push(i); });
   const memo = {};
-  const mejorDe = (gi, lista) => {
-    const clave = gi + ':' + lista.map((i) => clase[i]).join(',');
-    if (!memo[clave]) memo[clave] = esMejorGrupo(G[gi].n, lista.map((i) => lim.mppt[i].paralelo), lim.serie_min, lim.serie_max,
-      lista.map((i) => (lim.mppt[i].idc_max ? Math.floor(lim.mppt[i].idc_max / panel.impp + 1e-9) : Infinity)));
+  const mejorDe = (gi, cuenta) => {
+    const clave = gi + ':' + cuenta.join(',');
+    if (!memo[clave]) {
+      const lista = []; clases.forEach((c, ci) => { for (let k = 0; k < cuenta[ci]; k++) lista.push({ ci, k, i: c.idx[0] }); });
+      const r = lista.length ? esMejorGrupo(G[gi].n, lista.map((q) => lim.mppt[q.i].paralelo), lim.serie_min, lim.serie_max,
+        lista.map((q) => (lim.mppt[q.i].idc_max ? Math.floor(lim.mppt[q.i].idc_max / panel.impp + 1e-9) : Infinity))) : { c: 0, coste: 0, elec: [] };
+      memo[clave] = { c: r.c, coste: r.coste, elec: r.elec, lista };
+    }
     return memo[clave];
   };
+  const visto = {};
+  const resolver = (gi, quedan) => {
+    if (gi === G.length) return { conectados: 0, coste: 0, cuenta: null, sig: null };
+    const clave = gi + '|' + quedan.join(',');
+    if (visto[clave]) return visto[clave];
+    let mejorAqui = null;
+    const cuenta = new Array(clases.length).fill(0);
+    // De más a menos seguidores de las primeras clases: a igualdad, se usan los primeros seguidores del inversor.
+    const elegir = (ci) => {
+      if (ci === clases.length) {
+        const r = mejorDe(gi, cuenta), sig = resolver(gi + 1, quedan.map((q, i) => q - cuenta[i]));
+        const con = r.c + sig.conectados, cos = r.coste + sig.coste;
+        if (!mejorAqui || con > mejorAqui.conectados || (con === mejorAqui.conectados && cos < mejorAqui.coste - 1e-9)) mejorAqui = { conectados: con, coste: cos, cuenta: cuenta.slice(), sig };
+        return;
+      }
+      for (let k = quedan[ci]; k >= 0; k--) { cuenta[ci] = k; elegir(ci + 1); }
+      cuenta[ci] = 0;
+    };
+    elegir(0);
+    return (visto[clave] = mejorAqui);
+  };
   let mejor = null;
-  const asig = new Array(M).fill(-1);
-  const probar = () => {
-    let conectados = 0, coste = 0;
-    const partes = [];
-    for (let gi = 0; gi < G.length; gi++) {
-      const lista = []; for (let i = 0; i < M; i++) if (asig[i] === gi) lista.push(i);
-      if (!lista.length) continue;
-      const r = mejorDe(gi, lista);
-      conectados += r.c; coste += r.coste;
-      r.elec.forEach((e) => partes.push({ i: lista[e.k], gi, p: e.p, L: e.L }));
+  if (clases.length) {
+    const sol = resolver(0, clases.map((c) => c.idx.length)), partes = [], usados = clases.map(() => 0);
+    for (let gi = 0, paso = sol; gi < G.length && paso && paso.cuenta; gi++, paso = paso.sig) {
+      const r = mejorDe(gi, paso.cuenta), base = usados.slice();
+      r.elec.forEach((e) => { const q = r.lista[e.k]; partes.push({ i: clases[q.ci].idx[base[q.ci] + q.k], gi, p: e.p, L: e.L }); });
+      paso.cuenta.forEach((n, ci) => { usados[ci] += n; });
     }
-    if (!mejor || conectados > mejor.conectados || (conectados === mejor.conectados && coste < mejor.coste - 1e-9)) mejor = { conectados, coste, partes };
-  };
-  const bajar = (i) => {
-    if (i === M) return probar();
-    if (lim.mppt[i].paralelo < 1) { asig[i] = -1; return bajar(i + 1); }
-    // -1 (sin usar) va el último: G.length. Entre seguidores iguales seguidos, el orden no baja.
-    const desde = i > 0 && clase[i] === clase[i - 1] && lim.mppt[i - 1].paralelo >= 1 ? (asig[i - 1] === -1 ? G.length : asig[i - 1]) : 0;
-    for (let g = desde; g <= G.length; g++) { asig[i] = g === G.length ? -1 : g; bajar(i + 1); }
-  };
-  bajar(0);
+    mejor = { conectados: sol.conectados, coste: sol.coste, partes };
+  }
 
   const partes = (mejor ? mejor.partes : []).sort((a, b) => a.i - b.i);
   const mppt = lim.mppt.map((m, i) => {
@@ -250,10 +327,71 @@ function esReparto(grupos, panel, inv, t) {
   return Object.assign(fuera, { ok: conectados === total, conectados, sobran: total - conectados, mppt, strings, avisos });
 }
 
+/**
+ * Un microinversor por panel: ¿vale ese panel para ese micro?, y cómo quedan los ramales de alterna.
+ *   fases: 3 si la instalación es trifásica; si no, se cuenta en monofásico (L+N).
+ * Qué se mira del panel (la ficha de Enphase dice que no hay relación CC/CA ni potencia de entrada obligatorias: vale si
+ * no se pasa de la tensión máxima de entrada y se respeta la corriente):
+ *   - tensión en vacío en frío ≤ tensión máxima de entrada;  cortocircuito del panel ≤ el que admite el micro (20 A)
+ *   - tensión de máxima potencia (a 25 °C) dentro del rango de seguimiento del micro: fuera de él no vale
+ * Y se avisa, sin descartarlo, si el panel tiene más potencia que la máxima de entrada, si da más corriente de la que la
+ * entrada aprovecha, o si en caliente se sale del rango de seguimiento.
+ * Los ramales: los menos posibles con el máximo por circuito de 20 A de la ficha, parejos, siguiendo el orden de los faldones.
+ * Devuelve lo mismo que esReparto (con `strings`: un trozo por ramal y faldón, para pintar) y además `tipo: 'micro'` y `ramales`.
+ */
+function esRepartoMicro(grupos, panel, inv, t, fases) {
+  const G = (grupos || []).filter((g) => esN(g.n) > 0).map((g) => ({ id: String(g.id), nombre: g.nombre || '', n: Math.round(esN(g.n)) }));
+  const x = esPanelExtremos(panel, t), tri = fases === 3, tope = inv.ramal[tri ? 1 : 0];
+  const total = G.reduce((s, g) => s + g.n, 0), kwp = total * panel.wp / 1000;
+  const fuera = { ok: false, tipo: 'micro', inversor: inv.clave, total, conectados: 0, sobran: total, kwp: esR(kwp, 2), kw_ca: esR(total * inv.va / 1000, 2), ratio: esR(panel.wp / inv.va, 2),
+    fases: tri ? 3 : 1, fases_supuestas: !fases, unidades: 0, ramal_max: tope, cable_max: inv.cable[tri ? 1 : 0],
+    voc_frio_panel: esR(x.voc_frio, 2), vmpp_calor_panel: esR(x.vmpp_calor, 2), mppt: [], strings: [], ramales: [], avisos: [] };
+  if (!total) return fuera;
+  if (x.voc_frio > inv.vdc_max + 1e-9) { fuera.avisos.push('Este panel no vale para ' + inv.nombre + ': en frío da ' + esTxt(x.voc_frio) + ' V en vacío y su entrada admite ' + esTxt(inv.vdc_max, 0) + ' V.'); return fuera; }
+  if (panel.isc > inv.isc_modulo + 1e-9) { fuera.avisos.push('Este panel no vale para ' + inv.nombre + ': su corriente de cortocircuito es de ' + esTxt(panel.isc) + ' A y el micro admite módulos de hasta ' + esTxt(inv.isc_modulo, 0) + ' A.'); return fuera; }
+  if (panel.vmpp < inv.v_mpp_min - 1e-9 || panel.vmpp > inv.v_mpp_max + 1e-9) {
+    fuera.avisos.push('Este panel no encaja con ' + inv.nombre + ': trabaja a ' + esTxt(panel.vmpp) + ' V y el micro busca la máxima potencia entre ' + esTxt(inv.v_mpp_min) + ' y ' + esTxt(inv.v_mpp_max, 0) + ' V.');
+    return fuera;
+  }
+  // Los ramales, parejos: 23 micros con 11 por circuito son 8 + 8 + 7, no 11 + 11 + 1.
+  const R = Math.ceil(total / tope), base = Math.floor(total / R), resto = total % R;
+  const ramales = [], strings = [];
+  let gi = 0, quedan = G.length ? G[0].n : 0;
+  for (let k = 0; k < R; k++) {
+    let falta = base + (k < resto ? 1 : 0);
+    const r = { ramal: k + 1, n: falta, w_ca: falta * inv.va, i_ca: esR((tri ? Math.ceil(falta / 3) : falta) * inv.i_ca, 2), faldones: [] };
+    while (falta > 0 && gi < G.length) {
+      const toma = Math.min(falta, quedan);
+      if (toma > 0) {
+        r.faldones.push({ id: G[gi].id, nombre: G[gi].nombre, n: toma });
+        strings.push({ etiqueta: 'R' + (k + 1), mppt: k + 1, ramal: k + 1, grupo: k, faldon: G[gi].id, paneles: toma });
+        falta -= toma; quedan -= toma;
+      }
+      if (!quedan) { gi++; quedan = gi < G.length ? G[gi].n : 0; }
+    }
+    ramales.push(r);
+  }
+  const avisos = [];
+  if (panel.wp > inv.p_dc_max + 1e-9) avisos.push('El panel es de ' + esTxt(panel.wp, 0) + ' Wp y la ficha de ' + inv.nombre + ' da ' + esTxt(inv.p_dc_max, 0) + ' W de potencia máxima de entrada: por encima puede perder más por recorte.');
+  if (panel.impp > inv.idc_max + 1e-9) avisos.push('El panel da ' + esTxt(panel.impp) + ' A en su punto de máxima potencia y la entrada de ' + inv.nombre + ' aprovecha ' + esTxt(inv.idc_max, 0) + ' A: con mucho sol recorta corriente.');
+  if (x.vmpp_calor < inv.v_mpp_min - 1e-9) avisos.push('Con la célula a ' + esTxt((t || ES_TEMPERATURAS).celula_max, 0) + ' °C el panel baja a ' + esTxt(x.vmpp_calor) + ' V, por debajo del rango de máxima potencia del micro (' + esTxt(inv.v_mpp_min) + ' V).');
+  if (ramales.some((r) => r.n > fuera.cable_max)) avisos.push('Hay ramales de más de ' + fuera.cable_max + ' micros: el IQ Cable se alimenta por el centro (la ficha da ' + fuera.cable_max + ' por tramo de cable como máximo).');
+  if (panel.bifacial) avisos.push('Panel bifacial: la corriente está calculada solo con la cara delantera; sobre una superficie clara sube.');
+  return Object.assign(fuera, { ok: true, conectados: total, sobran: 0, unidades: total, ramales, strings, avisos });
+}
+
 /** Todos los inversores de la lista para esos faldones, del que más se ajusta al que menos; primero los que conectan todo. */
 function esCandidatos(grupos, panel, lista, filtro, t) {
   const f = filtro || {};
-  return (lista || []).filter((inv) => (!f.fases || inv.fases === f.fases) && (!f.marca || inv.marca === f.marca)).map((inv) => {
+  // Los micros valen para una fase o para tres: el filtro de fases solo les cambia cuántos entran por ramal.
+  return (lista || []).filter((inv) => (!f.fases || inv.tipo === 'micro' || inv.fases === f.fases) && (!f.marca || inv.marca === f.marca)).map((inv) => {
+    if (inv.tipo === 'micro') {
+      const r = esRepartoMicro(grupos, panel, inv, t, f.fases);
+      return { clave: inv.clave, nombre: inv.nombre, marca: inv.marca, tipo: 'micro', kw: r.kw_ca, fases: r.fases, hibrido: false, ref: (inv.refs || [])[0] || null, seguidores: 0,
+        ok: r.ok, conectados: r.conectados, sobran: r.sobran, ratio: r.ratio, n_strings: 0, unidades: r.unidades, n_ramales: r.ramales.length, avisos: r.avisos.length,
+        // El panel tiene más potencia que la máxima de entrada del micro: vale, pero recorta más.
+        supera: panel.wp > inv.p_dc_max + 1e-9 };
+    }
     const r = esReparto(grupos, panel, inv, t);
     return { clave: inv.clave, nombre: inv.nombre, marca: inv.marca, kw: inv.kw, fases: inv.fases, hibrido: !!inv.hibrido, ref: (inv.refs || [])[0] || null, seguidores: (inv.mppt || []).length,
       ok: r.ok, conectados: r.conectados, sobran: r.sobran, ratio: r.ratio, n_strings: r.strings.length, avisos: r.avisos.length,
@@ -355,7 +493,7 @@ async function atender(req: Request): Promise<Response> {
     return json({
       paneles: Object.values(PANELES_ESTUDIO), panel_defecto: PANEL_ESTUDIO_DEFECTO,
       // deno-lint-ignore no-explicit-any
-      inversores: INVERSORES_ESTUDIO.map((i: any) => ({ clave: i.clave, nombre: i.nombre, marca: i.marca, kw: i.kw, fases: i.fases, hibrido: !!i.hibrido, seguidores: (i.mppt || []).length, ref: (i.refs || [])[0] || null, fuente: i.fuente })),
+      inversores: INVERSORES_ESTUDIO.map((i: any) => ({ clave: i.clave, nombre: i.nombre, marca: i.marca, tipo: i.tipo || 'string', va: i.va || null, kw: i.kw, fases: i.fases, hibrido: !!i.hibrido, seguidores: (i.mppt || []).length, ref: (i.refs || [])[0] || null, fuente: i.fuente })),
       temperaturas: ES_TEMPERATURAS, perdidas_pct: ES_PERDIDAS_PCT,
     });
   }
@@ -380,13 +518,15 @@ async function atender(req: Request): Promise<Response> {
   const candidatos = esCandidatos(e.faldones, panel, INVERSORES_ESTUDIO as any, { fases: e.fases, marca: e.marca }, ES_TEMPERATURAS);
   // deno-lint-ignore no-explicit-any
   const inv = e.inversor ? (INVERSORES_ESTUDIO as any[]).find((i) => i.clave === e.inversor) : null;
-  const reparto = inv ? esReparto(e.faldones, panel, inv, ES_TEMPERATURAS) : null;
+  const reparto = !inv ? null : inv.tipo === 'micro' ? esRepartoMicro(e.faldones, panel, inv, ES_TEMPERATURAS, e.fases) : esReparto(e.faldones, panel, inv, ES_TEMPERATURAS);
   if (e.inversor && !inv) avisos.push('Ese inversor ya no está en la lista: elige otro.');
 
   return json({
     panel, temperaturas: ES_TEMPERATURAS, perdidas_pct: ES_PERDIDAS_PCT, produccion, candidatos,
-    inversor: inv ? { clave: inv.clave, nombre: inv.nombre, marca: inv.marca, kw: inv.kw, fases: inv.fases, hibrido: !!inv.hibrido, ref: (inv.refs || [])[0] || null,
-      vdc_max: inv.vdc_max, v_mpp_min: inv.v_mpp_min, v_mpp_max: inv.v_mpp_max, v_arranque: inv.v_arranque, wp_max: inv.wp_max || null, fuente: inv.fuente } : null,
+    inversor: inv ? { clave: inv.clave, nombre: inv.nombre, marca: inv.marca, tipo: inv.tipo || 'string', kw: inv.tipo === 'micro' ? reparto!.kw_ca : inv.kw, fases: inv.tipo === 'micro' ? reparto!.fases : inv.fases,
+      hibrido: !!inv.hibrido, ref: (inv.refs || [])[0] || null,
+      vdc_max: inv.vdc_max, v_mpp_min: inv.v_mpp_min, v_mpp_max: inv.v_mpp_max, v_arranque: inv.v_arranque, wp_max: inv.wp_max || null,
+      va: inv.va || null, p_dc_max: inv.p_dc_max || null, idc_max: inv.idc_max || null, isc_modulo: inv.isc_modulo || null, i_ca: inv.i_ca || null, fuente: inv.fuente } : null,
     reparto, avisos,
   });
 }

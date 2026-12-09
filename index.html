@@ -208,6 +208,12 @@ a:hover{color:var(--tinta)}
 .es-mapa{position:relative;flex:none;height:44vh;min-height:250px;background:#1b1e17;z-index:0}
 .es-lado{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px calc(28px + var(--safe-b))}
 @media (min-width:900px){.es-cuerpo{flex-direction:row}.es-mapa{flex:1;height:auto}.es-lado{flex:none;width:420px;border-left:1px solid var(--l1)}}
+.es-3d{position:absolute;inset:0;z-index:1100;background:#dfe6ea;touch-action:none}
+.es-3d canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.es-3d-nota{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:92%;padding:6px 11px;border-radius:99px;background:rgba(20,23,15,.72);color:#fff;font:500 11px/1.2 var(--sans);white-space:nowrap;pointer-events:none}
+.es-ver{position:absolute;top:10px;right:10px;z-index:1200;display:flex;padding:3px;border-radius:99px;background:rgba(20,23,15,.78)}
+.es-ver span{padding:8px 14px;border-radius:99px;font:600 12px/1 var(--sans);color:#fff;cursor:pointer}
+.es-ver span.on{background:#fff;color:#14170f}
 .es-campos{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;margin-top:12px}
 .es-campos label{display:block;font:400 11px/1.3 var(--sans);color:var(--t2)}
 .es-campos .inp{padding:9px 10px;margin-top:4px}
@@ -583,7 +589,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.1'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.2'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -4828,7 +4834,7 @@ function render() {
   }
   escenasAnimar();
   if (V.view === 'p2') montarFirma();
-  if (V.view === 'estudio') esMontar();
+  if (V.view === 'estudio') { esMontar(); esMontar3D(); }
   if (V.sheet && V.sheet.tipo === 'firmaPlanilla') montarFirmaPlanilla();
   if (V.view === 'imputarEmp' || V.view === 'imputarGrupo' || V.view === 'p1' || V.view === 'citaNueva') montarRelojes();
   // Se va bajando Turnstile mientras se elige nombre y PIN, para que al meter
@@ -16256,6 +16262,7 @@ function vClienteVer() {
       </div>`; }).join('')}
     </div>` : ''; })()}
     ${facturasClienteHTML(c)}
+    ${estudiosClienteHTML(c)}
     ${c.email || c.nif || c.direccion || c.nota ? `<div class="card" style="padding:6px 15px;margin-bottom:18px">
       ${c.telefono ? `<div class="fila"><span class="k">Teléfono</span><span class="v"><a href="tel:${esc(String(c.telefono).replace(/[^\d+]/g, ''))}">${esc(c.telefono)}</a></span></div>` : ''}
       ${c.email ? `<div class="fila"><span class="k">Email</span><span class="v">${esc(c.email)}</span></div>` : ''}
@@ -16339,7 +16346,7 @@ const ES_PLANA = { inclinacion: 15, orientacion: 'horizontal', sep_fila: '' };
 const esCifra = (x, d) => (Number(x) || 0).toLocaleString('es-ES', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
 const esDec = (v) => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
 function esEstado() {
-  if (!V.es) V.es = { lista: null, cargando: false, error: '', cat: null, catError: '', d: null, sel: null, calc: {}, sug: null, busq: '', buscando: false, calculando: false, guardando: false, sucio: false, catastro: false, mapaError: '', modo: null, puesto: null };
+  if (!V.es) V.es = { lista: null, cargando: false, error: '', cat: null, catError: '', d: null, sel: null, calc: {}, sug: null, busq: '', buscando: false, calculando: false, guardando: false, sucio: false, catastro: false, mapaError: '', modo: null, puesto: null, v3d: false, vista3d: Object.assign({}, ES_VISTA3D) };
   return V.es;
 }
 const esPanel = () => { const E = esEstado(); return E.cat && E.d ? (E.cat.paneles.find((p) => p.clave === E.d.panel) || E.cat.paneles[0] || null) : null; };
@@ -16377,7 +16384,7 @@ function esStringsDeFaldones() {
     const c = E.calc[f.id]; if (!c) return;
     const suyos = todos.map((s, i) => ({ s, i })).filter((x) => x.s.faldon === f.id);
     const rep = estudio.repartirEnStrings(estudio.ordenSerpiente(c.paneles, E.d.inicio), suyos.map((x) => x.s.paneles));
-    fuera[f.id] = rep.map((x) => ({ panel: c.paneles.indexOf(x.panel), string: x.string < 0 ? -1 : suyos[x.string].i, puesto: x.puesto, etiqueta: x.string < 0 ? '' : suyos[x.string].s.etiqueta }));
+    fuera[f.id] = rep.map((x) => ({ panel: c.paneles.indexOf(x.panel), string: x.string < 0 ? -1 : (suyos[x.string].s.grupo != null ? suyos[x.string].s.grupo : suyos[x.string].i), puesto: x.puesto, etiqueta: x.string < 0 ? '' : suyos[x.string].s.etiqueta }));
   });
   return fuera;
 }
@@ -16385,7 +16392,103 @@ function esEstadoMapa() {
   const E = esEstado(), st = esStringsDeFaldones();
   return { sel: E.sel, faldones: (E.d ? E.d.faldones : []).map((f, i) => ({ id: f.id, color: estudio.COLORES_FALDON[i % estudio.COLORES_FALDON.length], puntos: f.puntos, obstaculos: f.obstaculos, alero: f.alero, tipo: f.tipo, calculo: E.calc[f.id], strings: st[f.id] || [] })) };
 }
-function esPintarMapa(soloPaneles) { if (estudio.mapaListo()) estudio.pintar(esEstadoMapa(), soloPaneles); }
+function esPintarMapa(soloPaneles) { if (estudio.mapaListo()) estudio.pintar(esEstadoMapa(), soloPaneles); esPintar3D(); }
+
+/* --- la vista en 3D (Enzo, 9-12-2026: «necesito poder exportarlo o imprimir, y vista en 3D») ---
+ * Encima del mapa, un lienzo con el tejado levantado: se gira arrastrando. Es para enseñarlo y para el informe; dibujar se
+ * sigue haciendo en el mapa. La altura del alero de cada faldón se escribe en su ficha (no sale de la foto). */
+const ES_VISTA3D = { giro: -32, alto: 36, zoom: 1 };
+let es3dCache = null, es3dFoto = null, es3dCuadro = 0;
+function esEscena() { const E = esEstado(); return E.d ? estudio.escena3D(E.d.faldones, E.calc) : null; }
+function esColores3D() {
+  const E = esEstado(), st = esStringsDeFaldones(), porPanel = {}, ids = E.d.faldones.map((f) => f.id);
+  Object.keys(st).forEach((id) => { porPanel[id] = {}; st[id].forEach((x) => { if (x.string >= 0) porPanel[id][x.panel] = estudio.COLORES_STRING[x.string % estudio.COLORES_STRING.length]; }); });
+  return { colorPanel: (id, i) => (porPanel[id] || {})[i] || '', colorFaldon: (id) => estudio.COLORES_FALDON[Math.max(0, ids.indexOf(id)) % estudio.COLORES_FALDON.length] };
+}
+// `soloCamara`: mientras se gira con el dedo no se rehace la escena, solo se vuelve a pintar.
+function esPintar3D(soloCamara) {
+  const E = esEstado(), l = document.getElementById('es-lienzo');
+  if (!E.v3d || !l || !E.d) return;
+  const caja = l.parentNode.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(60, Math.round(caja.width * k)), h = Math.max(60, Math.round(caja.height * k));
+  if (l.width !== w || l.height !== h) { l.width = w; l.height = h; }
+  if (!soloCamara || !es3dCache) es3dCache = { escena: esEscena(), colores: esColores3D() };
+  estudio.pintar3D(l, es3dCache.escena, E.vista3d, es3dCache.colores);
+  if (!es3dCache.escena) return;
+  // La foto aérea del suelo llega después: cuando está, se pinta otra vez (una sola vez por encuadre).
+  const espera = estudio.prepararFoto3D(es3dCache.escena);
+  if (espera !== es3dFoto) { es3dFoto = espera; espera.then((ok) => { if (ok) esPintar3D(true); }); }
+}
+function esMontar3D() {
+  const E = esEstado(), capa = document.getElementById('es-3d'), l = document.getElementById('es-lienzo');
+  if (!capa || !l || !E.d) return;
+  capa.style.display = E.v3d ? '' : 'none';
+  const ver = document.getElementById('es-ver'); if (ver) ver.innerHTML = esVerHTML();
+  if (!E.v3d) return;
+  if (!l.dataset.listo) {
+    l.dataset.listo = '1';
+    estudio.manejar3D(l, E.vista3d, () => { if (es3dCuadro) return; es3dCuadro = requestAnimationFrame(() => { es3dCuadro = 0; esPintar3D(true); }); });
+  }
+  esPintar3D();
+}
+const esVerHTML = () => { const E = esEstado(); return `<span class="${E.v3d ? '' : 'on'}" data-a="es_ver" data-v="mapa">Mapa</span><span class="${E.v3d ? 'on' : ''}" data-a="es_ver" data-v="3d">3D</span>`; };
+window.addEventListener('resize', () => { if (V.view === 'estudio') esPintar3D(true); });
+
+/* --- el informe para imprimir o guardar en PDF ---
+ * Lo mismo que se ve en la pantalla, en una hoja: los datos, el plano de paneles sobre la foto aérea (cada string de un
+ * color), la vista en 3D, los faldones, la producción y los strings. Es una estimación y la hoja lo dice. */
+function esInformeHTML(img) {
+  const E = esEstado(), D = E.d, t = esTotales(), p = esPanel(), r = esResultado(), P = r && r.produccion, rep = r && r.reparto, inv = r && r.inversor;
+  const fila = (k, v) => (v ? `<tr><td style="padding:2px 0;color:#666;width:30%;vertical-align:top">${k}</td><td style="font-weight:600">${v}</td></tr>` : '');
+  const titulo = (x) => `<div style="font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#666;margin:16px 0 2px">${x}</div>`;
+  const foto = (src, pie) => (src ? `<div class="corte" style="margin-top:12px"><img src="${src}" alt="" style="display:block;width:100%;border-radius:6px"><div style="font:400 10px var(--sans);color:#666;margin-top:4px">${pie}</div></div>` : '');
+  const micro = !!(rep && rep.tipo === 'micro');
+  const leyenda = !rep ? [] : micro ? (rep.ramales || []).map((x) => 'Ramal ' + x.ramal + ' · ' + esCifra(x.n) + ' micros') : (rep.strings || []).map((x, i) => 'String ' + (x.etiqueta || i + 1) + ' · ' + esCifra(x.paneles) + ' paneles');
+  return `<div style="font-family:var(--sans);color:#14170f;max-width:180mm">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div><img src="logo-trans.png?v=3" alt="" style="height:15mm">
+      ${S.cif ? `<div style="font:400 10px var(--mono);color:#666;margin-top:2px">${esc(S.empresa)} · ${esc(S.cif)}</div>` : ''}</div>
+      <div style="text-align:right;max-width:60%"><div style="font:600 11px var(--mono);letter-spacing:.1em">ESTUDIO SOLAR</div>
+      <div style="font:700 15px var(--cond);margin-top:2px">${esc(String(D.nombre || '').trim() || D.direccion || 'Estudio sin nombre')}</div></div>
+    </div>
+    <div style="height:2px;background:#14170f;margin:10px 0 12px"></div>
+    <table style="width:100%;font:400 12px var(--sans);border-collapse:collapse">
+      ${fila('Cliente', esc(D.cliente_nombre || ''))}
+      ${fila('Dirección', esc(D.direccion || D.cliente_dir || ''))}
+      ${fila('Fecha', esc(fechaCorta(new Date().toISOString())))}
+      ${fila('Paneles', p ? `${esCifra(t.n)} × ${esc(p.marca + ' ' + p.modelo)} de ${esCifra(p.wp)} Wp` : esCifra(t.n))}
+      ${fila('Potencia pico', esCifra(t.kwp, 2) + ' kWp')}
+      ${fila(micro ? 'Microinversores' : 'Inversor', inv ? (micro && rep.ok ? esCifra(rep.unidades) + ' × ' : '') + esc(inv.nombre) + (micro && rep.ok ? ' (' + esCifra(rep.kw_ca, 2) + ' kW de salida)' : '') : '')}
+      ${fila('Producción estimada', P && P.kwh != null ? `${esCifra(P.kwh)} kWh al año (${esCifra(P.kwh_kwp)} kWh por kWp)` : '')}
+    </table>
+    ${foto(img.plano, 'Plano de paneles sobre la foto aérea, con el norte arriba.' + (leyenda.length ? (micro ? ' Cada color es un ramal de microinversores.' : ' Cada color es un string.') : ''))}
+    ${leyenda.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font:400 10px var(--sans)">${leyenda.map((x, i) => `<span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${estudio.COLORES_STRING[i % estudio.COLORES_STRING.length]};margin-right:4px"></i>${esc(x)}</span>`).join('')}</div>` : ''}
+    ${foto(img.vista, 'Vista en 3D. Las alturas son aproximadas: se escriben a mano, no salen de la foto.')}
+    <div class="corte">${titulo('Faldones')}
+    <table class="es-tabla"><tr><th>Faldón</th><th>Orientación</th><th>Inclinación</th><th>Superficie</th><th>Paneles</th><th>kWp</th></tr>
+    ${D.faldones.map((f, i) => { const c = E.calc[f.id] || { n: 0, kwp: 0, area_real: 0, area_planta: 0 }, plana = f.tipo === 'plana'; return `<tr><td>${esc(f.nombre || 'Faldón ' + (i + 1))}<br><span class="tiny">${plana ? 'Cubierta plana' : 'Inclinada'}</span></td><td>${esc(estudio.nombreOrientacion(f.azimut))}</td><td>${esCifra(esDec(f.inclinacion))}°${plana ? '<br><span class="tiny">los paneles</span>' : ''}</td><td>${esCifra(plana ? c.area_planta : c.area_real, 1)} m²</td><td>${esCifra(c.n)}</td><td>${esCifra(c.kwp, 2)}</td></tr>`; }).join('')}
+    <tr><td><b>Total</b></td><td></td><td></td><td></td><td><b>${esCifra(t.n)}</b></td><td><b>${esCifra(t.kwp, 2)}</b></td></tr></table></div>
+    ${r ? `<div class="corte">${esProduccionHTML(r, true)}</div>` : ''}
+    ${rep && inv ? `<div class="corte">${esStringsHTML(r)}</div>` : ''}
+    ${r ? (r.avisos || []).concat(rep ? rep.avisos || [] : []).map((a) => `<div style="margin-top:8px;padding:7px 10px;border:1px solid #c9a227;border-radius:6px;font:400 11px/1.4 var(--sans)">${esc(a)}</div>`).join('') : ''}
+    <div style="font:400 10px/1.5 var(--sans);color:#666;margin-top:16px">${r ? '' : 'Sin strings ni producción: el tejado ha cambiado o todavía no se ha calculado. '}Estudio previo hecho sobre la foto aérea del PNOA (© Instituto Geográfico Nacional): las medidas del tejado son aproximadas y se confirman en la visita. La producción es una estimación de PVGIS (Comisión Europea, JRC) para un año medio y no cuenta las sombras.</div>
+  </div>`;
+}
+async function esPrepararInforme() {
+  const E = esEstado(), D = E.d;
+  if (!esTotales().n) { avisar('Todavía no hay paneles: dibuja antes un faldón.'); return null; }
+  toast('Preparando el informe…');
+  const escena = esEscena(), colores = esColores3D();
+  await estudio.prepararFoto3D(escena);
+  const img = {
+    plano: estudio.imagen3D(escena, { giro: 0, alto: 90, zoom: 1.15 }, colores, 1500, 1050),
+    vista: estudio.imagen3D(escena, E.vista3d.alto >= 88 ? ES_VISTA3D : E.vista3d, colores, 1500, 950),
+  };
+  $('#print').innerHTML = esInformeHTML(img);
+  // Las dos imágenes tienen que estar puestas antes de imprimir o de sacar el PDF.
+  await Promise.all([...$('#print').querySelectorAll('img')].map((x) => (x.complete ? null : new Promise((ok) => { x.onload = ok; x.onerror = ok; }))));
+  return 'estudio-solar-' + (sinTildes(String(D.nombre || '').trim() || 'sysefen').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'sysefen') + '.pdf';
+}
 function esRefrescarLado() { const el = document.getElementById('es-lado'); if (el) el.innerHTML = esLadoHTML(); const c = document.getElementById('es-cab'); if (c) c.innerHTML = esCabHTML(); }
 function esCambio(soloPaneles) { const E = esEstado(); E.sucio = true; esRecalcular(); esPintarMapa(soloPaneles); esRefrescarLado(); }
 
@@ -16478,17 +16581,20 @@ async function esCargarLista() {
   E.cargando = true; E.error = '';
   try { E.lista = await visitasDB.listarEstudios(); } catch (e) { E.error = e.message || String(e); }
   E.cargando = false;
-  if (V.view === 'estudios') render();
+  if (V.view === 'estudios' || V.view === 'clienteVer') render();
 }
+const esDirCliente = (c) => (c ? [c.direccion, c.poblacion].filter(Boolean).join(', ') : '');
 function esAbrirDatos(fila) {
   const E = esEstado(), x = (fila && fila.datos) || {};
   E.d = {
-    _clave: uid(), id: fila ? fila.id : null, nombre: fila ? fila.nombre || '' : '', cliente_id: fila ? fila.cliente_id || null : null, cliente_nombre: fila && fila.cliente ? fila.cliente.nombre : '',
+    _clave: uid(), id: fila ? fila.id : null, nombre: fila ? fila.nombre || '' : '', cliente_id: fila ? fila.cliente_id || null : null, cliente_nombre: fila && fila.cliente ? fila.cliente.nombre : '', cliente_dir: fila ? esDirCliente(fila.cliente) : '',
     direccion: fila ? fila.direccion || '' : '', lat: fila && fila.lat != null ? Number(fila.lat) : null, lng: fila && fila.lng != null ? Number(fila.lng) : null,
     panel: x.panel || (E.cat ? E.cat.panel_defecto : ''), fases: x.fases || null, inversor: x.inversor || null, inicio: x.inicio || 'abajo-izq',
     faldones: Array.isArray(x.faldones) ? x.faldones : [], vista: x.vista || null, resultado: fila ? fila.resultado || null : null,
   };
   E.sel = E.d.faldones.length ? E.d.faldones[0].id : null; E.sug = null; E.busq = E.d.direccion || ''; E.sucio = false; E.modo = null; E.borrar = false; E.mapaError = '';
+  E.cliAbierto = false; E.cliBusq = ''; E.cliRes = null; E.cliErr = false;
+  E.v3d = false; Object.assign(E.vista3d, ES_VISTA3D); es3dCache = null;
   esRecalcular();
   V.view = 'estudio'; render();
   esCargarCatalogo();
@@ -16497,6 +16603,13 @@ function esAbrirDatos(fila) {
 A.es = async (a, d) => {
   const E = esEstado(), D = E.d, f = esFaldonSel();
   if (a === 'es_nuevo') return esAbrirDatos(null);
+  // Desde la ficha de un cliente: el estudio nace ya con su nombre y con su dirección puesta en el buscador.
+  if (a === 'es_nuevoCliente') {
+    const c = agCliente(d.id); if (!c) return;
+    esAbrirDatos(null);
+    esPonerCliente(c);
+    return;
+  }
   if (a === 'es_todos') { E.verTodos = !E.verTodos; return esRefrescarLado(); }
   if (a === 'es_marca') { E.marca = d.m || ''; return esRefrescarLado(); }
   if (a === 'es_abrir') {
@@ -16509,6 +16622,24 @@ A.es = async (a, d) => {
   }
   if (!D) return;
   if (a === 'es_seguir') { E.salir = false; return esRefrescarLado(); }
+  if (a === 'es_ver') {
+    if (d.v === '3d' && !D.faldones.length) return toast('Dibuja antes un faldón');
+    E.v3d = d.v === '3d'; if (E.v3d) { estudio.cancelar(); E.modo = null; esRefrescarLado(); }
+    return esMontar3D();
+  }
+  // Dibujar, buscar o tocar el alero se hace en el mapa: si se está en 3D, se vuelve a él.
+  if (E.v3d && ['es_dibujar', 'es_obstaculo', 'es_alero', 'es_buscar', 'es_sug', 'es_cliDir', 'es_catastro'].includes(a)) { E.v3d = false; esMontar3D(); }
+  if (a === 'es_imprimir') { const n = await esPrepararInforme(); if (n) salidaImpresion(n, 'Estudio solar', S.empresa + ' · Estudio solar' + (D.cliente_nombre ? ' · ' + D.cliente_nombre : '')); return; }
+  if (a === 'es_pdf') {
+    const n = await esPrepararInforme(); if (!n) return;
+    try { descargarArchivo(await pdfDeImpresion(), n); toast('PDF descargado'); } catch (e) { avisar('No se pudo preparar el PDF: ' + msgError(e)); }
+    return;
+  }
+  if (a === 'es_cliente') { const c = (E.cliRes || []).find((x) => x.id === d.id); if (c) esPonerCliente(c); return; }
+  if (a === 'es_cliCambiar') { E.cliAbierto = true; E.cliBusq = ''; E.cliRes = null; E.cliErr = false; return esRefrescarLado(); }
+  if (a === 'es_cliCancelar') { E.cliAbierto = false; E.cliRes = null; return esRefrescarLado(); }
+  if (a === 'es_cliQuitar') { D.cliente_id = null; D.cliente_nombre = ''; D.cliente_dir = ''; E.cliAbierto = false; E.cliBusq = ''; E.cliRes = null; E.sucio = true; return esRefrescarLado(); }
+  if (a === 'es_cliDir') { if (!D.cliente_dir) return; E.busq = D.cliente_dir; esRefrescarLado(); return esBuscar(); }
   if (a === 'es_dibujar' || a === 'es_obstaculo') {
     if (!estudio.mapaListo()) return;
     if (a === 'es_obstaculo' && !f) return toast('Elige antes el faldón donde está el obstáculo');
@@ -16556,7 +16687,66 @@ A.es = async (a, d) => {
   }
   if (a === 'es_noBorrar') { E.borrar = false; return esRefrescarLado(); }
 };
-let esBuscaT = 0, esCampoT = 0;
+let esBuscaT = 0, esCampoT = 0, esCliT = 0;
+/* El cliente del estudio (Enzo, 9-12-2026: «necesitaría poder asignar un cliente al estudio solar»). Se busca como en la
+ * visita (nombre, NIF o teléfono) entre los clientes de la app; el estudio guarda solo a quién pertenece. */
+function esPonerCliente(c) {
+  const E = esEstado(), D = E.d; if (!D || !c) return;
+  D.cliente_id = c.id; D.cliente_nombre = c.nombre || ''; D.cliente_dir = esDirCliente(c);
+  if (!String(D.nombre || '').trim()) D.nombre = c.nombre || '';
+  E.cliAbierto = false; E.cliBusq = ''; E.cliRes = null; E.cliErr = false; E.sucio = true;
+  // Si el tejado aún no está situado, su dirección va al buscador: falta elegirla entre las que salgan.
+  const situar = !D.direccion && !D.faldones.length && !!D.cliente_dir;
+  if (situar) E.busq = D.cliente_dir;
+  esRefrescarLado();
+  if (situar) esBuscar();
+}
+async function esBuscarCliente() {
+  const E = esEstado(), q = String(E.cliBusq || '').trim();
+  if (q.length < 2) { E.cliRes = null; E.cliErr = false; return esRefrescarCli(); }
+  try { const l = await visitasDB.buscarClientes(q); if (String(E.cliBusq || '').trim() !== q) return; E.cliRes = l || []; E.cliErr = false; }
+  catch (e) { E.cliRes = []; E.cliErr = true; }
+  esRefrescarCli();
+}
+function esRefrescarCli() { const el = document.getElementById('es-cli'); if (el) el.innerHTML = esCliResHTML(); }
+function esCliResHTML() {
+  const E = esEstado(), D = E.d, l = E.cliRes;
+  const quitar = D && D.cliente_id ? `<div class="tiny" data-a="es_cliQuitar" style="margin-top:8px;cursor:pointer;text-decoration:underline">Dejar el estudio sin cliente</div>` : '';
+  if (E.cliErr) return esAviso('No se pudieron buscar los clientes. Comprueba la conexión.') + quitar;
+  if (!l) return quitar;
+  if (!l.length) return `<div class="tiny" style="margin-top:8px;line-height:1.5">Nadie con ese nombre, NIF o teléfono. Si es un cliente nuevo, dalo de alta antes en <b>Clientes</b>.</div>` + quitar;
+  return `<div class="card" style="margin-top:8px;padding:4px 0;max-height:220px;overflow-y:auto">${l.map((c, i) => `<div data-a="es_cliente" data-id="${esc(c.id)}" style="padding:9px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--l1)' : ''}">
+      <b style="font-size:13px">${esc(c.nombre || 'Sin nombre')}</b>
+      ${esDirCliente(c) || c.telefono ? `<div class="tiny" style="margin-top:3px">${esc([esDirCliente(c), c.telefono].filter(Boolean).join(' · '))}</div>` : ''}
+    </div>`).join('')}</div>` + quitar;
+}
+function esClienteHTML() {
+  const E = esEstado(), D = E.d;
+  if (D.cliente_id && !E.cliAbierto) return `<div class="card row g8" style="padding:10px 13px;margin-bottom:12px;flex-wrap:wrap">
+      <div style="flex:1 1 150px;min-width:0"><div class="tiny">Cliente</div><b style="display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(D.cliente_nombre || 'Cliente')}</b>${D.cliente_dir ? `<div class="tiny" style="margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(D.cliente_dir)}</div>` : ''}</div>
+      ${D.cliente_dir && !D.faldones.length ? `<span class="pill" data-a="es_cliDir" style="flex:none" title="Buscar en el mapa la dirección del cliente">Ir a su dirección</span>` : ''}
+      <span class="pill" data-a="es_cliCambiar" style="flex:none">Cambiar</span>
+    </div>`;
+  return `<div style="margin-bottom:12px">
+      <div class="row g8"><input class="inp" data-f="es:cli" value="${esc(E.cliBusq || '')}" placeholder="Cliente: nombre, NIF o teléfono" autocomplete="off" style="flex:1;min-width:0;padding:11px 12px">${D.cliente_id ? '<span class="pill" data-a="es_cliCancelar" style="flex:none">Cancelar</span>' : ''}</div>
+      <div id="es-cli">${esCliResHTML()}</div>
+    </div>`;
+}
+// Los estudios de un cliente, en su ficha (solo a quien ve la pestaña Solar).
+function estudiosClienteHTML(c) {
+  if (!verEstudio()) return '';
+  const E = esEstado();
+  if (!E.lista && !E.cargando && !E.error && !E.listaPedida) { E.listaPedida = true; setTimeout(esCargarLista, 0); }
+  const suyos = (E.lista || []).filter((x) => x.cliente_id === c.id);
+  return `<div class="card" style="padding:12px 15px;margin-bottom:18px">
+    <div class="row" style="justify-content:space-between;align-items:baseline"><div class="lbl">Estudio solar</div><span class="tiny" data-a="es_nuevoCliente" data-id="${esc(c.id)}" style="cursor:pointer;text-decoration:underline">+ Nuevo estudio</span></div>
+    ${suyos.map((x, i) => `<div data-a="es_abrir" data-id="${esc(x.id)}" style="padding:10px 0 ${i === suyos.length - 1 ? '2px' : '10px'};${i ? 'border-top:1px solid var(--l1);' : ''}cursor:pointer">
+      <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><b style="min-width:0;font-size:14px">${esc(x.nombre || 'Estudio sin nombre')}</b><span class="tiny" style="flex:none">${esc(fechaCorta(x.updated_at))}</span></div>
+      <div class="tiny" style="margin-top:4px">${x.n_paneles ? esCifra(x.n_paneles) + ' paneles · ' + esCifra(x.kwp, 2) + ' kWp' + (x.kwh_anual ? ' · ' + esCifra(x.kwh_anual) + ' kWh al año' : '') : 'Sin paneles todavía'}</div>
+    </div>`).join('')}
+    ${suyos.length ? '' : `<div class="tiny" style="margin-top:6px">${E.lista ? 'Ninguno todavía.' : E.error ? 'No se pudieron leer los estudios.' : 'Cargando…'}</div>`}
+  </div>`;
+}
 async function esBuscar() {
   const E = esEstado(), q = String(E.busq || '').trim();
   if (q.length < 4) { E.sug = null; return esRefrescarSug(); }
@@ -16567,13 +16757,17 @@ async function esBuscar() {
 function esRefrescarSug() { const el = document.getElementById('es-sug'); if (el) el.innerHTML = esSugHTML(); }
 /* Lo que se escribe en las casillas. No se repinta la ficha entera (se perdería el cursor): solo el mapa y los números. */
 A.esCampo = (k, valor, el) => {
-  const E = esEstado(), D = E.d, f = esFaldonSel(); if (!D) return;
+  const E = esEstado(), D = E.d, f = esFaldonSel();
+  // El buscador de la lista de estudios: solo se repinta la lista, no la casilla.
+  if (k === 'filtro') { E.filtro = valor; const el = document.getElementById('es-lista'); if (el) el.innerHTML = esListaHTML(); return; }
+  if (!D) return;
+  if (k === 'cli') { E.cliBusq = valor; clearTimeout(esCliT); esCliT = setTimeout(esBuscarCliente, 300); return; }
   if (k === 'busq') { E.busq = valor; clearTimeout(esBuscaT); esBuscaT = setTimeout(esBuscar, 450); return; }
   if (k === 'nombre') { D.nombre = valor; E.sucio = true; return; }
   if (k === 'panel') { D.panel = valor; return esCambio(); }
   if (!f) return;
   if (k === 'fnombre') { f.nombre = valor; E.sucio = true; return; }
-  if (['inclinacion', 'azimut', 'margen', 'sep_col', 'sep_fila', 'margen_obst'].includes(k)) {
+  if (['inclinacion', 'azimut', 'margen', 'sep_col', 'sep_fila', 'margen_obst', 'altura'].includes(k)) {
     f[k] = k === 'sep_fila' && String(valor).trim() === '' ? '' : valor;
     if (k === 'azimut') { f.az_mano = true; const o = estudio.centroDe(f.puntos); f.alero = estudio.aleroDeAzimut(f.puntos.map((p) => estudio.aLocal(p, o)), esDec(valor)); }
     E.sucio = true;
@@ -16582,7 +16776,7 @@ A.esCampo = (k, valor, el) => {
   }
 };
 // Al salir de una casilla (o elegir en un desplegable) sí se repinta la ficha, ya con los números nuevos.
-document.addEventListener('change', (e) => { const f = e.target && e.target.dataset && e.target.dataset.f; if (f && f.startsWith('es:') && f !== 'es:busq' && f !== 'es:nombre' && V.view === 'estudio') { clearTimeout(esCampoT); esRecalcular(); esPintarMapa(); esRefrescarLado(); } });
+document.addEventListener('change', (e) => { const f = e.target && e.target.dataset && e.target.dataset.f; if (f && f.startsWith('es:') && f !== 'es:busq' && f !== 'es:cli' && f !== 'es:nombre' && V.view === 'estudio') { clearTimeout(esCampoT); esRecalcular(); esPintarMapa(); esRefrescarLado(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.f === 'es:busq') { clearTimeout(esBuscaT); esBuscar(); } });
 
 async function esCalcular() {
@@ -16616,16 +16810,23 @@ async function esGuardar() {
 }
 
 /* --- lo que se ve --- */
+// La lista, filtrada por lo escrito en el buscador (nombre del estudio, cliente o dirección).
+function esListaHTML() {
+  const E = esEstado(), q = String(E.filtro || '').trim().toLowerCase();
+  const l = (E.lista || []).filter((x) => !q || [x.nombre, x.cliente && x.cliente.nombre, x.direccion].some((t) => String(t || '').toLowerCase().includes(q)));
+  if (!l.length) return '<div class="tiny" style="padding:14px 0;text-align:center">Ningún estudio con ese nombre, cliente o dirección.</div>';
+  return l.map((x) => `<div class="card" data-a="es_abrir" data-id="${x.id}" style="margin-bottom:10px;cursor:pointer">
+        <div class="row" style="justify-content:space-between;align-items:flex-start"><b style="min-width:0">${esc(x.nombre || 'Estudio sin nombre')}</b><span class="tiny" style="flex:none">${esc(fechaCorta(x.updated_at))}</span></div>
+        <div class="sub" style="margin-top:3px">${esc([x.cliente ? x.cliente.nombre : 'Sin cliente', x.direccion].filter(Boolean).join(' · '))}</div>
+        <div class="tiny" style="margin-top:7px">${x.n_paneles ? esCifra(x.n_paneles) + ' paneles · ' + esCifra(x.kwp, 2) + ' kWp' + (x.kwh_anual ? ' · ' + esCifra(x.kwh_anual) + ' kWh al año' : '') : 'Sin paneles todavía'}</div>
+      </div>`).join('');
+}
 function vEstudios() {
   const E = esEstado(), l = E.lista;
   const cuerpo = E.error ? `<div class="card" style="color:var(--rojo)">No se pudieron leer los estudios: ${esc(E.error)}</div>`
     : !l ? '<div class="tiny" style="padding:20px 0;text-align:center">Cargando los estudios…</div>'
     : !l.length ? `<div class="card"><b>Todavía no hay ningún estudio.</b><div class="sub" style="margin-top:6px">Busca la dirección, dibuja cada faldón del tejado sobre la foto aérea y la app coloca los paneles, reparte los strings y calcula la producción.</div></div>`
-    : l.map((x) => `<div class="card" data-a="es_abrir" data-id="${x.id}" style="margin-bottom:10px;cursor:pointer">
-        <div class="row" style="justify-content:space-between;align-items:flex-start"><b style="min-width:0">${esc(x.nombre || 'Estudio sin nombre')}</b><span class="tiny" style="flex:none">${esc(fechaCorta(x.updated_at))}</span></div>
-        ${x.cliente || x.direccion ? `<div class="sub" style="margin-top:3px">${esc([x.cliente && x.cliente.nombre, x.direccion].filter(Boolean).join(' · '))}</div>` : ''}
-        <div class="tiny" style="margin-top:7px">${x.n_paneles ? esCifra(x.n_paneles) + ' paneles · ' + esCifra(x.kwp, 2) + ' kWp' + (x.kwh_anual ? ' · ' + esCifra(x.kwh_anual) + ' kWh al año' : '') : 'Sin paneles todavía'}</div>
-      </div>`).join('');
+    : `${l.length > 5 ? `<input class="inp" data-f="es:filtro" value="${esc(E.filtro || '')}" placeholder="Buscar por nombre, cliente o dirección" autocomplete="off" style="margin-bottom:12px">` : ''}<div id="es-lista">${esListaHTML()}</div>`;
   return `<div class="hdr">
     ${marcaSysefen(false)}
     <div class="row" style="justify-content:space-between">
@@ -16649,7 +16850,10 @@ function vEstudio() {
   if (!E.d) { V.view = 'estudios'; return vEstudios(); }
   return `<div class="hdr" id="es-cab" style="padding-bottom:10px">${esCabHTML()}</div>
   <div class="es-cuerpo">
-    <div class="es-mapa" id="es-mapa">${E.mapaError ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center;font:500 14px/1.4 var(--sans)">${esc(E.mapaError)}</div>` : ''}</div>
+    <div class="es-mapa" id="es-mapa">${E.mapaError ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center;font:500 14px/1.4 var(--sans)">${esc(E.mapaError)}</div>` : ''}
+      <div class="es-3d" id="es-3d" style="${E.v3d ? '' : 'display:none'}"><canvas id="es-lienzo"></canvas><div class="es-3d-nota">Arrastra para girar · rueda o dos dedos para acercar</div></div>
+      <div class="es-ver" id="es-ver">${esVerHTML()}</div>
+    </div>
     <div class="es-lado" id="es-lado">${esLadoHTML()}</div>
   </div>`;
 }
@@ -16694,6 +16898,7 @@ function esFaldonHTML(f, i) {
       ${campo('margen_obst', 'Margen a obstáculos (m)', f.margen_obst)}
       ${campo('sep_col', 'Entre paneles, de lado (m)', f.sep_col)}
       ${campo('sep_fila', plana ? 'Pasillo entre filas (m)' : 'Entre filas (m)', f.sep_fila, plana ? `placeholder="${esc(esCifra(esPasilloAuto(f, panel, E.d.lat), 2))} (sin sombra, IDAE)"` : '')}
+      ${campo('altura', plana ? 'Altura de la cubierta (m), para el 3D' : 'Altura del alero (m), para el 3D', f.altura == null ? estudio.ALTURA_ALERO : f.altura)}
     </div>
     <div class="row g8" style="margin-top:10px;flex-wrap:wrap">
       <span class="pill" data-a="es_alero" style="${E.modo === 'alero' ? 'background:var(--verde);color:#fff' : ''}">${E.modo === 'alero' ? 'Toca ese lado en el mapa…' : plana ? 'Tocar el lado al que miran' : 'Tocar el alero'}</span>
@@ -16708,20 +16913,57 @@ function esFaldonHTML(f, i) {
     </div>
   </div>`;
 }
-function esResultadoHTML() {
-  const E = esEstado(), D = E.d, r = esResultado();
-  if (!D) return '';
-  if (!r) return D.resultado ? esAviso('El tejado ha cambiado desde el último cálculo: vuelve a calcular para ver los strings y la producción.') : '';
-  const P = r.produccion || { faldones: [] }, rep = r.reparto, inv = r.inversor;
-  const nombreF = (id) => { const f = D.faldones.find((x) => x.id === id); return f ? f.nombre : '—'; };
+// Una línea de la lista de inversores: qué pasa con él y sus números. Los micros (uno por panel) se cuentan de otra manera.
+function esInvEstado(c, sobra) {
+  if (c.tipo === 'micro') return !c.ok ? 'no vale con este panel' : c.supera ? 'panel grande para el micro' : 'uno por panel';
+  return !c.ok ? 'quedan ' + c.sobran + ' fuera' : c.supera ? 'pasa de su potencia FV' : sobra ? 'le sobra inversor' : 'entran todos';
+}
+function esInvDetalle(c) {
+  const kw = c.kw == null ? '' : esCifra(c.kw, c.kw % 1 ? (c.tipo === 'micro' ? 2 : 1) : 0) + ' kW';
+  if (c.tipo === 'micro') return c.ok ? `${esCifra(c.unidades)} micros · ${kw} de salida · ${c.n_ramales} ${c.n_ramales === 1 ? 'ramal' : 'ramales'} en ${c.fases === 3 ? 'trifásico' : 'monofásico'} · panel / micro ${c.ratio == null ? '—' : esCifra(c.ratio, 2)}${c.avisos ? ' · con avisos' : ''}` : 'Microinversor · panel / micro ' + (c.ratio == null ? '—' : esCifra(c.ratio, 2));
+  return `${kw} · ${c.fases === 3 ? 'trifásico' : 'monofásico'} · ${c.seguidores} ${c.seguidores === 1 ? 'seguidor' : 'seguidores'}${c.ok ? ' · ' + c.n_strings + (c.n_strings === 1 ? ' string' : ' strings') : ''} · paneles / inversor ${c.ratio == null ? '—' : esCifra(c.ratio, 2)}${c.ok && c.avisos ? ' · con avisos' : ''}`;
+}
+// Con microinversores no hay strings: los ramales de alterna, y lo que se ha mirado del panel contra la entrada del micro.
+function esRamalesHTML(r) {
+  const rep = r.reparto, inv = r.inversor, p = r.panel;
+  if (!rep.ok) return `<div class="lbl" style="margin-top:18px">${esc(inv.nombre)}</div>`;
+  return `<div class="lbl" style="margin-top:18px">${esCifra(rep.unidades)} × ${esc(inv.nombre)}, uno por panel</div>
+      <table class="es-tabla"><tr><th>Ramal</th><th>Micros</th><th>Salida</th><th>A${rep.fases === 3 ? ' por fase' : ''}</th></tr>
+      ${rep.ramales.map((x) => `<tr><td>Ramal ${x.ramal}<br><span class="tiny">${esc(x.faldones.map((f) => (x.faldones.length > 1 ? f.n + ' en ' : '') + f.nombre).join(', '))}</span></td><td>${esCifra(x.n)}</td><td>${esCifra(x.w_ca / 1000, 2)} kW</td><td>${esCifra(x.i_ca, 1)}</td></tr>`).join('')}
+      <tr><td><b>Total</b></td><td><b>${esCifra(rep.unidades)}</b></td><td><b>${esCifra(rep.kw_ca, 2)} kW</b></td><td></td></tr></table>
+      <div class="tiny" style="margin-top:8px;line-height:1.5">Hasta ${rep.ramal_max} micros por circuito de 20 A en ${rep.fases === 3 ? 'trifásico' : 'monofásico'}${rep.fases_supuestas ? ' (si la instalación es trifásica, elige «Trifásico» arriba: entran más por circuito)' : ''}, y ${rep.cable_max} por tramo de cable.
+      <br>El panel contra la entrada del micro: ${esCifra(rep.voc_frio_panel, 1)} V en vacío a ${esCifra(r.temperaturas.minima)} °C (admite ${esCifra(inv.vdc_max)} V); trabaja a ${esCifra(p.vmpp, 1)} V (el micro, de ${esCifra(inv.v_mpp_min, inv.v_mpp_min % 1 ? 1 : 0)} a ${esCifra(inv.v_mpp_max)} V) y ${esCifra(p.impp, 1)} A (aprovecha ${esCifra(inv.idc_max)} A); cortocircuito de ${esCifra(p.isc, 1)} A (admite ${esCifra(inv.isc_modulo)} A). Panel de ${esCifra(p.wp)} Wp para ${esCifra(inv.va)} W de salida y ${esCifra(inv.p_dc_max)} W de entrada máxima.
+      <br>Datos: ${esc(inv.fuente || '')}; ${esc(p.fuente || '')}.</div>`;
+}
+// La producción por faldón y por meses. En el informe (`enPapel`) los meses van con su cifra, no solo con la barra.
+function esProduccionHTML(r, enPapel) {
+  const P = r.produccion || { faldones: [] }, M = 'EFMAMJJASOND';
   let h = `<div class="lbl" style="margin-top:18px">Producción (PVGIS, pérdidas del ${esCifra(r.perdidas_pct)} %)</div>
     <table class="es-tabla"><tr><th>Faldón</th><th>kWp</th><th>kWh/kWp</th><th>kWh al año</th></tr>
     ${P.faldones.map((x) => `<tr><td>${esc(x.nombre)}<br><span class="tiny">${esc(estudio.nombreOrientacion(x.azimut))} · ${esCifra(x.inclinacion)}°</span></td><td>${esCifra(x.kwp, 2)}</td><td>${x.kwh_kwp == null ? '—' : esCifra(x.kwh_kwp)}</td><td>${x.kwh == null ? '—' : esCifra(x.kwh)}</td></tr>`).join('')}
     <tr><td><b>Total</b></td><td><b>${esCifra(P.kwp, 2)}</b></td><td>${P.kwh_kwp == null ? '—' : esCifra(P.kwh_kwp)}</td><td><b>${P.kwh == null ? '—' : esCifra(P.kwh)}</b></td></tr></table>`;
   if (P.mensual) {
     const mx = Math.max.apply(null, P.mensual) || 1;
-    h += `<div class="row" style="align-items:flex-end;gap:3px;height:64px;margin-top:12px">${P.mensual.map((m, i) => `<div title="${'EFMAMJJASOND'[i]} · ${esCifra(m)} kWh" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="width:100%;height:${Math.max(3, Math.round(m / mx * 48))}px;background:var(--verde);border-radius:3px 3px 0 0"></div><span class="tiny" style="margin-top:3px">${'EFMAMJJASOND'[i]}</span></div>`).join('')}</div>`;
+    h += `<div class="row" style="align-items:flex-end;gap:3px;height:${enPapel ? 78 : 64}px;margin-top:12px">${P.mensual.map((m, i) => `<div title="${M[i]} · ${esCifra(m)} kWh" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">${enPapel ? `<span style="font:400 8px/1 var(--sans);color:#444;margin-bottom:2px">${esCifra(m)}</span>` : ''}<div style="width:100%;height:${Math.max(3, Math.round(m / mx * 48))}px;background:var(--verde);border-radius:3px 3px 0 0"></div><span class="tiny" style="margin-top:3px">${M[i]}</span></div>`).join('')}</div>${enPapel ? '<div class="tiny" style="margin-top:4px">kWh de cada mes, de enero a diciembre.</div>' : ''}`;
   }
+  return h;
+}
+// Los strings de cada seguidor del inversor elegido, con sus tensiones y corrientes y de dónde salen los datos.
+function esStringsHTML(r) {
+  const E = esEstado(), D = E.d, rep = r.reparto, inv = r.inversor;
+  if (rep.tipo === 'micro') return esRamalesHTML(r);
+  const nombreF = (id) => { const f = D.faldones.find((x) => x.id === id); return f ? f.nombre : '—'; };
+  return `<div class="lbl" style="margin-top:18px">Strings en ${esc(inv.nombre)}</div>
+      <table class="es-tabla"><tr><th>Seguidor</th><th>Strings</th><th>V vacío, frío</th><th>V máx. pot.</th><th>A</th></tr>
+      ${rep.mppt.map((m) => m.n ? `<tr><td>MPPT ${m.mppt}<br><span class="tiny">${esc(nombreF(m.faldon))}</span></td><td>${m.strings} × ${m.paneles}</td><td>${esCifra(m.voc_frio)} V<br><span class="tiny">máx. ${esCifra(inv.vdc_max)}</span></td><td>${esCifra(m.vmpp_stc)} V<br><span class="tiny">${esCifra(m.vmpp_calor)} en caliente</span></td><td>${esCifra(m.impp, 1)}<br><span class="tiny">entrada ${m.idc_max == null ? '—' : esCifra(m.idc_max, 1)}</span></td></tr>` : `<tr><td>MPPT ${m.mppt}</td><td colspan="4" style="text-align:left"><span class="tiny">sin usar</span></td></tr>`).join('')}</table>
+      <div class="tiny" style="margin-top:8px;line-height:1.5">De ${rep.serie_min} a ${rep.serie_max} paneles por string con este panel (${esCifra(r.temperaturas.minima)} °C de mínima y célula a ${esCifra(r.temperaturas.celula_max)} °C). Paneles / inversor: ${rep.ratio == null ? '—' : esCifra(rep.ratio, 2)}.<br>Datos: ${esc(inv.fuente || '')}; ${esc(r.panel.fuente || '')}.</div>`;
+}
+function esResultadoHTML() {
+  const E = esEstado(), D = E.d, r = esResultado();
+  if (!D) return '';
+  if (!r) return D.resultado ? esAviso('El tejado ha cambiado desde el último cálculo: vuelve a calcular para ver los strings y la producción.') : '';
+  const rep = r.reparto, inv = r.inversor;
+  let h = esProduccionHTML(r);
   (r.avisos || []).forEach((a) => { h += esAviso(esc(a)); });
   h += `<div class="lbl" style="margin-top:18px">Inversor</div>`;
   // Con más de una marca en la lista, se puede mirar una sola (no cambia el cálculo: solo lo que se enseña).
@@ -16735,19 +16977,16 @@ function esResultadoHTML() {
   const buenos = cand.filter((c) => c.ok && !c.supera && !sobra(c)), elegidoFuera = cand.some((c) => c.clave === D.inversor) && !buenos.some((c) => c.clave === D.inversor);
   const lista = E.verTodos || !buenos.length || elegidoFuera ? cand : buenos;
   if (cand.length) h += `<div class="card" style="margin-top:8px;padding:4px 0;max-height:250px;overflow-y:auto">${lista.map((c, i) => `<div data-a="es_inversor" data-c="${esc(c.clave)}" style="padding:9px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--l1);' : ''}${D.inversor === c.clave ? 'background:var(--verde-cl2)' : ''}">
-      <div class="row g8"><b style="flex:1;min-width:0;font-size:13px">${esc(c.nombre)}</b><span class="tiny" style="flex:none;${c.ok && !c.supera ? '' : 'color:var(--rojo)'}">${!c.ok ? 'quedan ' + c.sobran + ' fuera' : c.supera ? 'pasa de su potencia FV' : sobra(c) ? 'le sobra inversor' : 'entran todos'}</span></div>
-      <div class="tiny" style="margin-top:3px">${esCifra(c.kw, c.kw % 1 ? 1 : 0)} kW · ${c.fases === 3 ? 'trifásico' : 'monofásico'} · ${c.seguidores} ${c.seguidores === 1 ? 'seguidor' : 'seguidores'}${c.ok ? ' · ' + c.n_strings + (c.n_strings === 1 ? ' string' : ' strings') : ''} · paneles / inversor ${c.ratio == null ? '—' : esCifra(c.ratio, 2)}${c.ok && c.avisos ? ' · con avisos' : ''}</div>
+      <div class="row g8"><b style="flex:1;min-width:0;font-size:13px">${esc(c.nombre)}</b><span class="tiny" style="flex:none;${c.ok && !c.supera ? '' : 'color:var(--rojo)'}">${esInvEstado(c, sobra(c))}</span></div>
+      <div class="tiny" style="margin-top:3px">${esInvDetalle(c)}</div>
     </div>`).join('')}</div>`;
   if (cand.length && buenos.length && buenos.length < cand.length && !elegidoFuera) h += `<div class="tiny" data-a="es_todos" style="margin-top:8px;cursor:pointer;text-decoration:underline">${E.verTodos ? 'Ver solo los que encajan' : 'Ver también los ' + (cand.length - buenos.length) + ' que no encajan o son demasiado grandes'}</div>`;
   if (cand.length && !buenos.length) h += `<div class="tiny" style="margin-top:8px;line-height:1.5">${cand.some(sobra) ? 'Con tan pocos paneles, a los inversores de la lista les sobra potencia.' : 'Ningún inversor de la lista encaja del todo con estos paneles: reparte el tejado en dos estudios o quita paneles.'}</div>`;
   if (rep && inv) {
-    h += `<div class="lbl" style="margin-top:18px">Strings en ${esc(inv.nombre)}</div>
-      <table class="es-tabla"><tr><th>Seguidor</th><th>Strings</th><th>V vacío, frío</th><th>V máx. pot.</th><th>A</th></tr>
-      ${rep.mppt.map((m) => m.n ? `<tr><td>MPPT ${m.mppt}<br><span class="tiny">${esc(nombreF(m.faldon))}</span></td><td>${m.strings} × ${m.paneles}</td><td>${esCifra(m.voc_frio)} V<br><span class="tiny">máx. ${esCifra(inv.vdc_max)}</span></td><td>${esCifra(m.vmpp_stc)} V<br><span class="tiny">${esCifra(m.vmpp_calor)} en caliente</span></td><td>${esCifra(m.impp, 1)}<br><span class="tiny">entrada ${m.idc_max == null ? '—' : esCifra(m.idc_max, 1)}</span></td></tr>` : `<tr><td>MPPT ${m.mppt}</td><td colspan="4" style="text-align:left"><span class="tiny">sin usar</span></td></tr>`).join('')}</table>
-      <div class="tiny" style="margin-top:8px;line-height:1.5">De ${rep.serie_min} a ${rep.serie_max} paneles por string con este panel (${esCifra(r.temperaturas.minima)} °C de mínima y célula a ${esCifra(r.temperaturas.celula_max)} °C). Paneles / inversor: ${rep.ratio == null ? '—' : esCifra(rep.ratio, 2)}.<br>Datos: ${esc(inv.fuente || '')}; ${esc(r.panel.fuente || '')}.</div>`;
+    h += esStringsHTML(r);
     (rep.avisos || []).forEach((a) => { h += esAviso(esc(a)); });
-    if (rep.strings.length) h += `<div class="tiny" style="margin-top:12px">Empezar a cablear por</div><div class="row g8" style="margin-top:6px;flex-wrap:wrap">${ES_INICIOS.map(([k, n]) => `<span class="chip${D.inicio === k ? ' on' : ''}" data-a="es_inicio" data-x="${k}" style="padding:8px 11px;font-size:12px">${n}</span>`).join('')}</div>`;
-  } else if (cand.length) h += '<div class="tiny" style="margin-top:8px">Toca un inversor para ver cómo quedan los strings.</div>';
+    if (rep.strings.length) h += `<div class="tiny" style="margin-top:12px">${rep.tipo === 'micro' ? 'Empezar el primer ramal por' : 'Empezar a cablear por'}</div><div class="row g8" style="margin-top:6px;flex-wrap:wrap">${ES_INICIOS.map(([k, n]) => `<span class="chip${D.inicio === k ? ' on' : ''}" data-a="es_inicio" data-x="${k}" style="padding:8px 11px;font-size:12px">${n}</span>`).join('')}</div>`;
+  } else if (cand.length) h += '<div class="tiny" style="margin-top:8px">Toca un inversor para ver cómo quedan los strings (o los ramales, si es de microinversores).</div>';
   return h;
 }
 function esLadoHTML() {
@@ -16756,6 +16995,7 @@ function esLadoHTML() {
   const dibujando = E.modo === 'faldon' || E.modo === 'obstaculo';
   return `${E.salir ? `<div class="card" style="margin-bottom:12px"><b>Hay cambios sin guardar.</b><div class="row g8" style="margin-top:10px"><span class="pill pill-verde" data-a="es_guardar">Guardar</span><span class="pill" data-a="es_volver">Salir sin guardar</span><span class="pill" data-a="es_seguir">Seguir aquí</span></div></div>` : ''}
     ${E.catError ? esAviso(esc(E.catError)) : ''}
+    ${esClienteHTML()}
     <div class="row g8"><input class="inp" data-f="es:busq" value="${esc(E.busq || '')}" placeholder="Dirección: calle, número y municipio" autocomplete="off" style="flex:1;min-width:0;padding:11px 12px"><span class="pill" data-a="es_buscar" style="flex:none">${E.buscando ? '…' : 'Buscar'}</span></div>
     <div id="es-sug">${esSugHTML()}</div>
     <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
@@ -16773,6 +17013,7 @@ function esLadoHTML() {
     <div id="es-total" style="margin-top:14px;font:400 15px/1.5 var(--sans)">${esTotalHTML()}</div>
     <div class="btn btn-verde" data-a="es_calcular" style="margin-top:12px;padding:15px;font-size:15px;${E.calculando ? 'opacity:.6' : ''}">${E.calculando ? 'Calculando…' : 'Calcular strings y producción'}</div>
     <div id="es-res">${esResultadoHTML()}</div>
+    ${esTotales().n ? `<div class="row g8" style="margin-top:16px;flex-wrap:wrap">${enMovil() ? '<span class="pill" data-a="es_imprimir">Sacar el informe en PDF</span>' : '<span class="pill" data-a="es_imprimir">Imprimir el informe</span><span class="pill" data-a="es_pdf">Descargar en PDF</span>'}</div>` : ''}
     <div class="tiny" style="margin-top:18px;line-height:1.5">Las medidas salen de la foto aérea (un píxel son unos 25 cm y el tejado puede salir algo desplazado): sirven para presupuestar y se confirman en la visita. No se calculan sombras.</div>
     ${D.id ? `<div class="row g8" style="margin-top:14px">${E.borrar ? `<span class="pill" data-a="es_borrar" style="background:var(--rojo);color:#fff">Sí, borrar el estudio</span><span class="pill" data-a="es_noBorrar">No</span>` : `<span class="tiny" data-a="es_borrar" style="text-decoration:underline;cursor:pointer">Borrar este estudio</span>`}</div>` : ''}`;
 }

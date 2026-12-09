@@ -422,6 +422,8 @@
         { id: 's2', nombre: 'Casa Roca', direccion: 'Esporles', cliente: { nombre: 'Familia Roca' }, n_paneles: 0, kwp: 0, kwh_anual: null, updated_at: iso(4, 17) }]; },
     'pres-estudio': () => { estudioEscena(false); },
     'pres-estudio-strings': () => { estudioEscena(true); window.__scrollLado = 'Strings en'; },
+    // La vista en 3D (V36.2): el mismo estudio, con el tejado levantado y cada string de su color.
+    'pres-estudio-3d': () => { estudioEscena(true); m.es.estado().v3d = true; },
   };
 
   // Un tejado de ejemplo para el estudio solar: un faldón de 10 × 4,4 m girado como la nave de la foto.
@@ -442,7 +444,7 @@
     const puntos = [esquina(-5, 2.2), esquina(5, 2.2), esquina(5, -2.2), esquina(-5, -2.2)];
     const pol = puntos.map((p) => G.aLocal(p, G.centroDe(puntos))), alero = G.aleroDeAzimut(pol, 0);
     const f = { id: 'F1', nombre: 'Faldón sur', puntos, alero, azimut: G.azimutDeAlero(pol, alero), obstaculos: [], quitados: [], tipo: 'inclinada', inclinacion: 25, orientacion: 'vertical', margen: 0.3, sep_col: 0.02, sep_fila: 0.02, margen_obst: 0.2 };
-    E.d = { _clave: 'escena-' + (calculado ? 'c' : 'd'), id: 's1', nombre: 'Nave Vidal · cubierta sur', cliente_id: null, cliente_nombre: '', direccion: 'Polígono de ejemplo, Palma', lat: ES_CENTRO[0], lng: ES_CENTRO[1],
+    E.d = { _clave: 'escena-' + (calculado ? 'c' : 'd'), id: 's1', nombre: 'Nave Vidal · cubierta sur', cliente_id: 'c1', cliente_nombre: 'Pep Vidal', cliente_dir: 'Polígono de ejemplo, Palma', direccion: 'Polígono de ejemplo, Palma', lat: ES_CENTRO[0], lng: ES_CENTRO[1],
       panel: panel.clave, fases: null, inversor: calculado ? inv.clave : null, inicio: 'abajo-izq', faldones: [f], vista: null, resultado: null };
     E.sel = 'F1'; E.busq = E.d.direccion; E.sucio = false; E.puesto = null;
     m.es.recalcular();

@@ -274,6 +274,112 @@ export function calcularFaldon(f, panel) {
     kwp: r.n * (Number(panel.wp) || 0) / 1000,
   });
 }
+
+/* ---------------------------------------------------------------------------
+ * La escena en 3D y el plano para imprimir (Enzo, 9-12-2026: «necesito poder
+ * exportarlo o imprimir, y vista en 3D»).
+ *
+ * Cada faldón es un bloque: sus paredes desde el suelo, su cubierta (inclinada
+ * hacia el alero, o plana) y sus paneles encima. Todo en metros desde un origen
+ * común: x hacia el este, y hacia el norte, z hacia arriba. La altura del alero
+ * no sale de la foto aérea: es un dato que se escribe en cada faldón (3 m si no
+ * se dice) y solo cambia el dibujo, no el cálculo.
+ * ------------------------------------------------------------------------- */
+export const ALTURA_ALERO = 3;   // metros, si en el faldón no se escribe otra
+const ES_3D_SOBRE = 0.06, ES_3D_SOBRE_PLANA = 0.12, ES_3D_OBST = 0.7;
+export function escena3D(faldones, calculos, o) {
+  const validos = (faldones || []).filter((f) => f && (f.puntos || []).length >= 3);
+  if (!validos.length) return null;
+  const todos = []; validos.forEach((f) => f.puntos.forEach((p) => todos.push(p)));
+  const origen = centroDe(todos);
+  const alturaDe = (f) => { const t = f.altura == null ? '' : String(f.altura).trim().replace(',', '.'), n = t === '' ? NaN : Number(t); return isFinite(n) ? Math.max(0, Math.min(60, n)) : ALTURA_ALERO; };
+  const caja = { minx: Infinity, maxx: -Infinity, miny: Infinity, maxy: -Infinity, maxz: 0 };
+  const cuenta = (p) => { caja.minx = Math.min(caja.minx, p[0]); caja.maxx = Math.max(caja.maxx, p[0]); caja.miny = Math.min(caja.miny, p[1]); caja.maxy = Math.max(caja.maxy, p[1]); caja.maxz = Math.max(caja.maxz, p[2]); };
+  const bloques = validos.map((f) => {
+    let pol = f.puntos.map((p) => aLocal(p, origen));
+    if (areaConSigno(pol) < 0) pol = pol.slice().reverse();   // siempre en el mismo sentido: así se sabe hacia dónde mira cada pared
+    const c = (calculos || {})[f.id] || null, d0 = c && c.origen ? aLocal(c.origen, origen) : [0, 0];
+    const H = alturaDe(f), plana = f.tipo === 'plana', tan = Math.tan((Number(f.inclinacion) || 0) * ES_RAD), e = ejesDeAzimut(Number(f.azimut) || 0);
+    const vv = (p) => p[0] * e.v[0] + p[1] * e.v[1];
+    // La cubierta: z = z0 + (lo que se ha subido cuesta arriba desde el punto más bajo) × tan(inclinación).
+    const plano = { v: e.v, vmin: Math.min.apply(null, pol.map(vv)), tan: plana ? 0 : tan, z0: H };
+    const z = (p) => plano.z0 + (vv(p) - plano.vmin) * plano.tan;
+    const techo = pol.map((p) => [p[0], p[1], z(p)]);
+    const paneles = [];
+    ((c && c.paneles) || []).forEach((p, i) => {
+      if (p.quitado) return;
+      const esq = p.esquinas.map((q) => [q[0] + d0[0], q[1] + d0[1]]);
+      // En plana cada panel va levantado sobre su estructura, con el lado bajo hacia donde mira.
+      const base = plana ? Math.min.apply(null, esq.map(vv)) : 0;
+      paneles.push({ i, pts: esq.map((q) => [q[0], q[1], plana ? H + ES_3D_SOBRE_PLANA + (vv(q) - base) * tan : z(q) + ES_3D_SOBRE]) });
+    });
+    const obstaculos = (f.obstaculos || []).filter((ob) => ob && ob.length >= 3).map((ob) => {
+      let b = ob.map((p) => aLocal(p, origen)); if (areaConSigno(b) < 0) b = b.slice().reverse();
+      const arriba = Math.max.apply(null, b.map(z)) + ES_3D_OBST;
+      return { base: b.map((p) => [p[0], p[1], z(p)]), arriba: b.map((p) => [p[0], p[1], arriba]) };
+    });
+    techo.forEach(cuenta); paneles.forEach((p) => p.pts.forEach(cuenta)); obstaculos.forEach((ob) => ob.arriba.forEach(cuenta));
+    return { id: f.id, plana, altura: H, plano, techo, paneles, obstaculos };
+  });
+  return { origen, bloques, caja };
+}
+
+/** La cámara (sin perspectiva): `giro` en grados alrededor de la vertical y `alto` sobre el horizonte (90 = desde arriba,
+ *  con el norte arriba si el giro es 0). `a2` da la posición en pantalla (en metros) y `fondo`, lo lejos que queda. */
+export function camara3D(giro, alto) {
+  const t = (Number(giro) || 0) * ES_RAD, f = Math.max(5, Math.min(90, Number(alto) || 0)) * ES_RAD;
+  const R = [Math.cos(t), Math.sin(t), 0];
+  const U = [-Math.sin(t) * Math.sin(f), Math.cos(t) * Math.sin(f), Math.cos(f)];
+  const D = [-Math.sin(t) * Math.cos(f), Math.cos(t) * Math.cos(f), -Math.sin(f)];
+  const pe = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  return { R, U, D, a2: (p) => [pe(p, R), pe(p, U)], fondo: (p) => pe(p, D) };
+}
+
+/** Las caras de la escena en el orden en que hay que pintarlas (de lejos a cerca) para esa cámara.
+ *  Cada una: { tipo: 'pared' | 'techo' | 'panel' | 'obst', bloque, pts: [[x, y, z]…], luz: 0…1, i (panel), debajo (techo visto por debajo) }. */
+export function caras3D(escena, cam) {
+  const fuera = [];
+  if (!escena) return fuera;
+  const L = [-0.37, -0.53, 0.76];   // de dónde viene la luz: del suroeste y de arriba
+  const luz = (n) => { const m = Math.hypot(n[0], n[1], n[2]) || 1; return 0.55 + 0.45 * Math.max(0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / m); };
+  const medio = (pts) => { const c = [0, 0, 0]; pts.forEach((p) => { c[0] += p[0] / pts.length; c[1] += p[1] / pts.length; c[2] += p[2] / pts.length; }); return c; };
+  const mira = (n) => n[0] * cam.D[0] + n[1] * cam.D[1] + n[2] * cam.D[2] < -1e-9;   // la cara mira hacia la cámara
+  const paredes = (abajo, arriba, bloque, tipo) => abajo.map((a, i) => {
+    const j = (i + 1) % abajo.length, b = abajo[j], n = [b[1] - a[1], -(b[0] - a[0]), 0];
+    return { tipo, bloque, pts: [a, b, arriba[j], arriba[i]], luz: luz(n), frente: mira(n) };
+  });
+  escena.bloques.map((b) => ({ b, f: cam.fondo(medio(b.techo.map((p) => [p[0], p[1], p[2] / 2]))) })).sort((x, y) => y.f - x.f).forEach((x) => {
+    const b = x.b, suelo = b.techo.map((p) => [p[0], p[1], 0]);
+    const ps = paredes(suelo, b.techo, b.id, 'pared');
+    ps.filter((c) => !c.frente).forEach((c) => fuera.push(c));
+    const n = [-b.plano.tan * b.plano.v[0], -b.plano.tan * b.plano.v[1], 1], arriba = mira(n);
+    fuera.push({ tipo: 'techo', bloque: b.id, pts: b.techo, luz: luz(n), debajo: !arriba });
+    if (arriba) {
+      const cosas = b.paneles.map((p) => ({ f: cam.fondo(medio(p.pts)), caras: [{ tipo: 'panel', bloque: b.id, i: p.i, pts: p.pts, luz: 1 }] }))
+        .concat(b.obstaculos.map((ob) => ({ f: cam.fondo(medio(ob.arriba)), caras: paredes(ob.base, ob.arriba, b.id, 'obst').filter((c) => c.frente).concat([{ tipo: 'obst', bloque: b.id, pts: ob.arriba, luz: luz([0, 0, 1]) }]) })));
+      cosas.sort((p, q) => q.f - p.f).forEach((c) => c.caras.forEach((k) => fuera.push(k)));
+    }
+    ps.filter((c) => c.frente).forEach((c) => fuera.push(c));
+  });
+  return fuera;
+}
+
+/** El trozo de foto aérea que hace de suelo: la dirección del WMS del PNOA (IGN) y lo que cubre, en metros de la escena. */
+const ES_PNOA_WMS = 'https://www.ign.es/wms-inspire/pnoa-ma';
+export function fotoAerea(escena, lado) {
+  if (!escena) return null;
+  const c = escena.caja, dx = c.maxx - c.minx, dy = c.maxy - c.miny, m = Math.max(8, 0.45 * Math.max(dx, dy));
+  const caja = { minx: c.minx - m, maxx: c.maxx + m, miny: c.miny - m, maxy: c.maxy + m };
+  const ancho = caja.maxx - caja.minx, alto = caja.maxy - caja.miny, tope = Math.max(256, Math.min(2048, Number(lado) || 1400));
+  // Unos 12 píxeles por metro como mucho (la foto tiene 15-25 cm por píxel: pedir más no enseña más).
+  const k = Math.min(tope / Math.max(ancho, alto), 12);
+  const w = Math.max(64, Math.round(ancho * k)), h = Math.max(64, Math.round(alto * k));
+  const merc = (ll) => [6378137 * ll[1] * ES_RAD, 6378137 * Math.log(Math.tan(Math.PI / 4 + ll[0] * ES_RAD / 2))];
+  const a = merc(aGeo([caja.minx, caja.miny], escena.origen)), b = merc(aGeo([caja.maxx, caja.maxy], escena.origen));
+  const url = ES_PNOA_WMS + '?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=EPSG:3857&FORMAT=image/jpeg'
+    + '&BBOX=' + [a[0], a[1], b[0], b[1]].map((v) => v.toFixed(2)).join(',') + '&WIDTH=' + w + '&HEIGHT=' + h;
+  return { url, w, h, caja };
+}
 // --- PURO: fin
 
 /* =============================================================================
@@ -502,4 +608,118 @@ export async function coordenadasDe(it) {
   const d = await r.json();
   if (d == null || d.lat == null) throw new Error('Esa dirección no trae coordenadas: acércate a mano en el mapa.');
   return { lat: Number(d.lat), lng: Number(d.lng) };
+}
+
+/* =============================================================================
+ * EL 3D
+ *
+ * Un lienzo (canvas) pintado a mano con la escena de arriba: sin librerías. La
+ * cámara no tiene perspectiva, así que la foto aérea se puede pegar en el suelo
+ * y en cada cubierta con una simple transformación afín. Sirve igual para la
+ * vista que se gira con el dedo que para la imagen que va al PDF.
+ * ============================================================================= */
+let foto3D = { url: '', img: null, lista: false, caja: null, espera: null };
+/** Pide la foto aérea de la escena (una vez por encuadre). Devuelve una promesa que acaba cuando está, o cuando falla. */
+export function prepararFoto3D(escena) {
+  const f = fotoAerea(escena, 1400);
+  if (!f || typeof Image === 'undefined') return Promise.resolve(false);
+  if (foto3D.url === f.url && foto3D.espera) return foto3D.espera;
+  const img = new Image(), mia = { url: f.url, img, lista: false, caja: f.caja, espera: null };
+  img.crossOrigin = 'anonymous';   // sin esto el lienzo queda «manchado» y no se puede sacar la imagen para el PDF
+  mia.espera = new Promise((ok) => {
+    const fin = (v) => { mia.lista = v; ok(v); };
+    img.onload = () => fin(true); img.onerror = () => fin(false);
+    setTimeout(() => { if (!mia.lista) ok(false); }, 9000);
+  });
+  foto3D = mia; img.src = f.url;
+  return mia.espera;
+}
+const sombra = (hex, k) => { const n = parseInt(String(hex).replace('#', ''), 16); return 'rgb(' + [n >> 16 & 255, n >> 8 & 255, n & 255].map((c) => Math.round(c * k)).join(',') + ')'; };
+
+/**
+ * Pinta la escena en `lienzo` (ya con su ancho y alto en píxeles).
+ *   vista { giro, alto, zoom }
+ *   o.colorPanel(idFaldon, iPanel) → color del panel (su string) o nada;  o.colorFaldon(idFaldon) → color del borde
+ *   o.rotulos: false para no pintar la brújula;  o.sinFoto: true para pintarlo con colores lisos
+ */
+export function pintar3D(lienzo, escena, vista, o) {
+  const cx = lienzo.getContext('2d'), W = lienzo.width, H = lienzo.height, op = o || {};
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.fillStyle = '#dfe6ea'; cx.fillRect(0, 0, W, H);
+  if (!escena) return;
+  const cam = camara3D(vista.giro, vista.alto), c = escena.caja;
+  const C = [(c.minx + c.maxx) / 2, (c.miny + c.maxy) / 2, c.maxz / 2];
+  const talla = Math.hypot(c.maxx - c.minx, c.maxy - c.miny, c.maxz) || 10;
+  const s = (Number(vista.zoom) || 1) * Math.min(W, H) / (1.22 * talla);
+  const P = (p) => { const q = cam.a2([p[0] - C[0], p[1] - C[1], p[2] - C[2]]); return [W / 2 + s * q[0], H / 2 - s * q[1]]; };
+  const camino = (pts) => { cx.beginPath(); pts.forEach((p, i) => { const q = P(p); if (i) cx.lineTo(q[0], q[1]); else cx.moveTo(q[0], q[1]); }); cx.closePath(); };
+  const conFoto = !op.sinFoto && foto3D.lista && foto3D.caja && fotoAerea(escena, 1400).url === foto3D.url;
+  // La foto, pegada a un plano z = zDe(x, y): tres puntos de la imagen bastan para la transformación.
+  const pegarFoto = (zDe) => {
+    const f = foto3D.caja, w = foto3D.img.naturalWidth || 1, h = foto3D.img.naturalHeight || 1;
+    const en = (u, v) => { const x = f.minx + u * (f.maxx - f.minx) / w, y = f.maxy - v * (f.maxy - f.miny) / h; return P([x, y, zDe([x, y])]); };
+    const a = en(0, 0), b = en(w, 0), d = en(0, h);
+    cx.setTransform((b[0] - a[0]) / w, (b[1] - a[1]) / w, (d[0] - a[0]) / h, (d[1] - a[1]) / h, a[0], a[1]);
+    cx.drawImage(foto3D.img, 0, 0);
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+  };
+  // El suelo.
+  if (conFoto) pegarFoto(() => 0);
+  else { const m = Math.max(8, 0.45 * Math.max(c.maxx - c.minx, c.maxy - c.miny)); camino([[c.minx - m, c.miny - m, 0], [c.maxx + m, c.miny - m, 0], [c.maxx + m, c.maxy + m, 0], [c.minx - m, c.maxy + m, 0]]); cx.fillStyle = '#c3c9b4'; cx.fill(); }
+  const porId = {}; escena.bloques.forEach((b) => { porId[b.id] = b; });
+  const raya = Math.max(1, Math.round(Math.min(W, H) / 520));
+  caras3D(escena, cam).forEach((k) => {
+    const b = porId[k.bloque];
+    if (k.tipo === 'pared') { camino(k.pts); cx.fillStyle = sombra('#ebe5d6', k.luz); cx.fill(); cx.lineWidth = raya; cx.strokeStyle = 'rgba(40,40,30,.35)'; cx.stroke(); return; }
+    if (k.tipo === 'techo') {
+      camino(k.pts);
+      if (k.debajo) { cx.fillStyle = '#6f675a'; cx.fill(); return; }
+      if (conFoto) { cx.save(); cx.clip(); pegarFoto((p) => b.plano.z0 + (p[0] * b.plano.v[0] + p[1] * b.plano.v[1] - b.plano.vmin) * b.plano.tan); cx.restore(); camino(k.pts); }
+      else { cx.fillStyle = sombra(b.plana ? '#a9aaa4' : '#b5654a', k.luz); cx.fill(); }
+      cx.lineWidth = raya * 2; cx.strokeStyle = (op.colorFaldon && op.colorFaldon(k.bloque)) || '#f2c200'; cx.stroke();
+      return;
+    }
+    if (k.tipo === 'obst') { camino(k.pts); cx.fillStyle = sombra('#9a9a94', k.luz); cx.fill(); cx.lineWidth = raya; cx.strokeStyle = 'rgba(30,30,30,.5)'; cx.stroke(); return; }
+    camino(k.pts);
+    const color = op.colorPanel && op.colorPanel(k.bloque, k.i);
+    cx.fillStyle = color || '#17294d'; cx.globalAlpha = color ? 0.88 : 0.96; cx.fill(); cx.globalAlpha = 1;
+    cx.lineWidth = raya; cx.strokeStyle = color ? 'rgba(255,255,255,.85)' : '#b9c6dc'; cx.stroke();
+  });
+  if (op.rotulos === false) return;
+  // La brújula: hacia dónde cae el norte en la pantalla.
+  const r = Math.round(Math.min(W, H) * 0.045) + 10, ox = r + 14, oy = H - r - 14, n = cam.a2([0, 1, 0]), m = Math.hypot(n[0], n[1]) || 1;
+  cx.beginPath(); cx.arc(ox, oy, r, 0, Math.PI * 2); cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fill();
+  const ux = n[0] / m, uy = -n[1] / m, px = -uy, py = ux;
+  // La aguja apunta al norte y la «N» va delante de la punta.
+  cx.beginPath(); cx.moveTo(ox + ux * r * 0.42, oy + uy * r * 0.42); cx.lineTo(ox - ux * r * 0.62 + px * r * 0.3, oy - uy * r * 0.62 + py * r * 0.3); cx.lineTo(ox - ux * r * 0.38, oy - uy * r * 0.38); cx.lineTo(ox - ux * r * 0.62 - px * r * 0.3, oy - uy * r * 0.62 - py * r * 0.3); cx.closePath();
+  cx.fillStyle = '#c0392b'; cx.fill();
+  cx.fillStyle = '#14170f'; cx.font = '700 ' + Math.round(r * 0.42) + 'px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText('N', ox + ux * r * 0.7, oy + uy * r * 0.7);
+}
+
+/** La imagen de la escena para el PDF (JPEG en base64), o '' si el navegador no deja sacarla. */
+export function imagen3D(escena, vista, o, ancho, alto) {
+  if (!escena || typeof document === 'undefined') return '';
+  const l = document.createElement('canvas'); l.width = ancho || 1400; l.height = alto || 900;
+  // Si el navegador no deja sacar la imagen con la foto aérea dentro, se repite con colores lisos.
+  try { pintar3D(l, escena, vista, o); return l.toDataURL('image/jpeg', 0.9); } catch (_) { /* a por la segunda */ }
+  try { pintar3D(l, escena, vista, Object.assign({}, o, { sinFoto: true })); return l.toDataURL('image/jpeg', 0.9); } catch (_) { return ''; }
+}
+
+/** Girar con el dedo o el ratón (arrastrar), acercar con la rueda o con dos dedos. `vista` se cambia en el sitio. */
+export function manejar3D(lienzo, vista, alCambiar) {
+  const dedos = {}; let dist0 = 0, zoom0 = 1;
+  const lista = () => Object.keys(dedos).map((k) => dedos[k]);
+  const separacion = () => { const l = lista(); return l.length < 2 ? 0 : Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y); };
+  lienzo.addEventListener('pointerdown', (e) => { dedos[e.pointerId] = { x: e.clientX, y: e.clientY }; try { lienzo.setPointerCapture(e.pointerId); } catch (_) { /* da igual */ } dist0 = separacion(); zoom0 = vista.zoom || 1; });
+  lienzo.addEventListener('pointermove', (e) => {
+    const d = dedos[e.pointerId]; if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
+    if (lista().length >= 2) { const q = separacion(); if (dist0 > 0 && q > 0) vista.zoom = Math.max(0.4, Math.min(5, zoom0 * q / dist0)); }
+    else { vista.giro = ((Number(vista.giro) || 0) - dx * 0.45) % 360; vista.alto = Math.max(8, Math.min(90, (Number(vista.alto) || 0) + dy * 0.35)); }
+    alCambiar();
+  });
+  const soltar = (e) => { delete dedos[e.pointerId]; dist0 = separacion(); zoom0 = vista.zoom || 1; };
+  lienzo.addEventListener('pointerup', soltar); lienzo.addEventListener('pointercancel', soltar);
+  lienzo.addEventListener('wheel', (e) => { e.preventDefault(); vista.zoom = Math.max(0.4, Math.min(5, (vista.zoom || 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); alCambiar(); }, { passive: false });
 }

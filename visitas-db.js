@@ -1124,7 +1124,7 @@ export async function listarEstudios(limite = 200) {
     .order('updated_at', { ascending: false }).limit(limite)) || [];
 }
 export async function leerEstudio(id) {
-  return unwrap(await supabase.from('estudios_solares').select('*, cliente:clientes_cache(id, nombre, direccion)').eq('id', id).single());
+  return unwrap(await supabase.from('estudios_solares').select('*, cliente:clientes_cache(id, nombre, direccion, poblacion)').eq('id', id).single());
 }
 export async function guardarEstudio(fila) {
   const f = Object.assign({}, fila, { updated_at: new Date().toISOString() });

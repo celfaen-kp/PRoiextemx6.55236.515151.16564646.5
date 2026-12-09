@@ -872,25 +872,31 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 </div>
 
 <h3 id="pres-solar">Estudio solar</h3>
-<p>La pestaña <b>Solar</b> sirve para estudiar un tejado sin salir de la app: lo dibujas sobre la foto aérea, la app coloca los paneles, elige contigo el inversor, reparte los strings y calcula la producción del año. Se usa mejor en el ordenador o en una tableta; en el móvil funciona, con el mapa arriba y los datos debajo.</p>
+<p>La pestaña <b>Solar</b> sirve para estudiar un tejado sin salir de la app: lo dibujas sobre la foto aérea, la app coloca los paneles, elige contigo el inversor, reparte los strings y calcula la producción del año. Cada estudio puede ser de un <b>cliente</b>, se ve en <b>3D</b> y se saca en un <b>informe</b> para imprimir o mandar en PDF. Se usa mejor en el ordenador o en una tableta; en el móvil funciona, con el mapa arriba y los datos debajo.</p>
 <figure class="ancha"><img src="img/pres-estudio.png" alt="Estudio solar: un faldón dibujado sobre la foto aérea, con sus paneles"><figcaption><b>El tejado.</b> A la izquierda, la foto aérea (ortofoto del PNOA, del Instituto Geográfico Nacional) con el faldón y sus paneles; a la derecha, sus datos.</figcaption></figure>
 <div class="pantalla">
   <img src="img/pres-estudios.png" alt="Lista de estudios solares">
   <div class="txt">
     <h4>Dibujar el tejado</h4>
-    <div class="paso"><b class="n">1</b><div><span class="btn">+ Nuevo</span> y <b>busca la dirección</b> (o acércate a mano en el mapa). <span class="btn gris">Catastro</span> pinta encima las parcelas, por si ayuda a encontrar la casa.</div></div>
+    <div class="paso"><b class="n">1</b><div><span class="btn">+ Nuevo</span>. Arriba, <b>el cliente</b>: escribe su nombre, su NIF o su teléfono y tócalo en la lista (tiene que estar dado de alta en <b>Clientes</b>). Si el estudio es nuevo, su dirección pasa sola al buscador del mapa. <span class="btn gris">Cambiar</span> lo sustituye por otro o deja el estudio sin cliente. No es obligatorio: se puede poner después.</div></div>
+    <div class="paso"><b class="n">·</b><div><b>Busca la dirección</b> (o acércate a mano en el mapa). <span class="btn gris">Catastro</span> pinta encima las parcelas, por si ayuda a encontrar la casa.</div></div>
     <div class="paso"><b class="n">2</b><div><span class="btn verde">+ Dibujar faldón</span>: marca las esquinas una a una y <b>cierra tocando la primera</b>. Cada cara del tejado que mira a un lado distinto es un faldón aparte. Después las esquinas se pueden mover, y tocando el punto del medio de un lado sale una esquina nueva.</div></div>
     <div class="paso"><b class="n">3</b><div>Dile <b>hacia dónde cae</b>: <span class="btn gris">Tocar el alero</span> y toca el lado de abajo del faldón (el del canalón). De ahí sale la orientación; el lado queda en amarillo con el rótulo «ALERO». Pon también la <b>inclinación</b>.</div></div>
     <div class="paso"><b class="n">4</b><div>Los paneles se colocan solos, dejando el <b>margen al borde</b> y la separación que pongas. <b>En vertical</b> o <b>Tumbados</b>. Toca un panel para <b>quitarlo</b> y otra vez para devolverlo. <span class="btn gris">+ Obstáculo</span> marca una chimenea o una claraboya y los paneles la esquivan.</div></div>
     <p>En una cubierta <b>Plana</b> los paneles van en filas inclinadas mirando a donde digas, con el pasillo entre filas que hace falta para que una no dé sombra a la siguiente (regla del IDAE para la latitud del tejado). Si escribes tú el pasillo, manda el tuyo.</p>
     <h4>Strings y producción</h4>
-    <div class="paso"><b class="n">5</b><div>Elige el <b>panel</b> y, si lo sabes, <b>monofásico</b> o <b>trifásico</b>. <span class="btn verde">Calcular strings y producción</span> pide a PVGIS (la herramienta de la Comisión Europea) lo que rinde ese tejado y te enseña los inversores del catálogo en los que encajan todos los paneles. Están cargados los <b>Fronius</b> y los <b>Huawei SUN2000</b>, cada uno con los datos de su ficha; encima de la lista puedes dejar a la vista <b>una sola marca</b>.</div></div>
+    <div class="paso"><b class="n">5</b><div>Elige el <b>panel</b> y, si lo sabes, <b>monofásico</b> o <b>trifásico</b>. <span class="btn verde">Calcular strings y producción</span> pide a PVGIS (la herramienta de la Comisión Europea) lo que rinde ese tejado y te enseña los inversores del catálogo en los que encajan todos los paneles. Están cargados los <b>Fronius</b>, los <b>Huawei SUN2000</b>, los híbridos de <b>Deye</b> y los microinversores de <b>Enphase</b>, cada uno con los datos de su ficha; encima de la lista puedes dejar a la vista <b>una sola marca</b>.</div></div>
     <div class="paso"><b class="n">6</b><div><b>Toca un inversor</b> y verás cómo quedan los strings: cuántos paneles en serie en cada seguidor (MPPT), con su tensión en frío y su corriente comparadas con lo que admite la entrada. En el mapa cada string sale de un color, con su «+» y su «−» y la línea por donde va el cable. <b>Empezar a cablear por</b> cambia la esquina de salida.</div></div>
-    <div class="paso"><b class="n">7</b><div><span class="btn">Guardar</span>, arriba. El estudio queda en la lista con sus paneles, su potencia y su producción.</div></div>
+    <div class="paso"><b class="n">·</b><div>Con <b>microinversores</b> (Enphase) va uno por panel y no hay strings: la app comprueba que el panel vale para la entrada del micro (tensión en frío, corriente y rango de trabajo) y reparte los micros en <b>ramales</b> de alterna, con el máximo por circuito de 20 A que da la ficha. En el mapa cada ramal sale de un color. Si la instalación es trifásica, márcalo: entran más micros por circuito.</div></div>
+    <div class="paso"><b class="n">7</b><div><span class="btn">Guardar</span>, arriba. El estudio queda en la lista con su cliente, sus paneles, su potencia y su producción; con más de cinco estudios sale un buscador por nombre, cliente o dirección. En la <b>ficha del cliente</b> (pestaña Clientes) aparecen también sus estudios, con <b>+ Nuevo estudio</b> para empezar uno ya a su nombre.</div></div>
+    <h4>Verlo en 3D e imprimirlo</h4>
+    <div class="paso"><b class="n">8</b><div>Arriba a la derecha del mapa, <span class="btn gris">3D</span> levanta el tejado sobre la foto aérea, con los paneles puestos y cada string de su color. <b>Arrastra</b> para girarlo y usa la rueda (o dos dedos) para acercarte; <span class="btn gris">Mapa</span> vuelve al dibujo. La altura no sale de la foto: en la ficha de cada faldón está <b>Altura del alero (m)</b>, que empieza en 3 m y solo cambia el dibujo, no el cálculo.</div></div>
+    <div class="paso"><b class="n">9</b><div>Debajo de los resultados, <span class="btn gris">Imprimir el informe</span> y <span class="btn gris">Descargar en PDF</span> (en el móvil, <b>Sacar el informe en PDF</b>, que se puede compartir). Lleva el cliente y la dirección, los paneles y la potencia, el plano con los strings, la vista en 3D tal como la tengas girada, la tabla de faldones, la producción mes a mes y los strings (o los ramales) del inversor elegido.</div></div>
     <div class="nota">Las medidas salen de una foto aérea (un píxel son unos 25 cm y el tejado puede salir algo desplazado): sirven para presupuestar y <b>se confirman en la visita</b>. No se calculan sombras. Si cambias el tejado después de calcular, la app te pide que vuelvas a calcular.</div>
   </div>
 </div>
 <figure class="ancha"><img src="img/pres-estudio-strings.png" alt="Estudio solar calculado: los strings en el mapa y su tabla"><figcaption><b>Calculado.</b> Cada string con su color en el mapa; a la derecha, el inversor elegido y la tabla de sus seguidores. Los avisos (un seguidor que recorta corriente, más paneles de los que admite el inversor…) salen debajo en amarillo.</figcaption></figure>
+<figure class="ancha"><img src="img/pres-estudio-3d.png" alt="Estudio solar en 3D: el tejado levantado sobre la foto aérea, con los paneles"><figcaption><b>En 3D.</b> El mismo tejado levantado sobre la foto aérea. Se gira arrastrando; la brújula de abajo dice dónde queda el norte.</figcaption></figure>
 
 <h3 id="pres-teamleader">Teamleader y la hoja de clientes</h3>
 <div class="pantalla">
@@ -1073,7 +1079,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 36.1 (4-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 36.2 (9-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>
