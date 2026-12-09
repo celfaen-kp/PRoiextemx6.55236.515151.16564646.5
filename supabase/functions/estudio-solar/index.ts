@@ -22,6 +22,10 @@
 //     "faldones": [{ "id": "a", "nombre": "Sur", "n": 12, "azimut": 0, "inclinacion": 25 }],
 //     "inversor": "fronius-primo-gen24-6.0", "fases": 1 }
 //       → { panel, produccion: { faldones: [...], kwh, mensual }, reparto, candidatos, avisos }
+//     Con "economia": { "consumo": 4200, "perfil": "2.0TD", "precio": 0.19, "precio_exc": 0.06, "coste": 7000, … }
+//     devuelve además `balance` (autoconsumo, excedentes y red, mes a mes) y `ahorro`
+//     (euros al año y amortización). El balance se hace hora a hora: producción de un
+//     año real de PVGIS contra el perfil de consumo oficial de REE (sql/etapa144).
 // =============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
@@ -417,7 +421,7 @@ function esEntrada(b) {
     return { id: String(f.id == null ? i + 1 : f.id), nombre: String(f.nombre || 'Faldón ' + (i + 1)).slice(0, 60), n, azimut: az, inclinacion: inc };
   });
   const fases = Number(b.fases) === 3 ? 3 : Number(b.fases) === 1 ? 1 : null;
-  return { lat, lng, faldones, panel: String(b.panel || ''), inversor: b.inversor ? String(b.inversor) : null, fases, marca: b.marca ? String(b.marca) : null };
+  return { lat, lng, faldones, panel: String(b.panel || ''), inversor: b.inversor ? String(b.inversor) : null, fases, marca: b.marca ? String(b.marca) : null, eco: esEntradaEco(b.economia) };
 }
 
 /* PVGIS (Comisión Europea, JRC): producción anual de 1 kWp con esa inclinación y orientación. */
@@ -446,6 +450,138 @@ function esProduccion(faldones, panel, rendimientos) {
   return { faldones: lista, kwp: esR(kwpTotal, 2), kwh: falta ? null : Math.round(kwh), kwh_kwp: falta || !kwpTotal ? null : Math.round(kwh / kwpTotal),
     mensual: falta || !conMeses ? null : mensual.map((m) => Math.round(m)), completa: !falta };
 }
+/* ---------------------------------------------------------------------------
+ * Consumo, autoconsumo, ahorro y amortización (Enzo, 9-12-2026)
+ *
+ * El balance se hace hora a hora, las 8760 del año, en hora oficial española:
+ *   · producción: la serie de un año real de PVGIS (ES_ANIO_METEO) para cada
+ *     faldón, llevada mes a mes a la media de muchos años (la misma producción
+ *     que enseña el estudio);
+ *   · consumo: el del cliente repartido con el perfil inicial de REE de su tarifa
+ *     (tabla perfiles_consumo); si se dan los doce meses, cada mes con su consumo.
+ * SUPUESTOS (van también en la respuesta, para que la app los enseñe):
+ *   · batería: rendimiento de ida y vuelta ES_BAT_RENDIMIENTO, sin límite de
+ *     potencia; carga solo con lo que sobra de los paneles;
+ *   · compensación simplificada (RD 244/2019): lo que se cobra por los excedentes
+ *     de un mes no pasa de lo que cuesta la energía comprada ese mes; aquí ese tope
+ *     se calcula con el precio del kWh que se ha escrito (impuestos incluidos);
+ *   · los años siguientes: los paneles pierden `degradacion_pct` al año y la luz
+ *     (compra y excedentes) sube `subida_pct`; si no se escriben, 0.
+ * ------------------------------------------------------------------------- */
+const ES_ANIO_METEO = 2023;        // último año de PVGIS-SARAH3 (PVGIS 5.3); no bisiesto
+const ES_BAT_RENDIMIENTO = 0.9;
+const ES_ANIOS_AHORRO = 25;
+const ES_PERFILES = ['2.0TD', '3.0TD'];
+const ES_DIAS_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const ES_MES_DE_HORA = (() => { const a = []; ES_DIAS_MES.forEach((d, m) => { for (let k = 0; k < d * 24; k++) a.push(m); }); return a; })();
+const esTope = (v, min, max) => Math.min(max, Math.max(min, esN(String(v == null ? '' : v).replace(',', '.'))));
+
+/** Lo que llega de la app sobre consumo y dinero, limpio. null si no hay consumo. */
+function esEntradaEco(x) {
+  if (!x || typeof x !== 'object') return null;
+  let mensual = Array.isArray(x.mensual) && x.mensual.length === 12 ? x.mensual.map((v) => esTope(v, 0, 1e6)) : null;
+  if (mensual && !(mensual.reduce((a, b) => a + b, 0) > 0)) mensual = null;
+  const consumo = mensual ? mensual.reduce((a, b) => a + b, 0) : esTope(x.consumo, 0, 1e7);
+  if (!(consumo > 0)) return null;
+  return {
+    consumo, mensual, perfil: ES_PERFILES.includes(String(x.perfil)) ? String(x.perfil) : ES_PERFILES[0], bateria: esTope(x.bateria, 0, 2000),
+    precio: esTope(x.precio, 0, 5), precio_exc: esTope(x.precio_exc, 0, 5), excedentes: x.excedentes === 'sin' ? 'sin' : 'compensacion',
+    coste: esTope(x.coste, 0, 1e8), iva_pct: esTope(x.iva_pct, 0, 30), ayudas: esTope(x.ayudas, 0, 1e8),
+    subida_pct: esTope(x.subida_pct, -10, 20), degradacion_pct: esTope(x.degradacion_pct, 0, 5),
+  };
+}
+/** Horas UTC (contadas desde el 1 de enero) entre las que rige el horario de verano: del último domingo de marzo al de octubre, a la 1:00 UTC. */
+function esVerano(anio) {
+  const hora = (mes) => { const d = new Date(Date.UTC(anio, mes + 1, 0)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return Math.round((d.getTime() - Date.UTC(anio, 0, 1)) / 3600000) + 1; };
+  return [hora(2), hora(9)];
+}
+/** Una serie de PVGIS (8760 horas UTC) puesta en hora oficial española, 365 días × 24 horas. */
+function esHoraOficial(serieUtc, anio) {
+  const v = esVerano(anio), out = new Array(8760).fill(0);
+  for (let k = 0; k < 8760; k++) { const l = k + (k >= v[0] && k < v[1] ? 2 : 1); out[l < 8760 ? l : l - 8760] += esN(serieUtc[k]); }
+  return out;
+}
+/** Producción de todo el tejado hora a hora (kWh): la forma del año real, llevada mes a mes a la media de PVGIS. null si falta algún faldón. */
+function esProduccionHoraria(faldones, panel, rendimientos, anio) {
+  const out = new Array(8760).fill(0);
+  for (const f of faldones) {
+    if (!f.n) continue;
+    const r = rendimientos[f.id];
+    if (!r || !Array.isArray(r.horario) || r.horario.length !== 8760) return null;
+    const kwp = f.n * panel.wp / 1000, loc = esHoraOficial(r.horario, anio), suma = new Array(12).fill(0);
+    for (let h = 0; h < 8760; h++) suma[ES_MES_DE_HORA[h]] += loc[h] / 1000;
+    const total = suma.reduce((a, b) => a + b, 0);
+    for (let h = 0; h < 8760; h++) {
+      const m = ES_MES_DE_HORA[h], k = r.mensual && suma[m] > 0 ? esN(r.mensual[m]) / suma[m] : total > 0 ? esN(r.kwh_kwp) / total : 0;
+      out[h] += kwp * loc[h] / 1000 * k;
+    }
+  }
+  return out;
+}
+/** El consumo del año repartido hora a hora con el perfil (8760 coeficientes). Con los doce meses, cada mes con lo suyo. */
+function esConsumoHorario(coef, anual, mensual) {
+  if (!Array.isArray(coef) || coef.length !== 8760) return null;
+  const sm = new Array(12).fill(0); let st = 0;
+  for (let h = 0; h < 8760; h++) { const c = esN(coef[h]); sm[ES_MES_DE_HORA[h]] += c; st += c; }
+  if (!(st > 0)) return null;
+  return coef.map((c, h) => { const m = ES_MES_DE_HORA[h]; return mensual ? (sm[m] > 0 ? esN(mensual[m]) * esN(c) / sm[m] : 0) : esN(anual) * esN(c) / st; });
+}
+/** Hora a hora: lo que se aprovecha al momento, lo que pasa por la batería, lo que se vierte y lo que se compra. Por meses y en el año (kWh). */
+function esBalance(prod, cons, bateriaKwh) {
+  const cap = Math.max(0, esN(bateriaKwh)), rc = Math.sqrt(ES_BAT_RENDIMIENTO);
+  let soc = 0, M = [];
+  // Con batería se da una vuelta de más al año, para no empezar enero con ella vacía.
+  for (let vuelta = 0; vuelta < (cap > 0 ? 2 : 1); vuelta++) {
+    M = ES_DIAS_MES.map(() => ({ prod: 0, cons: 0, auto: 0, exc: 0, red: 0 }));
+    for (let h = 0; h < 8760; h++) {
+      const p = esN(prod[h]), c = esN(cons[h]), x = M[ES_MES_DE_HORA[h]];
+      x.prod += p; x.cons += c;
+      if (p >= c) {
+        let sobra = p - c; x.auto += c;
+        if (cap > 0) { const carga = Math.min(sobra, (cap - soc) / rc); soc += carga * rc; sobra -= carga; }
+        x.exc += sobra;
+      } else {
+        let falta = c - p; x.auto += p;
+        if (cap > 0 && soc > 0) { const da = Math.min(falta, soc * rc); soc -= da / rc; falta -= da; x.auto += da; }
+        x.red += falta;
+      }
+    }
+  }
+  const mensual = M.map((x) => { const cons = Math.round(x.cons), auto = Math.min(cons, Math.round(x.auto)); return { prod: Math.round(x.prod), cons, auto, exc: Math.round(x.exc), red: cons - auto }; });
+  const anual = mensual.reduce((t, x) => ({ prod: t.prod + x.prod, cons: t.cons + x.cons, auto: t.auto + x.auto, exc: t.exc + x.exc, red: t.red + x.red }), { prod: 0, cons: 0, auto: 0, exc: 0, red: 0 });
+  return { mensual, anual, autoconsumo_pct: anual.prod > 0 ? esR(anual.auto / anual.prod * 100, 1) : null, cobertura_pct: anual.cons > 0 ? esR(anual.auto / anual.cons * 100, 1) : null };
+}
+/** Los euros: ahorro del primer año, lo que queda de factura de energía y en cuántos años se paga la instalación. null sin precio del kWh. */
+function esAhorro(balance, e) {
+  const precio = esN(e && e.precio), pexc = e && e.excedentes === 'sin' ? 0 : esN(e && e.precio_exc);
+  if (!balance || !(precio > 0)) return null;
+  const sub = esN(e.subida_pct) / 100, deg = esN(e.degradacion_pct) / 100;
+  // Un año con los paneles a `fp` de su producción y la luz a `fl` de su precio de hoy.
+  const delAnio = (fp, fl) => {
+    let auto = 0, comp = 0, antes = 0, sinComp = 0;
+    balance.mensual.forEach((m) => {
+      const a = Math.min(m.cons, m.auto * fp), ex = m.exc * fp, c = Math.min(ex * pexc, (m.cons - a) * precio);
+      auto += a * precio; comp += c; antes += m.cons * precio; if (pexc > 0) sinComp += ex - c / pexc;
+    });
+    return { auto: auto * fl, comp: comp * fl, antes: antes * fl, sinComp };
+  };
+  const a1 = delAnio(1, 1), ahorro = a1.auto + a1.comp;
+  const coste = esN(e.coste) * (1 + esN(e.iva_pct) / 100), neto = Math.max(0, coste - esN(e.ayudas));
+  const flujo = []; let acum = 0, amortizacion = null;
+  for (let y = 1; y <= ES_ANIOS_AHORRO; y++) {
+    const a = delAnio(Math.pow(1 - deg, y - 1), Math.pow(1 + sub, y - 1)), del = a.auto + a.comp;
+    if (amortizacion == null && neto > 0 && del > 0 && acum + del >= neto) amortizacion = esR(y - 1 + (neto - acum) / del, 1);
+    acum += del; flujo.push(esR(acum, 2));
+  }
+  return {
+    precio, precio_exc: pexc, excedentes: e.excedentes === 'sin' ? 'sin' : 'compensacion',
+    gasto_antes: esR(a1.antes, 2), gasto_despues: esR(a1.antes - ahorro, 2), ahorro_auto: esR(a1.auto, 2), ahorro_exc: esR(a1.comp, 2), ahorro: esR(ahorro, 2),
+    exc_sin_compensar: pexc > 0 ? Math.round(a1.sinComp) : null,
+    coste: esR(coste, 2), iva_pct: esN(e.iva_pct), ayudas: esR(esN(e.ayudas), 2), coste_neto: esR(neto, 2),
+    amortizacion, anios: ES_ANIOS_AHORRO, subida_pct: esN(e.subida_pct), degradacion_pct: esN(e.degradacion_pct),
+    ahorro_total: esR(acum, 2), beneficio: neto > 0 ? esR(acum - neto, 2) : null, flujo,
+  };
+}
 // --- PURO: fin
 
 const CORS = {
@@ -456,21 +592,54 @@ const CORS = {
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
+const esSerieUrl = (lat: number, lng: number, inc: number, az: number, perdidas: number, anio: number) => 'https://re.jrc.ec.europa.eu/api/v5_3/seriescalc?lat=' + lat.toFixed(3) + '&lon=' + lng.toFixed(3)
+  + '&startyear=' + anio + '&endyear=' + anio + '&pvcalculation=1&peakpower=1&loss=' + perdidas + '&angle=' + inc + '&aspect=' + az + '&outputformat=json';
+async function pedir(url: string, ms: number) {
+  const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal }); return r.ok ? await r.json() : null; } catch (_) { return null; } finally { clearTimeout(reloj); }
+}
+/**
+ * Lo que rinde 1 kWp en ese punto con esa inclinación y orientación: al año y por meses
+ * (PVcalc, media de muchos años) y, si se pide, hora a hora en un año real (seriescalc).
+ * Lo que ya está en la caché no se vuelve a pedir.
+ */
 // deno-lint-ignore no-explicit-any
-async function rendimiento(sb: any, lat: number, lng: number, inc: number, az: number): Promise<{ kwh_kwp: number; mensual: number[] | null } | null> {
+async function rendimiento(sb: any, lat: number, lng: number, inc: number, az: number, conHoras = false): Promise<{ kwh_kwp: number; mensual: number[] | null; horario: number[] | null } | null> {
   const clave = esPvgisClave(lat, lng, inc, az, ES_PERDIDAS_PCT);
-  const { data: hay } = await sb.from('pvgis_cache').select('kwh_kwp, mensual').eq('clave', clave).maybeSingle();
-  if (hay && Number(hay.kwh_kwp) > 0) return { kwh_kwp: Number(hay.kwh_kwp), mensual: hay.mensual || null };
-  try {
-    const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), 20000);
-    const r = await fetch(esPvgisUrl(lat, lng, inc, az, ES_PERDIDAS_PCT), { signal: ctl.signal });
-    clearTimeout(reloj);
-    if (!r.ok) return null;
-    const leido = esPvgisLeer(await r.json());
-    if (!leido) return null;
-    await sb.from('pvgis_cache').upsert({ clave, lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)), inclinacion: inc, azimut: az, perdidas_pct: ES_PERDIDAS_PCT, kwh_kwp: leido.kwh_kwp, mensual: leido.mensual });
-    return leido;
-  } catch (_) { return null; }
+  const { data: hay } = await sb.from('pvgis_cache').select(conHoras ? 'kwh_kwp, mensual, horario, horario_anio' : 'kwh_kwp, mensual').eq('clave', clave).maybeSingle();
+  // deno-lint-ignore no-explicit-any
+  let base: any = hay && Number(hay.kwh_kwp) > 0 ? { kwh_kwp: Number(hay.kwh_kwp), mensual: hay.mensual || null } : null;
+  if (!base) {
+    base = esPvgisLeer(await pedir(esPvgisUrl(lat, lng, inc, az, ES_PERDIDAS_PCT), 20000));
+    if (!base) return null;
+    await sb.from('pvgis_cache').upsert({ clave, lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)), inclinacion: inc, azimut: az, perdidas_pct: ES_PERDIDAS_PCT, kwh_kwp: base.kwh_kwp, mensual: base.mensual });
+  }
+  let horario: number[] | null = null;
+  if (conHoras) {
+    if (hay && Array.isArray(hay.horario) && hay.horario.length === 8760 && Number(hay.horario_anio) === ES_ANIO_METEO) horario = hay.horario;
+    else {
+      const j = await pedir(esSerieUrl(lat, lng, inc, az, ES_PERDIDAS_PCT, ES_ANIO_METEO), 25000);
+      const filas = j && j.outputs && Array.isArray(j.outputs.hourly) ? j.outputs.hourly : [];
+      if (filas.length === 8760) {
+        // deno-lint-ignore no-explicit-any
+        horario = filas.map((x: any) => Math.round(esN(x.P)));
+        await sb.from('pvgis_cache').update({ horario, horario_anio: ES_ANIO_METEO }).eq('clave', clave);
+      }
+    }
+  }
+  return { kwh_kwp: base.kwh_kwp, mensual: base.mensual, horario };
+}
+
+/** Lo que la app necesita para la parte de consumo y ahorro: los perfiles que hay y el precio del kWh con que dimensiona el presupuestador. */
+// deno-lint-ignore no-explicit-any
+async function datosEconomia(sb: any) {
+  const [{ data: perfiles }, { data: modelo }] = await Promise.all([
+    sb.from('perfiles_consumo').select('clave, nombre, anio').order('clave'),
+    sb.from('motor_modelos').select('datos').eq('categoria', 'solar').is('vigente_hasta', null).order('version', { ascending: false }).limit(1),
+  ]);
+  const p = modelo && modelo[0] && modelo[0].datos && modelo[0].datos.parametros;
+  const precio = p ? Number(p.precio_kwh) : 0;
+  return { perfiles: perfiles || [], precio_kwh_motor: precio > 0 ? precio : null, anio_meteo: ES_ANIO_METEO, bateria_rendimiento: ES_BAT_RENDIMIENTO, anios: ES_ANIOS_AHORRO };
 }
 
 async function atender(req: Request): Promise<Response> {
@@ -494,7 +663,7 @@ async function atender(req: Request): Promise<Response> {
       paneles: Object.values(PANELES_ESTUDIO), panel_defecto: PANEL_ESTUDIO_DEFECTO,
       // deno-lint-ignore no-explicit-any
       inversores: INVERSORES_ESTUDIO.map((i: any) => ({ clave: i.clave, nombre: i.nombre, marca: i.marca, tipo: i.tipo || 'string', va: i.va || null, kw: i.kw, fases: i.fases, hibrido: !!i.hibrido, seguidores: (i.mppt || []).length, ref: (i.refs || [])[0] || null, fuente: i.fuente })),
-      temperaturas: ES_TEMPERATURAS, perdidas_pct: ES_PERDIDAS_PCT,
+      temperaturas: ES_TEMPERATURAS, perdidas_pct: ES_PERDIDAS_PCT, economia: await datosEconomia(sb),
     });
   }
   if (b.accion !== 'calcular') return json({ error: 'No sé qué hacer con eso (accion).' }, 400);
@@ -510,9 +679,27 @@ async function atender(req: Request): Promise<Response> {
   // deno-lint-ignore no-explicit-any
   const rend: Record<string, any> = {};
   // deno-lint-ignore no-explicit-any
-  await Promise.all(e.faldones.filter((f: any) => f.n > 0).map(async (f: any) => { rend[f.id] = await rendimiento(sb, e.lat, e.lng, f.inclinacion, f.azimut); }));
+  await Promise.all(e.faldones.filter((f: any) => f.n > 0).map(async (f: any) => { rend[f.id] = await rendimiento(sb, e.lat, e.lng, f.inclinacion, f.azimut, !!e.eco); }));
   const produccion = esProduccion(e.faldones, panel, rend);
   if (!produccion.completa) avisos.push('PVGIS no ha contestado para algún faldón: la producción está incompleta. Vuelve a calcular en un momento.');
+
+  // Consumo y ahorro: solo si la app manda el consumo del cliente.
+  // deno-lint-ignore no-explicit-any
+  let balance: any = null, ahorro: any = null;
+  if (e.eco && produccion.completa) {
+    const { data: perfil } = await sb.from('perfiles_consumo').select('clave, nombre, anio, fuente, coef').eq('clave', e.eco.perfil).maybeSingle();
+    const cons = perfil ? esConsumoHorario(perfil.coef, e.eco.consumo, e.eco.mensual) : null;
+    const prod = esProduccionHoraria(e.faldones, panel, rend, ES_ANIO_METEO);
+    if (!cons) avisos.push('No está cargado el perfil de consumo de la tarifa ' + e.eco.perfil + ': no se puede calcular el autoconsumo.');
+    else if (!prod) avisos.push('PVGIS no ha dado la producción hora a hora de algún faldón: el autoconsumo y el ahorro se quedan sin calcular. Vuelve a calcular en un momento.');
+    else {
+      balance = Object.assign(esBalance(prod, cons, e.eco.bateria), {
+        consumo: Math.round(e.eco.consumo), con_meses: !!e.eco.mensual, perfil: perfil.clave, perfil_nombre: perfil.nombre, perfil_anio: perfil.anio, perfil_fuente: perfil.fuente,
+        anio_meteo: ES_ANIO_METEO, bateria: e.eco.bateria, bateria_rendimiento: ES_BAT_RENDIMIENTO,
+      });
+      ahorro = esAhorro(balance, e.eco);
+    }
+  }
 
   // deno-lint-ignore no-explicit-any
   const candidatos = esCandidatos(e.faldones, panel, INVERSORES_ESTUDIO as any, { fases: e.fases, marca: e.marca }, ES_TEMPERATURAS);
@@ -527,7 +714,7 @@ async function atender(req: Request): Promise<Response> {
       hibrido: !!inv.hibrido, ref: (inv.refs || [])[0] || null,
       vdc_max: inv.vdc_max, v_mpp_min: inv.v_mpp_min, v_mpp_max: inv.v_mpp_max, v_arranque: inv.v_arranque, wp_max: inv.wp_max || null,
       va: inv.va || null, p_dc_max: inv.p_dc_max || null, idc_max: inv.idc_max || null, isc_modulo: inv.isc_modulo || null, i_ca: inv.i_ca || null, fuente: inv.fuente } : null,
-    reparto, avisos,
+    reparto, balance, ahorro, avisos,
   });
 }
 

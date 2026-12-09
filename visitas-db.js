@@ -1135,6 +1135,12 @@ export async function guardarEstudio(fila) {
 export async function borrarEstudio(id) {
   return unwrap(await supabase.from('estudios_solares').delete().eq('id', id));
 }
+/** Los presupuestos de un cliente, para coger de uno el coste de la instalación (el total va sin IVA). */
+export async function presupuestosDeClienteId(clienteId) {
+  return unwrap(await supabase.from('presupuestos')
+    .select('id, titulo, categoria, tl_numero, total_venta, respuesta_cliente, created_at')
+    .eq('cliente_id', clienteId).order('created_at', { ascending: false }).limit(40)) || [];
+}
 /** Los cálculos del estudio (catálogo de equipos, strings y producción) los hace el servidor. */
 export async function estudioSolar(cuerpo) {
   return invocar('estudio-solar', cuerpo);

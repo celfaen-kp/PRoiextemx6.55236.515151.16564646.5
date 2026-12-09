@@ -424,6 +424,9 @@
     'pres-estudio-strings': () => { estudioEscena(true); window.__scrollLado = 'Strings en'; },
     // La vista en 3D (V36.2): el mismo estudio, con el tejado levantado y cada string de su color.
     'pres-estudio-3d': () => { estudioEscena(true); m.es.estado().v3d = true; },
+    // Consumo, ahorro y amortización (V36.3). Precios, consumo y coste inventados.
+    'pres-estudio-ahorro': () => { estudioEscena(true, true); window.__scrollLado = 'Consumo y autoconsumo'; },
+    'pres-estudio-consumo': () => { estudioEscena(true, true); window.__scrollLado = 'Consumo y ahorro'; },
   };
 
   // Un tejado de ejemplo para el estudio solar: un faldón de 10 × 4,4 m girado como la nave de la foto.
@@ -434,7 +437,7 @@
     S.fichajes = S.fichajes.filter((f) => !(f.userId === 'u3' && String(f.entrada).slice(0, 10) === dia));
     S.justificantes = [{ id: 'j1', userId: 'u3', fecha: dia, ruta: 'e3/' + dia + '/1.pdf', nombre: 'Parte de baja.pdf', esImagen: false, bytes: 284000, propio: true, creado: dia + 'T09:40:00', visto: null }];
   }
-  function estudioEscena(calculado) {
+  function estudioEscena(calculado, conAhorro) {
     base('u5'); V.es = null;
     const E = m.es.estado(), G = m.es.modulo;
     const panel = { clave: 'panel-510', marca: 'Solar Ejemplo', modelo: 'SE-510', nombre: 'Solar Ejemplo SE-510', wp: 510, largo_m: 1.961, ancho_m: 1.134, fuente: 'ficha del fabricante (ejemplo)' };
@@ -459,6 +462,21 @@
           mppt: [{ mppt: 1, faldon: 'F1', strings: 1, paneles: 8, n: 8, voc_frio: 352.1, vmpp_stc: 269.6, vmpp_calor: 234.4, impp: 15.14, isc: 16.22, idc_max: 22, isc_max: 33, entradas: 2, recorta: false },
             { mppt: 2, faldon: 'F1', strings: 1, paneles: 8, n: 8, voc_frio: 352.1, vmpp_stc: 269.6, vmpp_calor: 234.4, impp: 15.14, isc: 16.22, idc_max: 16, isc_max: 22, entradas: 1, recorta: false }],
           strings: [{ etiqueta: '1', mppt: 1, faldon: 'F1', paneles: 8 }, { etiqueta: '2', mppt: 2, faldon: 'F1', paneles: 8 }], avisos: [] } };
+      if (conAhorro) {
+        // Un cliente de ejemplo: 6.000 kWh al año, sin batería. Los números cuadran entre sí (consumo = autoconsumo + red).
+        E.cat.economia = { perfiles: [], precio_kwh_motor: null, anio_meteo: 2023, bateria_rendimiento: 0.9, anios: 25 };
+        E.d.eco = { consumo: '6.000', factura: '', mensual: null, perfil: '2.0TD', bateria: '', precio: '0,20', precio_exc: '0,05', excedentes: 'compensacion', coste: '9.000', con_iva: true, presu_id: 'p1', presu_txt: 'Presupuesto 2026/118 · 2 dic', ayudas: '', subida: '', degradacion: '' };
+        const R = E.d.resultado, prodM = R.produccion.mensual, parte = [0.102, 0.086, 0.087, 0.071, 0.071, 0.077, 0.094, 0.093, 0.072, 0.072, 0.078, 0.097];
+        const mensual = prodM.map((p, i) => { const cons = Math.round(6000 * parte[i]), auto = Math.round(cons * 0.44); return { prod: p, cons, auto, exc: p - auto, red: cons - auto }; });
+        const anual = mensual.reduce((t, x) => ({ prod: t.prod + x.prod, cons: t.cons + x.cons, auto: t.auto + x.auto, exc: t.exc + x.exc, red: t.red + x.red }), { prod: 0, cons: 0, auto: 0, exc: 0, red: 0 });
+        R.balance = { mensual, anual, autoconsumo_pct: Math.round(anual.auto / anual.prod * 1000) / 10, cobertura_pct: Math.round(anual.auto / anual.cons * 1000) / 10, consumo: 6000, con_meses: false,
+          perfil: '2.0TD', perfil_nombre: 'Tarifa 2.0TD', perfil_anio: 2026, anio_meteo: 2023, bateria: 0, bateria_rendimiento: 0.9 };
+        const aAuto = anual.auto * 0.2, aExc = mensual.reduce((t, x) => t + Math.min(x.exc * 0.05, x.red * 0.2), 0), ahorro = aAuto + aExc, neto = 9000 * 1.21;
+        R.ahorro = { precio: 0.2, precio_exc: 0.05, excedentes: 'compensacion', gasto_antes: anual.cons * 0.2, gasto_despues: anual.cons * 0.2 - ahorro, ahorro_auto: aAuto, ahorro_exc: aExc, ahorro,
+          exc_sin_compensar: 0, coste: neto, iva_pct: 21, ayudas: 0, coste_neto: neto, amortizacion: Math.round(neto / ahorro * 10) / 10, anios: 25, subida_pct: 0, degradacion_pct: 0,
+          ahorro_total: ahorro * 25, beneficio: ahorro * 25 - neto, flujo: [] };
+        R.firma_eco = m.es.firmaEco();
+      }
     }
     V.view = 'estudio';
   }

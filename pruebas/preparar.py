@@ -71,7 +71,7 @@ if ruta.exists():
     m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
     (FUERA / 'estudio-servidor.js').write_text('var ESTUDIO = (function () {\n' + (m.group(1) if m else '')
         + '\nreturn { TEMPERATURAS: ES_TEMPERATURAS, PERDIDAS: ES_PERDIDAS_PCT, PANELES: PANELES_ESTUDIO, PANEL_DEFECTO: PANEL_ESTUDIO_DEFECTO,'
-        + ' INVERSORES: INVERSORES_ESTUDIO, extremos: esPanelExtremos, limites: esLimites, mejorGrupo: esMejorGrupo, reparto: esReparto, repartoMicro: esRepartoMicro,'
+        + ' INVERSORES: INVERSORES_ESTUDIO, extremos: esPanelExtremos, limites: esLimites, mejorGrupo: esMejorGrupo, reparto: esReparto, repartoMicro: esRepartoMicro, entradaEco: esEntradaEco, verano: esVerano, horaOficial: esHoraOficial, produccionHoraria: esProduccionHoraria, consumoHorario: esConsumoHorario, balance: esBalance, ahorro: esAhorro, MES_DE_HORA: ES_MES_DE_HORA, BAT_RENDIMIENTO: ES_BAT_RENDIMIENTO, ANIOS_AHORRO: ES_ANIOS_AHORRO,'
         + ' candidatos: esCandidatos, entrada: esEntrada, pvgisClave: esPvgisClave, pvgisUrl: esPvgisUrl, pvgisLeer: esPvgisLeer, produccion: esProduccion };\n})();\n')
     (FUERA / 'estudio-servidor.ts').write_text(ruta.read_text())
 

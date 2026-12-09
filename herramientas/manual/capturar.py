@@ -30,9 +30,9 @@ PUERTO = 8766
 ANCHO, ALTO, ESCALA = 390, 844, 2
 # Escenas que se fotografían a otro tamaño (ancho, alto, escala): las de ordenador.
 TAMANOS = {'pres-agenda-comentarios': (390, 900, 2), 'pres-presu-cambios': (390, 900, 2), 'pres-margenes': (390, 1180, 2), 'pres-presu-solo-bateria': (390, 980, 2), 'pres-presu-solo-paneles': (390, 900, 2), 'pres-presu-cambiar-datos': (390, 900, 2), 'pres-tablero': (1280, 700, 1.5), 'pres-tablero-2': (1280, 700, 1.5), 'pres-informes-ancho': (1180, 1000, 1.5),
-           'pres-estudio': (1280, 760, 1.5), 'pres-estudio-strings': (1280, 760, 1.5), 'pres-estudio-3d': (1280, 760, 1.5)}
+           'pres-estudio': (1280, 760, 1.5), 'pres-estudio-strings': (1280, 760, 1.5), 'pres-estudio-3d': (1280, 760, 1.5), 'pres-estudio-ahorro': (1280, 760, 1.5), 'pres-estudio-consumo': (1280, 760, 1.5)}
 # Escenas que esperan más antes de la foto (segundos): el estudio solar baja el mapa y la foto aérea de fuera.
-ESPERAS = {'pres-estudio': 9, 'pres-estudio-strings': 9, 'pres-estudio-3d': 9}
+ESPERAS = {'pres-estudio': 9, 'pres-estudio-strings': 9, 'pres-estudio-3d': 9, 'pres-estudio-ahorro': 9, 'pres-estudio-consumo': 9}
 
 SNAP = r'''
 import WebKit
@@ -85,7 +85,7 @@ def pagina_prueba(oscuro=False):
     i = s.rfind('</script>')
     gancho = """
 window.__m = { S, V, A, render, hojaHTML: () => sheet(), mgPreparar, agNuevoCliente, agNuevaCita, limpiarBorradorVisita, pdfDeImpresion,
-  es: { estado: esEstado, recalcular: esRecalcular, firma: esFirma, modulo: estudio },
+  es: { estado: esEstado, recalcular: esRecalcular, firma: esFirma, firmaEco: esFirmaEco, modulo: estudio },
   obraColumnas: (x) => { obraColumnas = x; }, empRows: (x) => { empRows = x; }, empIdPorNombre: (x) => { empIdPorNombre = x; }, nombrePorEmpId: (x) => { nombrePorEmpId = x; } };
 """
     s = s[:i] + gancho + s[i:]
