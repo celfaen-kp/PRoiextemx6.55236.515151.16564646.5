@@ -101,9 +101,9 @@ if ruta.exists():
 ruta = BASE / 'supabase' / 'functions' / 'teamleader-presupuesto' / 'index.ts'
 if ruta.exists():
     m = re.search(r"// --- PURO: inicio \(número de la oferta\).*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
-    t = re.sub(r": (any|number|string)\b", "", m.group(1) if m else '')
+    t = re.sub(r": (any\[\]|any|number|string)(?![\w\[])", "", m.group(1) if m else '')
     (FUERA / 'numero-presupuesto.js').write_text('var NUMERO = (function () {\n' + t
-        + '\nreturn { numeroDeNombre: numeroDeNombre, numerosDeOportunidad: numerosDeOportunidad, descuentosDeOferta: descuentosDeOferta };\n})();\n')
+        + '\nreturn { numeroDeNombre: numeroDeNombre, numerosDeOportunidad: numerosDeOportunidad, ofertaParaTl: ofertaParaTl, tlAntesDelDescuento: tlAntesDelDescuento, tlPct: tlPct, cambiosDeTl: cambiosDeTl, tlTotalDeLinea: tlTotalDeLinea, tlComoSeManda: tlComoSeManda };\n})();\n')
 
 
 # Los adjuntos extra del correo del presupuesto (4-12-2026): lo que comprueba la función antes de mandarlos.

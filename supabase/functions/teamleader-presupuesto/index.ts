@@ -325,21 +325,144 @@ function numerosDeOportunidad(refOportunidad: any, ofertas: any) {
   return salida;
 }
 /**
- * El descuento al pie que se manda a Teamleader al ACTUALIZAR una oferta (Enzo, 9-12-2026).
- * Las líneas de la app ya lo llevan dentro (precio_venta es lo que queda de cada línea, y su
- * suma es el total): mandarlo además como descuento de la oferta lo aplicaría dos veces, y
- * Teamleader lo rechaza («Discount not found»), así que 18 ofertas con descuento llevaban
- * semanas sin actualizarse allí. Al crear la oferta tampoco se manda. Solo va si las líneas
- * vienen sin él (una oferta hecha en Teamleader que aquí no se ha recalculado todavía).
+ * El descuento al pie, a la vista en Teamleader (Enzo, 10-12-2026: «el descuento que se aplica en el
+ * presupuesto luego no se aprecia en el Teamleader y antes sí lo hacía… aparece el total y ya»).
+ *
+ * En la app, precio_venta es lo que queda de cada línea DESPUÉS del descuento al pie (cadena.js), y la
+ * suma de las líneas es el total. Para que Teamleader enseñe el descuento hay que mandarle cada línea
+ * por lo que valía antes y el descuento aparte, en `discounts`; él lo aplica línea a línea y redondea
+ * lo que queda de cada una, igual que la cadena, así que el total sale el mismo.
+ *
+ * El nombre del descuento no es libre: tiene que ser uno de los que existen en la cuenta. Las ofertas
+ * hechas en Teamleader lo traen como «dto»; con «Descuento», que es lo que mandaba la app, Teamleader
+ * contestaba «Discount not found» y la oferta se quedaba sin actualizar (9-12-2026).
+ *
+ * Devuelve { lineas, discounts, reserva }: lo que se manda y, por si Teamleader lo rechaza o el total
+ * no le sale igual, la `reserva`: las líneas con el descuento dentro y sin descuento aparte, que es
+ * como se mandaba antes (el total siempre bien, el descuento sin verse). `reserva` es null cuando no
+ * hay otra forma de mandarlo.
+ */
+const TL_DESCUENTO = 'dto';
+// deno-lint-ignore no-explicit-any
+function tlCent(v: any) { const n = Number(v) || 0; return Math.round(n * 100 + (n >= 0 ? 1e-7 : -1e-7)); }
+/** round(c · pb / 10000) en céntimos enteros, la mitad lejos de cero: el mismo redondeo que cadena.js. */
+function tlPct(c: number, pb: number) {
+  const x = Math.abs(c) * pb, q = Math.floor(x / 10000), v = (x % 10000) * 2 >= 10000 ? q + 1 : q;
+  return c < 0 ? -v : v;
+}
+/** Lo que valía una línea antes del descuento al pie, en céntimos: un importe del que, quitado el
+ *  descuento, queda justo su precio de venta. Primero el de la cadena (cantidad × tarifa − descuento de
+ *  línea), que deja el precio por unidad igual que en la app; si la línea se tocó a mano y no cuadra,
+ *  el más cercano que sí. null si no hay ninguno. */
+// deno-lint-ignore no-explicit-any
+function tlAntesDelDescuento(l: any, pb: number) {
+  if (!(pb > 0) || pb >= 10000) return null;
+  const venta = tlCent(l && l.precio_venta), queda = 10000 - pb, cerca = Math.round(venta * 10000 / queda);
+  const candidatos = [cerca, cerca + 1, cerca - 1, cerca + 2, cerca - 2];
+  if (l && l.precio_tarifa != null && l.precio_tarifa !== '') {
+    const mil = Math.round((l.cantidad == null ? 1 : Number(l.cantidad)) * 1000), tarifa = tlCent(l.precio_tarifa);
+    if (Number.isFinite(mil)) {
+      const x = Math.abs(mil * tarifa), q = Math.floor(x / 1000), b0 = (x % 1000) * 2 >= 1000 ? q + 1 : q, bruto = mil * tarifa < 0 ? -b0 : b0;
+      candidatos.unshift(bruto - tlPct(bruto, Math.round((Number(l.dto_linea_pct) || 0) * 100)));
+    }
+  }
+  for (let i = 0; i < candidatos.length; i++) if (tlPct(candidatos[i], queda) === venta) return candidatos[i];
+  return null;
+}
+// deno-lint-ignore no-explicit-any
+function ofertaParaTl(p: any, lineas: any) {
+  const lista = lineas || [];
+  const pct = Math.round((Number(p && p.dto_global_pct) || 0) * 100) / 100;
+  if (!(pct > 0)) return { lineas: lista, discounts: [], reserva: null };
+  const discounts = [{ type: 'percentage', value: pct, description: TL_DESCUENTO }];
+  // deno-lint-ignore no-explicit-any
+  const suma = lista.reduce((t: number, l: any) => t + (Number(l.precio_venta) || 0), 0);
+  // Líneas que vienen sin el descuento dentro (una oferta hecha en Teamleader que aquí no se ha
+  // recalculado todavía): van como están, con su descuento aparte. No hay otra forma de mandarlas.
+  if (Math.abs(suma - (Number(p.total_venta) || 0)) > 0.05) return { lineas: lista, discounts, reserva: null };
+  const reserva = { lineas: lista, discounts: [] };
+  // deno-lint-ignore no-explicit-any
+  const antes = lista.map((l: any) => tlAntesDelDescuento(l, Math.round(pct * 100)));
+  // deno-lint-ignore no-explicit-any
+  if (!lista.length || antes.some((x: any) => x == null)) return { lineas: lista, discounts: [], reserva: null };
+  // deno-lint-ignore no-explicit-any
+  return { lineas: lista.map((l: any, i: number) => Object.assign({}, l, { precio_venta: antes[i] / 100 })), discounts, reserva };
+}
+/*
+ * Los cambios hechos en Teamleader a una oferta de la app (10-12-2026). La sincronización los trae línea a línea, pero
+ * comparaba el precio por unidad de Teamleader con el precio de tarifa de la app, y no son lo mismo: la app manda cada
+ * línea ya con sus descuentos dentro (o, desde hoy, con el descuento al pie aparte). Una oferta que nadie había tocado
+ * se tomaba por cambiada: el presupuesto perdía su descuento, el precio de tarifa pasaba a ser el neto y el precio de
+ * venta de la línea se quedaba en el de una unidad. Ahora una línea solo cuenta como cambiada si en Teamleader no está
+ * como la app la mandó, de ninguna de las dos formas.
+ */
+/** Cómo va a Teamleader una línea de ese importe: [cantidad, precio por unidad]. Igual que itemsDe: si el importe no
+ *  se reparte al céntimo entre las unidades, va como una sola unidad con el importe entero. */
+// deno-lint-ignore no-explicit-any
+function tlComoSeManda(cantidad: any, importe: number) {
+  const c = Number(cantidad) || 1, total = Math.round(importe * 100), unidad = Math.round(importe / c * 100) / 100;
+  return Math.round(unidad * c * 100) === total ? [c, unidad] : [1, total / 100];
+}
+/** El importe de una línea de Teamleader, con su descuento de línea y el descuento al pie quitados, como la cadena. */
+// deno-lint-ignore no-explicit-any
+function tlTotalDeLinea(t: any, dtoTl: number) {
+  const mil = Math.round((Number(t.cantidad) || 0) * 1000), tarifa = tlCent(t.precio_tarifa);
+  const x = Math.abs(mil * tarifa), q = Math.floor(x / 1000), b0 = (x % 1000) * 2 >= 1000 ? q + 1 : q, bruto = mil * tarifa < 0 ? -b0 : b0;
+  const neto = bruto - tlPct(bruto, Math.round((Number(t.dto_linea_pct) || 0) * 100));
+  const pb = Math.round((Number(dtoTl) || 0) * 100);
+  return (pb > 0 && pb < 10000 ? tlPct(neto, 10000 - pb) : neto) / 100;
+}
+/**
+ * ¿La línea `t` de Teamleader es la línea `l` de la app sin tocar? Devuelve cómo coincide:
+ *   'igual'  — misma cantidad, mismo precio por unidad y mismo descuento de línea que en la app, o es la línea tal como
+ *              la app la manda con el descuento al pie aparte;
+ *   'dentro' — es la línea tal como la app la mandaba con los descuentos dentro del precio (sin descuento al pie allí);
+ *   ''       — no coincide: se cambió en Teamleader.
  */
 // deno-lint-ignore no-explicit-any
-function descuentosDeOferta(p: any, lineas: any) {
-  const pct = Number(p && p.dto_global_pct) || 0;
-  if (!(pct > 0)) return [];
+function tlLineaSinTocar(l: any, t: any, dtoApp: number, dtoTl: number) {
+  const tc = Number(t.cantidad) || 0, tu = Number(t.precio_tarifa) || 0, td = Number(t.dto_linea_pct) || 0;
+  const cerca = (a: number, b: number, m: number) => Math.abs(a - b) <= m;
+  if (cerca(Number(l.cantidad) || 0, tc, 0.0005) && cerca(Number(l.precio_tarifa) || 0, tu, 0.005) && cerca(Number(l.dto_linea_pct) || 0, td, 0.005)) return 'igual';
+  if (td > 0.005) return '';
   // deno-lint-ignore no-explicit-any
-  const suma = (lineas || []).reduce((t: number, l: any) => t + (Number(l.precio_venta) || 0), 0);
-  if (Math.abs(suma - (Number(p.total_venta) || 0)) <= 0.05) return [];
-  return [{ type: 'percentage', value: Math.round(pct * 100) / 100, description: 'Descuento' }];
+  const es = (f: any) => cerca(f[0], tc, 0.0005) && cerca(f[1], tu, 0.005);
+  if (dtoApp > 0 && cerca(dtoApp, dtoTl, 0.005)) {
+    const antes = tlAntesDelDescuento(l, Math.round(dtoApp * 100));
+    if (antes != null && es(tlComoSeManda(l.cantidad, antes / 100))) return 'igual';
+  }
+  if (!(dtoTl > 0) && es(tlComoSeManda(l.cantidad, Number(l.precio_venta) || 0))) return 'dentro';
+  return '';
+}
+/**
+ * Qué ha cambiado en Teamleader: casa las líneas por descripción (los 255 primeros caracteres, que es lo que se manda)
+ * y dice cuáles siguen como la app las mandó. { hay, pares: [{ l, t, tipo }], quitadas: [l], nuevas: [t], dtoCambia }.
+ * `hay` es false cuando no hay nada que traer.
+ */
+// deno-lint-ignore no-explicit-any
+function cambiosDeTl(deApp: any, deTL: any, dtoApp: number, dtoTl: number) {
+  // deno-lint-ignore no-explicit-any
+  const norm = (x: any) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 255).trim().toLowerCase();
+  // deno-lint-ignore no-explicit-any
+  const usadas: any = {}, pares: any[] = [], quitadas: any[] = [];
+  // deno-lint-ignore no-explicit-any
+  (deApp || []).forEach((l: any) => {
+    // deno-lint-ignore no-explicit-any
+    const i = (deTL || []).findIndex((t: any, k: number) => !usadas[k] && norm(t.descripcion) === norm(l.descripcion));
+    if (i < 0) { quitadas.push(l); return; }
+    usadas[i] = true;
+    pares.push({ l, t: deTL[i], tipo: tlLineaSinTocar(l, deTL[i], dtoApp, dtoTl) });
+  });
+  // deno-lint-ignore no-explicit-any
+  const nuevas = (deTL || []).filter((_: any, k: number) => !usadas[k]);
+  // El descuento al pie cambia si allí hay otro, o si allí no hay ninguno y alguna línea está a su precio de antes
+  // del descuento (se quitó allí). Una línea a precio 0 no dice nada.
+  // deno-lint-ignore no-explicit-any
+  const sinDentro = pares.some((x: any) => x.tipo === 'igual' && (Number(x.l.precio_venta) || 0) !== 0);
+  const dtoCambia = dtoTl > 0 ? Math.abs(dtoTl - dtoApp) > 0.005 : (dtoApp > 0 && sinDentro);
+  // deno-lint-ignore no-explicit-any
+  const hay = dtoCambia || quitadas.length > 0 || nuevas.length > 0 || pares.some((x: any) => !x.tipo);
+  return { hay, pares, quitadas, nuevas, dtoCambia };
 }
 // --- PURO: fin (número de la oferta) ---
 
@@ -485,30 +608,34 @@ async function traerCambiosOferta(sb: any, token: string, p: any, quotationId: s
   const q = r?.data; if (!q) throw new Error('no se pudo leer la oferta');
   const { filas: deTL, totales } = lineasDeOferta(q, ivaPorId);
   const { data: deApp } = await sb.from('presupuesto_lineas').select('id, descripcion, cantidad, precio_tarifa, dto_linea_pct, precio_venta, precio_coste, orden').eq('presupuesto_id', p.id).order('orden');
-  const norm = (t: unknown) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const r2 = (n: number) => Math.round(n * 100) / 100;
   const partes: string[] = [];
-  const usadas = new Set<number>();
-  // deno-lint-ignore no-explicit-any
-  for (const l of (deApp || []) as any[]) {
-    const i = deTL.findIndex((t, k) => !usadas.has(k) && norm(t.descripcion) === norm(l.descripcion));
-    if (i < 0) { await sb.from('presupuesto_lineas').delete().eq('id', l.id); partes.push('quitada «' + String(l.descripcion).slice(0, 40) + '»'); continue; }
-    usadas.add(i);
-    const t = deTL[i];
+  const dtoApp = Number(p.dto_global_pct) || 0, dtoTl = Number(totales.dto_global_pct) || 0;
+  const c = cambiosDeTl(deApp || [], deTL, dtoApp, dtoTl);
+  // Nada tocado allí: la oferta está como la app la mandó (con el descuento dentro o aparte). No se toca nada aquí.
+  if (!c.hay) return '';
+  for (const l of c.quitadas) { await sb.from('presupuesto_lineas').delete().eq('id', l.id); partes.push('quitada «' + String(l.descripcion).slice(0, 40) + '»'); }
+  // Con algún cambio de verdad, el presupuesto pasa a estar como la oferta de Teamleader, entero: cada línea con su
+  // cantidad, su precio por unidad y su descuento de allí, y su precio de venta (el importe de la línea, con el
+  // descuento al pie quitado). Así las líneas y el total cuadran aunque la app la hubiera mandado de otra forma.
+  for (const x of c.pares) {
+    const l = x.l, t = x.t;
     const cambio: Record<string, unknown> = {};
     if (Math.abs(Number(l.cantidad) - t.cantidad) > 0.0005) cambio.cantidad = t.cantidad;
     if (Math.abs(Number(l.precio_tarifa) - t.precio_tarifa) > 0.005) cambio.precio_tarifa = t.precio_tarifa;
     if (Math.abs(Number(l.dto_linea_pct || 0) - t.dto_linea_pct) > 0.005) cambio.dto_linea_pct = t.dto_linea_pct;
+    const venta = tlTotalDeLinea(t, dtoTl);
+    if (Math.abs(Number(l.precio_venta) - venta) > 0.005) cambio.precio_venta = venta;
     if (Object.keys(cambio).length) {
-      cambio.precio_venta = t.precio_venta;
       if (t.precio_coste != null && l.precio_coste == null) cambio.precio_coste = t.precio_coste;
       const { error } = await sb.from('presupuesto_lineas').update(cambio).eq('id', l.id);
       if (error) throw new Error(error.message);
-      partes.push('«' + String(l.descripcion).slice(0, 40) + '» ' + Object.keys(cambio).filter((k) => k !== 'precio_venta').join('/'));
+      if (!x.tipo) partes.push('«' + String(l.descripcion).slice(0, 40) + '» ' + (Object.keys(cambio).filter((k) => k !== 'precio_venta' && k !== 'precio_coste').join('/') || 'precio'));
     }
   }
+  if (c.dtoCambia) partes.push('descuento al pie ' + dtoApp + ' % → ' + dtoTl + ' %');
   let orden = ((deApp || []) as { orden?: number }[]).reduce((m, l) => Math.max(m, Number(l.orden) || 0), 0);
-  const nuevas = deTL.filter((_, k) => !usadas.has(k)).map((t) => Object.assign({ presupuesto_id: p.id }, t, { orden: ++orden, origen: 'manual', origen_inputs: { teamleader: true, cambio: 'añadida en Teamleader' } }));
+  // deno-lint-ignore no-explicit-any
+  const nuevas = c.nuevas.map((t: any) => Object.assign({ presupuesto_id: p.id }, t, { precio_venta: tlTotalDeLinea(t, dtoTl), orden: ++orden, origen: 'manual', origen_inputs: { teamleader: true, cambio: 'añadida en Teamleader' } }));
   if (nuevas.length) {
     const { data: metidas, error } = await sb.from('presupuesto_lineas').insert(nuevas).select(COLS_CATALOGAR);
     if (error) throw new Error(error.message);
@@ -934,7 +1061,17 @@ const ivasPara = async (ivas: Record<number, string>, lineasIva: any[]) => {
     throw new Error(`En Teamleader no hay un IVA del ${faltan.join(' % ni del ')} % en el departamento de la oportunidad (hay: ${hay}).`);
   }
 };
-const COLS_LINEAS_TL = 'orden, seccion, descripcion, detalle_tecnico, cantidad, unidad, precio_tarifa, precio_venta, precio_coste, iva, producto_ref';
+const COLS_LINEAS_TL = 'orden, seccion, descripcion, detalle_tecnico, cantidad, unidad, precio_tarifa, dto_linea_pct, precio_venta, precio_coste, iva, producto_ref';
+
+/** El total sin IVA que tiene la oferta en Teamleader, y su fecha. null si no se pudo leer. */
+async function totalDeOfertaEnTl(token: string, quotationId: string): Promise<{ total: number | null; updated: string | null }> {
+  try {
+    const info = await crm(token, 'quotations.info', { id: quotationId });
+    const t = Number(info?.data?.total?.tax_exclusive?.amount);
+    return { total: Number.isFinite(t) ? t : null, updated: info?.data?.updated_at ? new Date(info.data.updated_at).toISOString() : null };
+  } catch (_) { return { total: null, updated: null }; }
+}
+const esRechazoDeDescuento = (e: unknown) => (e as { status?: number }).status === 400 || /discount/i.test((e as Error).message || '');
 
 /** La oferta ya existe en Teamleader y se ha editado en la app: se vuelcan allí las
  *  líneas tal como están aquí, y el importe de la oportunidad. Si falla, el
@@ -947,7 +1084,6 @@ async function actualizarOfertaEnTl(sb: any, id: string) {
   if (!yaOferta) throw new Error('Ese presupuesto no está en Teamleader.');
   const { data: lineas } = await sb.from('presupuesto_lineas').select(COLS_LINEAS_TL).eq('presupuesto_id', id).order('orden');
   if (!lineas || !lineas.length) throw new Error('Ese presupuesto no tiene líneas.');
-  const grupos = agruparLineas(lineas);
   try {
     const token = await tokenValido(sb);
     const info = await crm(token, 'quotations.info', { id: yaOferta });
@@ -956,11 +1092,27 @@ async function actualizarOfertaEnTl(sb: any, id: string) {
     if (dealIdQ) { try { const d = await crm(token, 'deals.info', { id: dealIdQ }); departamentoId = limpio(d?.data?.department?.id); } catch (_) { /* sin departamento: todos los IVA */ } }
     const ivas = await ivasDelDepartamento(token, departamentoId);
     await ivasPara(ivas, lineas);
-    await crm(token, 'quotations.update', {
+    // Con el descuento al pie a la vista (10-12-2026). Si Teamleader lo rechaza, o su total no sale
+    // igual que el de la app, se manda como antes: las líneas con el descuento dentro.
+    // deno-lint-ignore no-explicit-any
+    const mandar = (o: any) => crm(token, 'quotations.update', {
       id: yaOferta, currency: { code: 'EUR', exchange_rate: 1 },
-      grouped_lines: grupos.map((g) => ({ section: { title: g.titulo }, line_items: itemsDe(g, ivas) })),
-      discounts: descuentosDeOferta(p, lineas),
+      grouped_lines: agruparLineas(o.lineas).map((g) => ({ section: { title: g.titulo }, line_items: itemsDe(g, ivas) })),
+      discounts: o.discounts,
     });
+    const plan = ofertaParaTl(p, lineas);
+    let descuento = plan.discounts.length ? 'aparte' : (Number(p.dto_global_pct) > 0 ? 'dentro' : 'no');
+    try { await mandar(plan); }
+    catch (e) {
+      if (!plan.reserva || !esRechazoDeDescuento(e)) throw e;
+      await mandar(plan.reserva); descuento = 'dentro: ' + (e as Error).message;
+    }
+    if (plan.reserva && descuento === 'aparte') {
+      const visto = await totalDeOfertaEnTl(token, yaOferta);
+      if (visto.total != null && Math.abs(visto.total - (Number(p.total_venta) || 0)) > 0.005) {
+        await mandar(plan.reserva); descuento = 'dentro: el total de Teamleader salía ' + visto.total;
+      }
+    }
     if (dealIdQ) { try { await crm(token, 'deals.update', { id: dealIdQ, estimated_value: { amount: dosDec(Number(p.total_venta) || 0), currency: 'EUR' } }); } catch (_) { /* el importe es lo de menos */ } }
     // La fecha de la oferta tras nuestro cambio, para que la sincronización no lo traiga de vuelta.
     let tlUpdated: string | null = null;
@@ -968,7 +1120,7 @@ async function actualizarOfertaEnTl(sb: any, id: string) {
     await sb.from('presupuestos').update({ sync_estado: 'sincronizado', sync_error: null, sync_at: new Date().toISOString(), tl_updated_at: tlUpdated }).eq('id', id);
     let numero = '';
     try { numero = await apuntarNumero(sb, token, id, yaOferta, { nombre: info?.data?.name, dealId: dealIdQ }); } catch (_) { /* el cron lo vuelve a intentar */ }
-    return { ok: true, actualizado: true, tl_quotation_id: yaOferta, numero: numero || null, lineas: lineas.length, total: p.total_venta };
+    return { ok: true, actualizado: true, tl_quotation_id: yaOferta, numero: numero || null, lineas: lineas.length, total: p.total_venta, descuento };
   } catch (e) {
     await sb.from('presupuestos').update({ sync_estado: 'error', sync_error: 'Actualizar: ' + (e as Error).message, sync_at: new Date().toISOString() }).eq('id', id);
     throw e;
@@ -1200,7 +1352,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: lineas } = await sb.from('presupuesto_lineas')
-    .select('orden, seccion, descripcion, detalle_tecnico, cantidad, unidad, precio_tarifa, precio_venta, precio_coste, iva, producto_ref')
+    .select(COLS_LINEAS_TL)
     .eq('presupuesto_id', id).order('orden');
   if (!lineas || !lineas.length) return json({ error: 'Ese presupuesto no tiene líneas.' }, 400);
 
@@ -1350,12 +1502,17 @@ Deno.serve(async (req) => {
       // La API documentada no admite «name» al crear: se intenta, y si lo
       // rechaza se crea sin él. El nombre va también como texto de cabecera de
       // la oferta, que eso sí lo admite siempre.
+      // El descuento al pie va a la vista (10-12-2026): las líneas por lo que valían antes y el
+      // descuento aparte. Si Teamleader lo rechaza o su total no sale igual, con el descuento dentro.
+      // deno-lint-ignore no-explicit-any
+      const crear = async (o: any) => {
       const base = {
         deal_id: dealId,
         // exchange_rate es obligatorio aunque sea euro («exchange_rate must be present»).
         currency: { code: 'EUR', exchange_rate: 1 },
         text: '**' + nombreOferta + '**',
-        grouped_lines: grupos.map((g) => ({ section: { title: g.titulo }, line_items: items(g) })),
+        grouped_lines: agruparLineas(o.lineas).map((g) => ({ section: { title: g.titulo }, line_items: items(g) })),
+        ...(o.discounts.length ? { discounts: o.discounts } : {}),
       };
       // Caducidad de la oferta en Teamleader (etapa88, 26-10-2026): la validez del
       // presupuesto (15 días). Solo si la cuenta tiene esa opción; si la API la
@@ -1376,8 +1533,27 @@ Deno.serve(async (req) => {
           catch (e3) { if (!esRechazo(e3)) throw e3; r = await crm(token, 'quotations.create', base); }
         }
       }
-      quotationId = r?.data?.id || '';
+      return limpio(r?.data?.id);
+      };
+      const plan = ofertaParaTl(p, lineas);
+      try { quotationId = await crear(plan); }
+      catch (e) {
+        if (!plan.reserva || !esRechazoDeDescuento(e)) throw e;
+        quotationId = await crear(plan.reserva);
+      }
       if (!quotationId) throw new Error('El CRM no devolvió el id de la oferta.');
+      if (plan.reserva && plan.discounts.length) {
+        const visto = await totalDeOfertaEnTl(token, quotationId);
+        if (visto.total != null && Math.abs(visto.total - (Number(p.total_venta) || 0)) > 0.005) {
+          try {
+            await crm(token, 'quotations.update', {
+              id: quotationId, currency: { code: 'EUR', exchange_rate: 1 },
+              grouped_lines: agruparLineas(plan.reserva.lineas).map((g) => ({ section: { title: g.titulo }, line_items: items(g) })),
+              discounts: [],
+            });
+          } catch (e) { fallos.push('Descuento: el total de Teamleader no sale igual (' + visto.total + ') y no se pudo corregir: ' + (e as Error).message); }
+        }
+      }
     } catch (e) {
       fallos.push('Oferta: ' + (e as Error).message);
     }
