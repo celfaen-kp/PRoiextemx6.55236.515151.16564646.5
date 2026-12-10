@@ -385,8 +385,16 @@ function ofertaParaTl(p: any, lineas: any) {
   const antes = lista.map((l: any) => tlAntesDelDescuento(l, Math.round(pct * 100)));
   // deno-lint-ignore no-explicit-any
   if (!lista.length || antes.some((x: any) => x == null)) return { lineas: lista, discounts: [], reserva: null };
+  // Teamleader quita el descuento al precio de UNA unidad, lo redondea y lo multiplica por la cantidad (visto el
+  // 10-12-2026: 2 × 1.058,13 al 10 % le daba 1.904,64 y no 1.904,63). La línea a la que eso no le da su importe va
+  // como una sola unidad con el importe entero (`tl_una`), igual que las que no se reparten al céntimo.
   // deno-lint-ignore no-explicit-any
-  return { lineas: lista.map((l: any, i: number) => Object.assign({}, l, { precio_venta: antes[i] / 100 })), discounts, reserva };
+  const una = (l: any, a: number) => {
+    const f = tlComoSeManda(l.cantidad, a / 100);
+    return f[0] !== 1 && Math.round(Math.round(f[0] * 1000) * tlPct(tlCent(f[1]), 10000 - Math.round(pct * 100)) / 1000) !== tlCent(l.precio_venta);
+  };
+  // deno-lint-ignore no-explicit-any
+  return { lineas: lista.map((l: any, i: number) => Object.assign({}, l, { precio_venta: antes[i] / 100, tl_una: una(l, antes[i]) })), discounts, reserva };
 }
 /*
  * Los cambios hechos en Teamleader a una oferta de la app (10-12-2026). La sincronización los trae línea a línea, pero
@@ -429,7 +437,7 @@ function tlLineaSinTocar(l: any, t: any, dtoApp: number, dtoTl: number) {
   const es = (f: any) => cerca(f[0], tc, 0.0005) && cerca(f[1], tu, 0.005);
   if (dtoApp > 0 && cerca(dtoApp, dtoTl, 0.005)) {
     const antes = tlAntesDelDescuento(l, Math.round(dtoApp * 100));
-    if (antes != null && es(tlComoSeManda(l.cantidad, antes / 100))) return 'igual';
+    if (antes != null && (es(tlComoSeManda(l.cantidad, antes / 100)) || es([1, antes / 100]))) return 'igual';
   }
   if (!(dtoTl > 0) && es(tlComoSeManda(l.cantidad, Number(l.precio_venta) || 0))) return 'dentro';
   return '';
@@ -1036,7 +1044,7 @@ const itemsDe = (g: any, ivas: Record<number, string>) => g.lineas.map((l: any) 
   // céntimo. Si al repartirlo entre las unidades no cuadra (3 uds de algo
   // acabado en un tercio), se manda como una sola unidad con su importe.
   const unitario = dosDec(venta / cantidad);
-  const cuadra = Math.round(unitario * cantidad * 100) === Math.round(venta * 100);
+  const cuadra = !l.tl_una && Math.round(unitario * cantidad * 100) === Math.round(venta * 100);
   // El coste va a Teamleader como precio de compra (Enzo, 26-10-2026): así
   // la oferta enseña allí el margen. Por unidad, o total si va como una unidad.
   const costeUd = l.precio_coste == null || l.precio_coste === '' ? null : Number(l.precio_coste);
