@@ -38,7 +38,7 @@ setTimeout(function () {
   A.presuNuevo();
   igual('empieza en aire acondicionado', V.suelto.cat, 'aire_acondicionado');
   h = vPresuNuevo();
-  comprueba('pregunta equipos, y m² y metros por equipo', h.indexOf('Equipos interiores') > -1 && h.indexOf('data-f="presuEstancia"') > -1);
+  comprueba('pregunta equipos, y m² y metros por equipo', h.indexOf('Equipos, por unidad exterior') > -1 && h.indexOf('data-f="presuEstancia"') > -1);
   comprueba('los tipos de sistema', h.indexOf('Multisplit') > -1 && h.indexOf('Splits 1×1') > -1);
   V.suelto.cliente = 'ana';
   comprueba('busca el cliente en el CRM', vPresuNuevo().indexOf('Ana Ferrer') > -1);
@@ -248,7 +248,7 @@ setTimeout(function () {
   comprueba('libre: sin los datos del motor', hl.indexOf('Equipos interiores') < 0 && hl.indexOf('data-f="presuEstancia"') < 0);
   comprueba('con título y botón de empezar de cero', hl.indexOf('data-k="titulo"') > -1 && hl.indexOf('Empezar de cero') > -1);
   A.presuSueltoChip('libre', '');
-  comprueba('y al volver al motor, los datos de nuevo', vPresuNuevo().indexOf('Equipos interiores') > -1);
+  comprueba('y al volver al motor, los datos de nuevo', vPresuNuevo().indexOf('Equipos, por unidad exterior') > -1);
   A.presuSueltoChip('cat', 'aire_acondicionado');
 
   titulo('qué se le manda al motor');
@@ -258,7 +258,7 @@ setTimeout(function () {
   igual('sin metros por equipo, va el total antiguo', d.distancias_lineas[0].metros, 12.5);
   igual('el tipo de sistema', d.tipo_sistema, 'multisplit');
   igual('sin metros, lista vacía', datosDelSuelto({ equipos: 1, metros: '' }).distancias_lineas.length, 0);
-  comprueba('la pantalla pide m², metros y exterior por equipo', vPresuNuevo().split('data-f="presuEstancia"').length - 1 === 9);
+  comprueba('la pantalla pide m² y metros por equipo (el exterior ya no se escribe)', vPresuNuevo().split('data-f="presuEstancia"').length - 1 === 6);
   comprueba('y deja elegir la potencia de cada uno (25, 35, 50, 70)', vPresuNuevo().split('data-a="presuEstanciaPot"').length - 1 === 12);
   V.suelto.estancias = [{ m2: '25', metros: '4' }, { m2: '12,5', metros: '8' }, { m2: '', metros: '' }];
   d = datosDelSuelto(V.suelto);
@@ -285,6 +285,68 @@ setTimeout(function () {
   igual('una potencia que no existe no se manda', d.estancias[0].potencia, '');
   igual('y un exterior que no es número, tampoco', d.estancias[0].exterior, 0);
   igual('sin tocar nada, ni potencia ni exterior', d.estancias[1].potencia + '/' + d.estancias[1].exterior, '/0');
+
+  // 10-12-2026 (Enzo: «hice un multisplit, pero necesito ahora hacer otros dos multisplit más y no puedo agregar»):
+  // cada unidad exterior es una tarjeta con sus interiores, y se añaden con botones.
+  titulo('aire: varios circuitos, por unidad exterior');
+  var veces = function (txt) { return vPresuNuevo().split(txt).length - 1; };
+  var exts = function () { return datosDelSuelto(V.suelto).estancias.map(function (e) { return e.exterior; }).join(','); };
+  V.suelto.tipo_sistema = 'multisplit'; V.suelto.equipos = 1; V.suelto.estancias = [{ m2: '', metros: '5', potencia: '25' }];
+  igual('de salida, una exterior con una interior', veces('<b style="flex:1;min-width:0;font-size:14px">Exterior '), 1);
+  comprueba('con sus dos botones', veces('data-a="presuAireMasInt"') === 1 && veces('data-a="presuAireMasExt"') === 1);
+  comprueba('y sin «quitar»: no se puede quedar sin nada', veces('data-a="presuAireQuitarInt"') === 0 && veces('data-a="presuAireQuitarExt"') === 0);
+  A.presuAire('presuAireMasInt', { n: '1' });
+  igual('+ Interior: dos equipos en la misma exterior', V.suelto.equipos + ' · ' + V.suelto.estancias.map(function (e) { return e.exterior; }).join(','), '2 · 1,1');
+  comprueba('la tarjeta dice que es un 2×1', vPresuNuevo().indexOf('Exterior 1 · Multisplit 2×1') > -1);
+  igual('un solo sistema: al motor no se le manda número, lo calcula como siempre', exts(), '0,0');
+  A.presuAire('presuAireMasExt', {}); A.presuAire('presuAireMasInt', { n: '2' });
+  A.presuAire('presuAireMasExt', {}); A.presuAire('presuAireMasInt', { n: '3' });
+  igual('otras dos exteriores con dos interiores cada una: tres multisplit', exts(), '1,1,2,2,3,3');
+  igual('tres tarjetas', veces('<b style="flex:1;min-width:0;font-size:14px">Exterior '), 3);
+  comprueba('las tres, 2×1', veces('· Multisplit 2×1</b>') === 3);
+  igual('seis equipos', datosDelSuelto(V.suelto).estancias.length, 6);
+  igual('el tipo sigue siendo multisplit', V.suelto.tipo_sistema, 'multisplit');
+  comprueba('y avisa de que el cable al cuadro va por cada exterior', vPresuNuevo().indexOf('esa distancia se cuenta para cada una') > -1);
+  // Lo escrito en un equipo no se pierde al añadir otro.
+  V.suelto.estancias[2].metros = '7,5'; V.suelto.estancias[2].potencia = '35';
+  A.presuAire('presuAireMasInt', { n: '1' });
+  igual('el nuevo va detrás de los de su exterior', V.suelto.estancias.map(function (e) { return e.exterior; }).join(','), '1,1,1,2,2,3,3');
+  igual('y lo escrito en los demás sigue en su sitio', V.suelto.estancias[3].metros + '/' + V.suelto.estancias[3].potencia, '7,5/35');
+  comprueba('la primera pasa a 3×1', vPresuNuevo().indexOf('Exterior 1 · Multisplit 3×1') > -1);
+  A.presuAire('presuAireQuitarInt', { i: '2' });
+  igual('quitar una interior', exts(), '1,1,2,2,3,3');
+  A.presuAire('presuAireQuitarExt', { n: '2' });
+  igual('quitar una exterior se lleva sus interiores y las demás se renumeran', exts() + ' · ' + V.suelto.equipos, '1,1,2,2 · 4');
+  igual('y con ella, lo que tenía escrito', V.suelto.estancias.filter(function (e) { return e.metros === '7,5'; }).length, 0);
+  // Un 2×1 y un 1×1 juntos.
+  A.presuAire('presuAireQuitarInt', { i: '3' });
+  igual('una exterior con dos y otra con una', exts(), '1,1,2');
+  comprueba('la segunda sale como Split 1×1', vPresuNuevo().indexOf('Exterior 2 · Split 1×1') > -1);
+  // Los chips del tipo de sistema.
+  A.presuSueltoChip('tipo_sistema', 'split_1x1');
+  igual('«Splits 1×1» pone cada equipo en su exterior', V.suelto.estancias.map(function (e) { return e.exterior; }).join(','), '1,2,3');
+  igual('y es un solo sistema para el motor', V.suelto.tipo_sistema + ' ' + exts(), 'split_1x1 0,0,0');
+  A.presuSueltoChip('tipo_sistema', 'multisplit');
+  igual('«Multisplit» los junta en una', V.suelto.estancias.map(function (e) { return e.exterior; }).join(',') + ' ' + exts(), '1,1,1 0,0,0');
+  A.presuAire('presuAireMasExt', {});
+  A.presuSueltoChip('tipo_sistema', 'conductos');
+  igual('con un reparto hecho a mano, cambiar a conductos no lo toca', exts(), '1,1,1,2');
+  comprueba('y la tarjeta lo dice con su tipo', vPresuNuevo().indexOf('Exterior 1 · Conductos · 3 interiores') > -1);
+  A.presuSueltoChip('tipo_sistema', 'multisplit');
+  // En murales, el tipo sigue al reparto: dos exteriores con una interior cada una son dos 1×1.
+  V.suelto.equipos = 1; V.suelto.estancias = [{ m2: '', metros: '', potencia: '25' }];
+  A.presuAire('presuAireMasExt', {});
+  igual('dos exteriores con una interior cada una: Splits 1×1', V.suelto.tipo_sistema, 'split_1x1');
+  A.presuAire('presuAireMasInt', { n: '2' });
+  igual('y al meter otra interior en una, multisplit', V.suelto.tipo_sistema + ' ' + exts(), 'multisplit 1,2,2');
+  // Lo guardado con el formulario de antes (se escribía el número a mano, y valía cualquiera).
+  V.suelto.tipo_sistema = 'multisplit'; V.suelto.equipos = 4;
+  V.suelto.estancias = [{ potencia: '25', exterior: '15' }, { potencia: '25', exterior: '15' }, { potencia: '35', exterior: '4' }, { potencia: '25', exterior: '' }];
+  igual('los números de antes se leen igual, seguidos, y el que no tenía va a una exterior aparte', exts(), '2,2,1,3');
+  igual('tres tarjetas', veces('<b style="flex:1;min-width:0;font-size:14px">Exterior '), 3);
+  V.suelto.equipos = 30; V.suelto.estancias = null; A.presuAire('presuAireMasInt', { n: '1' });
+  igual('no pasa de 30 equipos', V.suelto.equipos, 30);
+  V.suelto.tipo_sistema = 'multisplit'; V.suelto.equipos = 3;
   V.suelto.retirar = ''; V.suelto.estancias = null;
   igual('el título, para reconocerlo', tituloDelSuelto(), 'Aire acondicionado · Ana Ferrer');
 
@@ -515,7 +577,7 @@ setTimeout(function () {
     comprueba('y a crear un concepto nuevo sin escribir nada', hv.indexOf('Crear un concepto nuevo') > -1);
     comprueba('ya no sale el botón de empezar', hv.indexOf('Empezar de cero') < 0);
     A.presuSueltoChip('libre', '');
-    comprueba('al volver al motor se olvida lo calculado', !V.presu.datos && vPresuNuevo().indexOf('Equipos interiores') > -1);
+    comprueba('al volver al motor se olvida lo calculado', !V.presu.datos && vPresuNuevo().indexOf('Equipos, por unidad exterior') > -1);
     titulo('sin cliente no se sube a Teamleader; al asignarlo, sí (Enzo, 19-11-2026)');
   (function () {
     var antes = V.suelto, vista = V.view;

@@ -254,4 +254,19 @@ r = aire({ tipo_sistema: 'multisplit', estancias: [{ potencia: '25', metros: 12,
 igual('dos sistemas con gas: una sola base', cant(r, 'refrigerante: base'), 1);
 igual('y los kilos de los dos sumados (4,5 + 2,5 m del multi y 4 m del 1x1, a 12 g)', cant(r, 'refrigerante R32'), 0.132);
 
+// 10-12-2026 (Enzo: «hice un multisplit, pero necesito ahora hacer otros dos multisplit más»): en la app cada exterior
+// es ya una tarjeta. El motor es el mismo; esto comprueba que tres multisplit salen como tres presupuestos sumados.
+titulo('tres multisplit 2x1 en el mismo presupuesto');
+var uno2x1 = { tipo_sistema: 'multisplit', distancia_cuadro_m: 15, estancias: [{ potencia: '25', metros: 6 }, { potencia: '25', metros: 5 }] };
+var tres = { tipo_sistema: 'multisplit', distancia_cuadro_m: 15, estancias: [1, 1, 2, 2, 3, 3].map(function (n, i) { return { potencia: '25', metros: i % 2 ? 5 : 6, exterior: n }; }) };
+r = aire(tres);
+igual('tres sistemas, los tres multisplit de dos', r.variables.sistemas.map(function (s) { return s.tipo_sistema + ':' + s.interiores; }).join(' '), 'multisplit:2 multisplit:2 multisplit:2');
+igual('seis interiores', cant(r, 'RD6-I') || maquinas(r).filter(function (l) { return /RD6-I/.test(l.descripcion); }).reduce(function (t, l) { return t + l.cantidad; }, 0), 6);
+igual('tres exteriores multi', cant(r, 'M2O-14N8'), 3);
+igual('tubería: 3 × 11 m', cant(r, 'C103'), 33);
+igual('cable al cuadro: 15 m por cada exterior', cant(r, 'E102'), 45);
+igual('cuesta tres veces lo que uno solo', total(r).toFixed(2), (3 * total(aire(uno2x1))).toFixed(2));
+igual('y de coste, lo mismo', r.resumen.coste.toFixed(2), (3 * aire(uno2x1).resumen.coste).toFixed(2));
+igual('las variables suman', r.variables.unidades_interiores + '/' + r.variables.unidades_exteriores, '6/3');
+
 resultado();

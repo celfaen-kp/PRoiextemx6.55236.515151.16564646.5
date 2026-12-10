@@ -601,7 +601,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.5'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.6'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -11549,6 +11549,9 @@ function datosDelSuelto(f) {
   }
   const n = Math.max(1, Math.min(30, Number(f.equipos) || 1));
   const filas = estanciasSuelto(f);
+  // A qué exterior va cada equipo. Con un solo sistema (todos a una exterior, o cada split 1×1 a la suya) no se manda
+  // número: lo calcula el motor de una vez con el tipo de sistema, como siempre.
+  const exteriores = aireExteriores(f), unSistema = aireUnSistema(f, exteriores);
   // El motor cuenta estancias, elige máquina por m² y suma metros. Si no se
   // han puesto metros por equipo pero sí el total antiguo, va el total.
   const metrosTotal = num(f.metros);
@@ -11567,7 +11570,7 @@ function datosDelSuelto(f) {
       metros: conMetros ? num((filas[i] || {}).metros) : 0,
       // Etapa 120: la potencia elegida a mano (manda sobre los m²) y a qué exterior va.
       potencia: AIRE_POTENCIAS.includes(String((filas[i] || {}).potencia || '')) ? String(filas[i].potencia) : '',
-      exterior: Math.max(0, Math.min(30, Math.floor(num((filas[i] || {}).exterior)))),
+      exterior: unSistema ? 0 : (exteriores[i] || 0),
     })),
     distancias_lineas: !conMetros && metrosTotal ? [{ estancia: 'total', metros: metrosTotal }] : [],
   };
@@ -11710,6 +11713,8 @@ A.presuSueltoChip = (k, v) => {
   // existe, solo batería, solo paneles o las dos cosas.
   // «Aislada» (2-12-2026): instalación nueva sin red, con inversor Victron, regulador y batería de 48 V.
   if (k === 'alcance') { V.suelto.aislada = v === 'aislada'; V.suelto.solo_bateria = v === 'bateria' || v === 'bateria_paneles'; V.suelto.solo_paneles = v === 'paneles' || v === 'bateria_paneles'; render(); return; }
+  // Aire: al cambiar el tipo de sistema se reparten los equipos entre exteriores como pide ese tipo.
+  if (k === 'tipo_sistema' && V.suelto.cat === 'aire_acondicionado') aireAlCambiarTipo(V.suelto, v);
   // Los chips de sí/no mandan '' para apagarse y '1' para encenderse.
   V.suelto[k] = v === '' ? false : (/^\d+$/.test(String(v)) && k !== 'cat' ? Number(v) : v);
   if (['sustituye', 'apoyo', 'limpieza', 'backup', 'recuperar', 'solo_bateria'].includes(k)) V.suelto[k] = v !== '';
@@ -12503,9 +12508,78 @@ function estanciasSuelto(f) {
 // «a veces sabemos qué aire llevaría, si un 25, un 35…»). Sus kW están en el motor (aire.js).
 const AIRE_POTENCIAS = ['25', '35', '50', '70'];
 
-/** Aire: tipo de sistema y, por cada equipo interior, sus m² y sus metros de línea. */
-function camposAireHTML(f) {
+/* Aire: los equipos, por unidad exterior (Enzo, 10-12-2026: «quiero poder hacer más circuitos; hice un multisplit, pero
+ * necesito ahora hacer otros dos multisplit más y no puedo agregar»). El motor ya admitía varios sistemas en un presupuesto
+ * (etapa 120), pero había que saber que se hacía escribiendo un número en la casilla «Exterior» de cada equipo. Ahora cada
+ * exterior es una tarjeta con sus interiores y sus botones. Por debajo es lo mismo: cada fila guarda el número de su exterior. */
+const AIRE_MURALES = ['multisplit', 'split_1x1'];
+/** El número de exterior de cada fila, seguido (1, 2, 3…). Las que no lo traen: si ninguna lo trae, en «Splits 1×1» cada una
+ *  va a la suya y en lo demás, todas a la misma; si otras sí, van juntas a una exterior más. */
+function aireExteriores(f) {
   const filas = estanciasSuelto(f);
+  const de = (x) => { const n = Math.floor(Number(String(x.exterior == null ? '' : x.exterior).replace(',', '.'))); return n > 0 && n < 100 ? n : 0; };
+  const alguno = filas.some((x) => de(x) > 0), tope = filas.reduce((m, x) => Math.max(m, de(x)), 0);
+  const crudos = filas.map((x, i) => de(x) || (alguno ? tope + 1 : f.tipo_sistema === 'split_1x1' ? i + 1 : 1));
+  const orden = crudos.filter((n, i) => crudos.indexOf(n) === i).sort((a, b) => a - b);
+  return crudos.map((n) => orden.indexOf(n) + 1);
+}
+/** ¿Es un solo sistema, de los que el motor calcula de una vez? Todos a la misma exterior, o splits 1×1 cada uno a la suya. */
+function aireUnSistema(f, exteriores) {
+  const distintos = exteriores.filter((n, i) => exteriores.indexOf(n) === i).length;
+  return f.tipo_sistema === 'split_1x1' ? distintos === exteriores.length : distintos <= 1;
+}
+/** Deja escrito en las filas el número de su exterior (para poder añadir y quitar). Devuelve las filas. */
+function aireFijar(f) {
+  const filas = estanciasSuelto(f), ext = aireExteriores(f);
+  filas.forEach((x, i) => { x.exterior = String(ext[i]); });
+  f.estancias = filas; f.equipos = filas.length;
+  return filas;
+}
+/** En murales, el tipo sale de cómo están repartidos: si alguna exterior lleva dos o más interiores es multisplit; si cada una lleva la suya, splits 1×1. */
+function aireTipoSegunReparto(f) {
+  if (!AIRE_MURALES.includes(f.tipo_sistema)) return;
+  const ext = aireExteriores(f);
+  if (ext.some((n, i) => ext.indexOf(n) !== i)) f.tipo_sistema = 'multisplit';
+  else if (ext.length > 1) f.tipo_sistema = 'split_1x1';
+}
+/** Al tocar un tipo de sistema: «Splits 1×1» pone cada equipo en su exterior; salir de él los junta en una. Un reparto hecho a mano (un 2×1 y un 1×1) no se toca. */
+function aireAlCambiarTipo(f, tipo) {
+  const antes = f.tipo_sistema, filas = aireFijar(f);
+  if (tipo === 'split_1x1') filas.forEach((x, i) => { x.exterior = String(i + 1); });
+  else if (antes === 'split_1x1' && aireUnSistema(f, aireExteriores(f))) filas.forEach((x) => { x.exterior = '1'; });
+}
+const AIRE_MAX_EQUIPOS = 30;
+A.presuAire = (a, d) => {
+  const f = V.suelto; if (!f) return;
+  let filas = aireFijar(f);
+  const n = Number(d.n) || 0, i = Number(d.i);
+  if (a === 'presuAireMasInt' || a === 'presuAireMasExt') {
+    if (filas.length >= AIRE_MAX_EQUIPOS) return toast('No caben más de ' + AIRE_MAX_EQUIPOS + ' equipos en un presupuesto');
+    const nueva = { m2: '', metros: '', potencia: '', exterior: '' };
+    if (a === 'presuAireMasExt') { nueva.exterior = String(filas.reduce((m, x) => Math.max(m, Number(x.exterior) || 0), 0) + 1); filas.push(nueva); }
+    else { nueva.exterior = String(n); let ult = -1; filas.forEach((x, k) => { if (Number(x.exterior) === n) ult = k; }); filas.splice(ult + 1, 0, nueva); }
+  }
+  if (a === 'presuAireQuitarInt' && filas.length > 1 && filas[i]) filas.splice(i, 1);
+  if (a === 'presuAireQuitarExt' && filas.some((x) => Number(x.exterior) !== n)) filas = filas.filter((x) => Number(x.exterior) !== n);
+  f.estancias = filas; f.equipos = filas.length;
+  aireFijar(f); aireTipoSegunReparto(f);
+  render();
+};
+
+/** Aire: tipo de sistema y, por cada unidad exterior, sus equipos interiores con su potencia (o sus m²) y sus metros de línea. */
+function camposAireHTML(f) {
+  const filas = estanciasSuelto(f), ext = aireExteriores(f), grupos = ext.filter((n, i) => ext.indexOf(n) === i).sort((a, b) => a - b);
+  const mural = AIRE_MURALES.includes(f.tipo_sistema), tipoNombre = (SISTEMAS_AIRE.find((x) => x[0] === f.tipo_sistema) || ['', 'Sistema'])[1];
+  const variosSistemas = !aireUnSistema(f, ext);
+  const rotulo = (c) => (mural ? (c > 1 ? 'Multisplit ' + c + '×1' : grupos.length === 1 && f.tipo_sistema === 'multisplit' ? 'Multisplit · 1 interior' : 'Split 1×1') : tipoNombre + ' · ' + c + (c === 1 ? ' interior' : ' interiores'));
+  const equipo = (x, i, k) => `<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(var(--tinta-rgb),.04)">
+        <div class="row g8" style="align-items:center;margin-bottom:6px"><div class="tiny" style="opacity:.6;flex:1">Interior ${k + 1} · potencia</div>${filas.length > 1 ? `<span class="tiny" data-a="presuAireQuitarInt" data-i="${i}" style="cursor:pointer;text-decoration:underline" title="Quitar este equipo interior">quitar</span>` : ''}</div>
+        <div class="wrap">${AIRE_POTENCIAS.map((p) => `<div class="chip ${String(x.potencia || '') === p ? 'sel' : ''}" data-a="presuEstanciaPot" data-i="${i}" data-v="${p}">${p}</div>`).join('')}</div>
+        <div class="row g8" style="margin-top:10px;align-items:flex-end">
+          <div class="grow"><div class="tiny" style="opacity:.6;margin-bottom:4px">${x.potencia ? 'm² (no hace falta)' : 'o sus m²'}</div><input class="inp" data-f="presuEstancia" data-i="${i}" data-s="m2" value="${esc(String(x.m2 ?? ''))}" inputmode="decimal" placeholder="m²"></div>
+          <div class="grow"><div class="tiny" style="opacity:.6;margin-bottom:4px">m de línea</div><input class="inp" data-f="presuEstancia" data-i="${i}" data-s="metros" value="${esc(String(x.metros ?? ''))}" inputmode="decimal" placeholder="m"></div>
+        </div>
+      </div>`;
   return `<div class="lbl" style="margin:16px 0 8px">Tipo de sistema</div>
       <div class="wrap">${SISTEMAS_AIRE.map(([k, t]) => `<div class="chip ${f.tipo_sistema === k ? 'sel' : ''}" data-a="presuSueltoChip" data-k="tipo_sistema" data-v="${k}">${t}</div>`).join('')}</div>
 
@@ -12513,24 +12587,19 @@ function camposAireHTML(f) {
       <div class="wrap">${[['midea', 'Midea'], ['vaillant', 'Vaillant']].map(([k, t]) => `<div class="chip ${(f.marca || 'midea') === k ? 'sel' : ''}" data-a="presuSueltoChip" data-k="marca" data-v="${k}">${t}</div>`).join('')}</div>
       ${(f.marca || 'midea') === 'vaillant' ? '<div class="tiny" style="margin-top:8px;color:var(--ambar-o)">La tarifa de aire de Vaillant aún no está cargada: las máquinas se añaden a mano del catálogo.</div>' : ''}
 
-      <div class="lbl" style="margin:16px 0 8px">Equipos interiores</div>
-      <input class="inp" data-f="presuCampo" data-k="equipos" value="${esc(String(f.equipos))}" inputmode="numeric" style="width:90px">
-      <div class="tiny" style="margin-top:8px">Por cada equipo: su <b>potencia</b> si ya la sabes (25, 35, 50 o 70) o, si no, los <b>m²</b> de la estancia y la máquina la elige el motor; los <b>metros de línea</b> hasta su exterior; y el <b>número de la exterior</b> a la que va.</div>
-      <div class="tiny" style="margin-top:6px">Los que llevan el mismo número comparten exterior (dos, un 2x1; tres, un 3x1) y uno solo en la suya es un 1x1: así caben en un mismo presupuesto, por ejemplo, un 2x1 y un 1x1. Si no pones exterior en ninguno, vale el tipo de sistema de arriba para todos.</div>
-      ${filas.map((x, i) => `<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(var(--tinta-rgb),.04)">
-        <div class="tiny" style="opacity:.6;margin-bottom:6px">Equipo ${i + 1} · potencia</div>
-        <div class="wrap">${AIRE_POTENCIAS.map((p) => `<div class="chip ${String(x.potencia || '') === p ? 'sel' : ''}" data-a="presuEstanciaPot" data-i="${i}" data-v="${p}">${p}</div>`).join('')}</div>
-        <div class="row g8" style="margin-top:10px;align-items:flex-end">
-          <div class="grow"><div class="tiny" style="opacity:.6;margin-bottom:4px">${x.potencia ? 'm² (no hace falta)' : 'o sus m²'}</div><input class="inp" data-f="presuEstancia" data-i="${i}" data-s="m2" value="${esc(String(x.m2 ?? ''))}" inputmode="decimal" placeholder="m²"></div>
-          <div class="grow"><div class="tiny" style="opacity:.6;margin-bottom:4px">m de línea</div><input class="inp" data-f="presuEstancia" data-i="${i}" data-s="metros" value="${esc(String(x.metros ?? ''))}" inputmode="decimal" placeholder="m"></div>
-          <div class="grow"><div class="tiny" style="opacity:.6;margin-bottom:4px">Exterior</div><input class="inp" data-f="presuEstancia" data-i="${i}" data-s="exterior" value="${esc(String(x.exterior ?? ''))}" inputmode="numeric" placeholder="nº"></div>
-        </div>
-      </div>`).join('')}
+      <div class="lbl" style="margin:16px 0 8px">Equipos, por unidad exterior</div>
+      <div class="tiny">Cada unidad exterior con sus interiores es un circuito aparte${mural ? ': una interior sola es un 1×1; dos o más, un multisplit (2×1, 3×1…)' : ''}. Para otro circuito más en el mismo presupuesto, <b>+ Otra exterior</b>. De cada interior: su <b>potencia</b> si ya la sabes (25, 35, 50 o 70) o, si no, los <b>m²</b> de la estancia y la máquina la elige el motor; y los <b>metros de línea</b> hasta su exterior.</div>
+      ${grupos.map((n, g) => { const suyas = filas.map((x, i) => ({ x, i })).filter((q) => ext[q.i] === n); return `<div style="margin-top:12px;padding:12px;border-radius:14px;border:1px solid var(--l2)">
+        <div class="row g8" style="align-items:center"><b style="flex:1;min-width:0;font-size:14px">Exterior ${g + 1} · ${esc(rotulo(suyas.length))}</b>${grupos.length > 1 ? `<span class="tiny" data-a="presuAireQuitarExt" data-n="${n}" style="cursor:pointer;text-decoration:underline" title="Quitar esta exterior con sus interiores">quitar</span>` : ''}</div>
+        ${suyas.map((q, k) => equipo(q.x, q.i, k)).join('')}
+        <div class="row g8" style="margin-top:10px"><span class="pill" data-a="presuAireMasInt" data-n="${n}">+ Interior en esta exterior</span></div>
+      </div>`; }).join('')}
+      <div class="row g8" style="margin-top:12px"><span class="pill pill-verde" data-a="presuAireMasExt">+ Otra exterior</span></div>
       <div class="tiny" style="margin-top:8px">Van 3 m de línea incluidos por equipo; lo que pase de ahí se cobra aparte, y el gas de más a partir de la carga de fábrica (15 € de base más los kilos).</div>
 
       <div class="lbl" style="margin:16px 0 8px">De la exterior al cuadro eléctrico</div>
       <input class="inp" data-f="presuCampo" data-k="cuadro" value="${esc(String(f.cuadro ?? ''))}" inputmode="decimal" placeholder="m de cable 3G 2,5" style="width:180px">
-      <div class="tiny" style="margin-top:8px">El cable de interior a exterior (5G 1,5) va por los metros de línea de cada equipo; este, por la distancia al cuadro.</div>
+      <div class="tiny" style="margin-top:8px">El cable de interior a exterior (5G 1,5) va por los metros de línea de cada equipo; este, por la distancia al cuadro.${variosSistemas ? ' Con varias exteriores, esa distancia se cuenta para cada una.' : ''}</div>
 
       <div class="lbl" style="margin:16px 0 8px">Equipos viejos a retirar</div>
       <div class="row g8">
@@ -18782,6 +18851,7 @@ document.addEventListener('click', (e) => {
   if (a === 'presuGuardarCambios') return A.presuGuardarCambios();
   if (a === 'presuGuardarNuevo') return A.presuGuardarCambios(true);
   if (a === 'presuSueltoChip') { A.presuSueltoChip(d.k, d.v); return; }
+  if (a.startsWith('presuAire')) return A.presuAire(a, d);
   if (a === 'presuEstanciaPot') {
     if (!V.suelto) return;
     const filas = estanciasSuelto(V.suelto), fila = filas[Number(d.i)]; if (!fila) return;

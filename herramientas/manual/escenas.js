@@ -379,7 +379,7 @@
     'admin-ajustes-copias': () => { base('u0'); V.view = 'ajustes'; window.__scrollA = 99999; },
     'jefe-apuntar-horas': () => { base('u1'); V.view = 'obra'; V.obraId = 'o1'; V.obraRango = 'total'; A.horasObraAbrir('o1'); if (V.sheet) { V.sheet.horas = '2'; V.sheet.nota = 'Recoger material en el almacén'; } },
     'pres-presu-nuevo': () => { base('u5'); A.presuNuevo(); V.suelto.cat = 'aire_acondicionado'; V.suelto.cliente = 'Familia Gil'; V.suelto.equipos = 3; V.suelto.estancias = [{ m2: '', metros: '6', potencia: '25', exterior: '1' }, { m2: '', metros: '9', potencia: '25', exterior: '1' }, { m2: '30', metros: '4', potencia: '', exterior: '2' }]; },
-    'pres-presu-nuevo-aire': () => { ESCENAS['pres-presu-nuevo'](); window.__scrollTxt = 'Equipos interiores'; },
+    'pres-presu-nuevo-aire': () => { ESCENAS['pres-presu-nuevo'](); window.__scrollTxt = 'Equipos, por unidad exterior'; },
     'pres-presu-solo-bateria': () => { base('u5'); A.presuNuevo(); V.suelto.cat = 'solar'; V.suelto.cliente = 'Familia Gil'; V.suelto.solo_bateria = true; V.suelto.inversor = 'huawei'; V.suelto.bateria = '10'; V.suelto.backup = true; window.__scrollTxt = 'Alcance'; },
     // Cambiar los datos de un presupuesto guardado y recalcular (V34.3): la pantalla abierta con lo que tenía.
     'pres-presu-cambiar-datos': () => { base('u5'); V.presuVer = { datos: { id: 'p-amp', categoria: 'solar', titulo: 'Familia Gil · Ampliación 4 paneles (2,04 kWp)', tl_numero: '912', tl_quotation_id: 'q1', visita_id: null, dto_global_pct: 0, motor_version: '1.5', cliente: { id: 'c1', nombre: 'Familia Gil' }, lineas: [],
