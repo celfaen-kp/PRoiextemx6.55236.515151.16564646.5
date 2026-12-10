@@ -385,16 +385,8 @@ function ofertaParaTl(p: any, lineas: any) {
   const antes = lista.map((l: any) => tlAntesDelDescuento(l, Math.round(pct * 100)));
   // deno-lint-ignore no-explicit-any
   if (!lista.length || antes.some((x: any) => x == null)) return { lineas: lista, discounts: [], reserva: null };
-  // Teamleader quita el descuento al precio de UNA unidad, lo redondea y lo multiplica por la cantidad (visto el
-  // 10-12-2026: 2 × 1.058,13 al 10 % le daba 1.904,64 y no 1.904,63). La línea a la que eso no le da su importe va
-  // como una sola unidad con el importe entero (`tl_una`), igual que las que no se reparten al céntimo.
   // deno-lint-ignore no-explicit-any
-  const una = (l: any, a: number) => {
-    const f = tlComoSeManda(l.cantidad, a / 100);
-    return f[0] !== 1 && Math.round(Math.round(f[0] * 1000) * tlPct(tlCent(f[1]), 10000 - Math.round(pct * 100)) / 1000) !== tlCent(l.precio_venta);
-  };
-  // deno-lint-ignore no-explicit-any
-  return { lineas: lista.map((l: any, i: number) => Object.assign({}, l, { precio_venta: antes[i] / 100, tl_una: una(l, antes[i]) })), discounts, reserva };
+  return { lineas: lista.map((l: any, i: number) => Object.assign({}, l, { precio_venta: antes[i] / 100 })), discounts, reserva };
 }
 /*
  * Los cambios hechos en Teamleader a una oferta de la app (10-12-2026). La sincronización los trae línea a línea, pero
@@ -1044,7 +1036,7 @@ const itemsDe = (g: any, ivas: Record<number, string>) => g.lineas.map((l: any) 
   // céntimo. Si al repartirlo entre las unidades no cuadra (3 uds de algo
   // acabado en un tercio), se manda como una sola unidad con su importe.
   const unitario = dosDec(venta / cantidad);
-  const cuadra = !l.tl_una && Math.round(unitario * cantidad * 100) === Math.round(venta * 100);
+  const cuadra = Math.round(unitario * cantidad * 100) === Math.round(venta * 100);
   // El coste va a Teamleader como precio de compra (Enzo, 26-10-2026): así
   // la oferta enseña allí el margen. Por unidad, o total si va como una unidad.
   const costeUd = l.precio_coste == null || l.precio_coste === '' ? null : Number(l.precio_coste);
@@ -1071,11 +1063,18 @@ const ivasPara = async (ivas: Record<number, string>, lineasIva: any[]) => {
 };
 const COLS_LINEAS_TL = 'orden, seccion, descripcion, detalle_tecnico, cantidad, unidad, precio_tarifa, dto_linea_pct, precio_venta, precio_coste, iva, producto_ref';
 
-/** El total sin IVA que tiene la oferta en Teamleader, y su fecha. null si no se pudo leer. */
+/** La base imponible (el total sin IVA) que tiene la oferta en Teamleader, y su fecha. null si no se pudo leer.
+ *  Se mira la base de cada tipo de IVA (`taxes[].taxable`), que es la suma de las líneas con el descuento quitado
+ *  a cada una. El `tax_exclusive` de una oferta con descuento al pie no vale para comparar: Teamleader lo saca
+ *  restando el IVA al total con IVA, y ese lo redondea por su cuenta, así que a veces baila un céntimo respecto
+ *  a su propia base (visto el 10-12-2026: base 12.277,09 y «sin IVA» 12.277,08; les pasa igual a las ofertas
+ *  hechas allí a mano). */
 async function totalDeOfertaEnTl(token: string, quotationId: string): Promise<{ total: number | null; updated: string | null }> {
   try {
     const info = await crm(token, 'quotations.info', { id: quotationId });
-    const t = Number(info?.data?.total?.tax_exclusive?.amount);
+    // deno-lint-ignore no-explicit-any
+    const bases = ((info?.data?.total?.taxes || []) as any[]).map((x) => Number(x?.taxable?.amount));
+    const t = bases.length && bases.every((x) => Number.isFinite(x)) ? Math.round(bases.reduce((a, x) => a + x, 0) * 100) / 100 : Number(info?.data?.total?.tax_exclusive?.amount);
     return { total: Number.isFinite(t) ? t : null, updated: info?.data?.updated_at ? new Date(info.data.updated_at).toISOString() : null };
   } catch (_) { return { total: null, updated: null }; }
 }

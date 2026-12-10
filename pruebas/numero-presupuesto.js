@@ -54,21 +54,16 @@ igual('y las líneas, por lo que valían antes del descuento', o.lineas.map(func
 igual('las líneas de la app no se tocan', LIN.map(function (l) { return l.precio_venta; }).join(' '), '900 450');
 igual('la reserva: como se mandaba antes, con el descuento dentro y sin descuento aparte', o.reserva.discounts.length + ' ' + sumaV(o.reserva.lineas), '0 1350');
 igual('sin descuento, las líneas como están', JSON.stringify(NUMERO.ofertaParaTl({ dto_global_pct: 0, total_venta: 1350 }, LIN).discounts) + ' ' + sumaV(NUMERO.ofertaParaTl({ dto_global_pct: 0, total_venta: 1350 }, LIN).lineas), '[] 1350');
-// Lo que hace Teamleader con lo que se le manda: quita el descuento al precio de una unidad, lo redondea y lo multiplica por la cantidad.
-var comoTl = function (o) {
-  var pb = Math.round(o.discounts[0].value * 100);
-  return o.lineas.reduce(function (t, l) {
-    var f = l.tl_una ? [1, l.precio_venta] : NUMERO.tlComoSeManda(l.cantidad, l.precio_venta);
-    return t + Math.round(Math.round(f[0] * 1000) * NUMERO.tlPct(Math.round(f[1] * 100), 10000 - pb) / 1000);
-  }, 0) / 100;
-};
+// Lo que hace Teamleader con lo que se le manda: quita el descuento a cada línea y redondea lo que queda (su base imponible).
+// Contrastado el 10-12-2026 con 16 ofertas hechas allí con descuento y con una de la app.
+var comoTl = function (o) { var pb = Math.round(o.discounts[0].value * 100); return o.lineas.reduce(function (t, l) { return t + NUMERO.tlPct(Math.round(l.precio_venta * 100), 10000 - pb); }, 0) / 100; };
 igual('Teamleader llega al mismo total', comoTl(o), 1350);
 // El céntimo del redondeo: 8.699,75 × 0,90 = 7.829,775 → 7.829,78 (el caso de cadena.js).
 o = NUMERO.ofertaParaTl({ dto_global_pct: 10, total_venta: 7829.78 }, [{ cantidad: 1, precio_tarifa: 8699.75, precio_venta: 7829.78 }]);
 igual('una línea que acaba en medio céntimo', o.lineas[0].precio_venta + ' → ' + comoTl(o), '8699.75 → 7829.78');
-// Visto el 10-12-2026 en una oferta real: 2 × 1.058,13 al 10 % le daba a Teamleader 1.904,64 (952,32 × 2) y no 1.904,63.
-o = NUMERO.ofertaParaTl({ dto_global_pct: 10, total_venta: 2080.13 }, [{ cantidad: 2, precio_tarifa: 1058.13, precio_venta: 1904.63 }, { cantidad: 3, precio_tarifa: 65, precio_venta: 175.5 }]);
-igual('la línea que por unidades no da su importe va como una sola unidad', o.lineas.map(function (l) { return (l.tl_una ? '1 × ' : l.cantidad + ' × ') + l.precio_venta; }).join(' · ') + ' → ' + comoTl(o), '1 × 2116.26 · 3 × 195 → 2080.13');
+// La oferta real del 10-12-2026: 2 × 1.058,13 y 1 × 983,15 al 10 %.
+o = NUMERO.ofertaParaTl({ dto_global_pct: 10, total_venta: 2789.47 }, [{ cantidad: 2, precio_tarifa: 1058.13, precio_venta: 1904.63 }, { cantidad: 1, precio_tarifa: 983.15, precio_venta: 884.84 }]);
+igual('las líneas van con su cantidad y su precio de tarifa', o.lineas.map(function (l) { return l.cantidad + ' × ' + l.precio_tarifa + ' = ' + l.precio_venta; }).join(' · ') + ' → ' + comoTl(o), '2 × 1058.13 = 2116.26 · 1 × 983.15 = 983.15 → 2789.47');
 // Con descuento de línea: se manda lo que queda después de él y antes del descuento al pie.
 o = NUMERO.ofertaParaTl({ dto_global_pct: 10, total_venta: 765 }, [{ cantidad: 1, precio_tarifa: 1000, dto_linea_pct: 15, precio_venta: 765 }]);
 igual('con descuento de línea, lo que queda tras él', o.lineas[0].precio_venta + ' → ' + comoTl(o), '850 → 765');
