@@ -167,6 +167,44 @@ export function lineaManual(l, producto, lookup) {
   return base;
 }
 
+/**
+ * Poner al día con el catálogo una línea YA guardada (Enzo, 11-12-2026:
+ * «actualicé los precios con un margen de 40… una opción de refresh de precios
+ * según catálogo, por si se cambiaron los precios y quiero actualizar ese
+ * presu»). Solo las líneas que salieron del catálogo con lineaManual(), que son
+ * las que guardan de dónde vino su precio (origen_inputs.catalogo y .recargo).
+ * Pura: dice qué pasaría, no toca nada. `estado`:
+ *   'ajena'        no salió del catálogo (la calculó el motor, es libre o viene de
+ *                  Teamleader): se pone al día recalculando, no aquí;
+ *   'sin_producto' su referencia ya no está en el catálogo, o está inactiva;
+ *   'a_mano'       alguien le escribió el precio o el coste: no se pisa sin pedirlo;
+ *   'al_dia'       ya tiene el precio y el coste de hoy;
+ *   'cambia'       hay que cambiarla.
+ * En los tres últimos van `antes` y `despues` (precio por unidad SIN el
+ * incremento oculto), `coste_antes`, `coste` y el `origen_inputs` que le queda
+ * (sin su apunte del incremento: ese lo repone quien guarda).
+ */
+export function lineaAlDia(l, producto, lookup) {
+  const oi = l && l.origen_inputs && typeof l.origen_inputs === 'object' && !Array.isArray(l.origen_inputs) ? l.origen_inputs : null;
+  if (!l || !l.producto_ref || l.origen !== 'manual' || !oi || oi.auto || oi.catalogo == null) return { estado: 'ajena' };
+  if (!producto || producto.activo === false) return { estado: 'sin_producto' };
+  const inc = oi.incremento && numero(oi.incremento.pct) > 0 && oi.incremento.base != null ? oi.incremento : null;
+  const antes = inc ? numero(inc.base) : numero(l.precio_tarifa);
+  const costeAntes = l.precio_coste == null || l.precio_coste === '' ? null : numero(l.precio_coste);
+  const pr = preciosProducto(producto.precio_tarifa, producto, lookup);
+  // ¿Sigue con el precio que le dio el catálogo? Al guardarla se apuntó venta ÷ coste
+  // a cuatro decimales; si hoy la línea da otra proporción, alguien tocó el precio o el
+  // coste. Sin coste (o sin recargo), la venta era el precio del catálogo tal cual.
+  const proporcion = costeAntes > 0 ? Math.round(antes / costeAntes * 10000) / 10000 : null;
+  const sinTocar = oi.precio_escrito == null && oi.coste_escrito == null && (
+    oi.recargo != null && proporcion != null ? Math.abs(proporcion - numero(oi.recargo)) < 0.00011 : Math.abs(antes - numero(oi.catalogo)) < 0.005);
+  const queda = Object.assign({}, oi, { catalogo: numero(producto.precio_tarifa), recargo: pr.coste > 0 ? Math.round(pr.venta / pr.coste * 10000) / 10000 : null, precio_escrito: null });
+  delete queda.coste_escrito; delete queda.incremento;
+  const igual = Math.abs(antes - pr.venta) < 0.005 && costeAntes != null && Math.abs(costeAntes - pr.coste) < 0.005;
+  const estado = !sinTocar ? (igual ? 'al_dia' : 'a_mano') : (igual ? 'al_dia' : 'cambia');
+  return { estado, antes, despues: pr.venta, coste_antes: costeAntes, coste: pr.coste, incremento_pct: inc ? numero(inc.pct) : 0, origen_inputs: queda };
+}
+
 export function calcular(categoria, datos, config) {
   const cfg = config || {};
   const incidencias = [];

@@ -705,6 +705,17 @@ export async function recalcularPresupuesto(presupuestoId, dtoGlobalPct, lineasN
   });
 }
 
+/**
+ * Los precios del catálogo, al día en un presupuesto guardado (11-12-2026): las
+ * líneas que salieron del catálogo vuelven a mirar su producto. Sin `aplicar`
+ * solo dice qué cambiaría. `forzar`: ids de líneas con precio escrito a mano a
+ * las que sí se les pone el del catálogo.
+ */
+export async function preciosAlDia(presupuestoId, opciones) {
+  const o = opciones || {};
+  return invocar('presupuestar', { accion: 'al_dia', presupuesto_id: presupuestoId, aplicar: o.aplicar === true, forzar: o.forzar && o.forzar.length ? o.forzar : undefined });
+}
+
 /* --- el presupuesto al cliente por correo y su firma (sql/etapa93, 27-10-2026) --- */
 /** Traduce textos del presupuesto (líneas del catálogo) al idioma: {textos:{original: traducción}}. */
 export async function traducir(idioma, textos) {

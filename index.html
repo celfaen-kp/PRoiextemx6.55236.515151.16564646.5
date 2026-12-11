@@ -601,7 +601,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.6'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.7'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -9165,6 +9165,115 @@ A.presuCambiarDatos = async () => {
   recordarOrigen(); await abrirVisitaSinOrigen(d.visita_id);
   if (V.view === 'visita' && V.visitaVer && fichaVisitaActual(d.categoria)) await A.presuCalcular(d.categoria);
 };
+/* ---------- los precios del catálogo, al día (Enzo, 11-12-2026) -----------------
+ * «Actualicé los precios con un margen de 40… dame una opción de refresh de precios
+ * según catálogo, por si se cambiaron los precios y quiero actualizar ese presu.»
+ * Al modificar uno guardado, «Actualizar precios del catálogo» le pregunta al servidor
+ * qué líneas del catálogo tienen hoy otro precio u otro coste y lo enseña (antes →
+ * después, y el total) sin tocar nada; «Aplicar» lo guarda. Las que calculó el motor
+ * no entran (esas se ponen al día recalculando) y las de precio escrito a mano solo
+ * si se marca cada una. La cuenta es del servidor: lineaAlDia() en motor.js. */
+/** ¿Tiene alguna línea que salió del catálogo? (las únicas que se pueden poner al día así) */
+const presuConLineasDeCatalogo = (d) => !!d && d.motor_version !== 'teamleader'
+  && (d.lineas || []).some((l) => l.origen === 'manual' && l.producto_ref && l.origen_inputs && !l.origen_inputs.auto && l.origen_inputs.catalogo != null);
+/** ¿Hay algo a medio cambiar en «Modificar»? Los precios se actualizan sobre lo guardado. */
+function presuEditPendiente(d, e) {
+  if (!d || !e) return false;
+  const num = (x) => Number(String(x == null ? '' : x).replace(',', '.'));
+  const tocada = Object.keys(e.cambios || {}).some((id) => {
+    const l = (d.lineas || []).find((x) => x.id === id), c = e.cambios[id] || {}; if (!l) return false;
+    return (c.cantidad != null && num(c.cantidad) !== Number(l.cantidad)) || (c.precio_tarifa != null && num(c.precio_tarifa) !== Number(precioSinIncremento(l)))
+      || (c.descripcion != null && c.descripcion !== l.descripcion) || (c.detalle_tecnico != null && String(c.detalle_tecnico).trim() !== String(l.detalle_tecnico || '').trim())
+      || (c.dto_linea_pct != null && (num(c.dto_linea_pct) || 0) !== Number(l.dto_linea_pct || 0))
+      || (c.precio_coste != null && (String(c.precio_coste).trim() === '' ? null : num(c.precio_coste)) !== (l.precio_coste == null ? null : Number(l.precio_coste))) || !!c.origen_inputs;
+  });
+  return tocada || (e.quitadas || []).length > 0 || (e.nuevas || []).length > 0 || (Array.isArray(e.orden) && e.orden.length > 0)
+    || Number(e.dto || 0) !== Number(d.dto_global_pct || 0) || Number(e.inc || 0) !== (Number((incrementoDe(d.lineas) || {}).pct) || 0);
+}
+A.presuAlDiaMirar = async (forzar) => {
+  const v = V.presuVer, d = v && v.datos; if (!d) return;
+  if (V.presuAlDia && (V.presuAlDia.cargando || V.presuAlDia.aplicando)) return;
+  if (presuEditPendiente(d, V.presuEdit)) { avisar('Guarda antes los cambios que estás haciendo en las líneas (o descártalos) y vuelve a pulsarlo: los precios se actualizan sobre lo guardado.'); return; }
+  if (!navigator.onLine) { avisar('Sin conexión: no se puede mirar el catálogo.'); return; }
+  const previo = V.presuAlDia && V.presuAlDia.id === d.id ? V.presuAlDia : null;
+  const a = (V.presuAlDia = { id: d.id, cargando: true, error: null, datos: previo ? previo.datos : null, forzar: Array.isArray(forzar) ? forzar : [], aplicando: false });
+  render();
+  try { a.datos = await visitasDB.preciosAlDia(d.id, { forzar: a.forzar }); }
+  catch (err) { a.error = msgError(err); }
+  a.cargando = false;
+  if (V.presuAlDia === a) render();
+};
+/** Una línea con precio puesto a mano: ponerle el del catálogo, o dejarle el suyo. */
+A.presuAlDiaForzar = (id) => {
+  const a = V.presuAlDia; if (!a || !id || a.cargando || a.aplicando) return;
+  return A.presuAlDiaMirar(a.forzar.includes(id) ? a.forzar.filter((x) => x !== id) : a.forzar.concat([id]));
+};
+A.presuAlDiaCerrar = () => { V.presuAlDia = null; render(); };
+A.presuAlDiaAplicar = async () => {
+  const v = V.presuVer, d = v && v.datos, a = V.presuAlDia;
+  if (!d || !a || a.id !== d.id || a.cargando || a.aplicando) return;
+  if (!navigator.onLine) { avisar('Sin conexión: los precios no se han cambiado.'); return; }
+  a.aplicando = true; render();
+  try {
+    const r = await visitasDB.preciosAlDia(d.id, { aplicar: true, forzar: a.forzar });
+    V.presuAlDia = null;
+    if (!r || !r.aplicado) { toast('Los precios ya estaban al día: no se ha cambiado nada.'); render(); return; }
+    V.presuEdit = null;
+    V.presuLista.cargado = false; A.cargarPresupuestos();
+    const cli = d.cliente_id || (d.cliente && d.cliente.id) || null;
+    if (cli && r.totales) anotar(cli, 'presupuesto', 'Precios del catálogo puestos al día en el presupuesto' + (d.tl_numero ? ' nº ' + d.tl_numero : '') + ' de ' + nombreCatDe(d) + ': ' + eur(r.totales.antes) + ' → ' + eur(r.totales.despues) + ' sin IVA');
+    await A.presuAbrir(d.id);
+    // Si la oferta ya está en Teamleader, allí también, como al guardar cualquier cambio.
+    if (d.tl_quotation_id) {
+      toast('Precios actualizados. Actualizando la oferta en Teamleader…');
+      try { await visitasDB.actualizarPresupuestoEnTeamleader(d.id); toast('Precios actualizados, también en Teamleader.'); await A.presuAbrir(d.id); }
+      catch (err) { avisar('Precios actualizados en la app, pero no en Teamleader: ' + msgError(err)); }
+    } else toast(r.cambian === 1 ? 'Precio actualizado en 1 línea.' : 'Precios actualizados en ' + r.cambian + ' líneas.');
+  } catch (err) {
+    a.aplicando = false; render();
+    avisar('No se pudieron actualizar los precios: ' + msgError(err));
+  }
+};
+/** La tarjeta de «Modificar»: la puerta a los precios de hoy y, una vez pedida, lo que cambiaría. */
+function presuAlDiaHTML(d, conMargen) {
+  if (!presuConLineasDeCatalogo(d)) return '';
+  const a = V.presuAlDia && V.presuAlDia.id === d.id ? V.presuAlDia : null, r = a && a.datos;
+  const abre = `<div class="card"${conMargen ? ' style="margin-top:12px"' : ''}><div class="lbl">¿Han cambiado los precios del catálogo?</div>`;
+  if (!a || (!r && !a.error)) return `${abre}
+    <div class="sub" style="margin-top:6px;font-size:13px">Las líneas que salieron del catálogo vuelven a mirar el precio y el coste que tiene hoy su producto. Primero te enseña qué cambiaría: no toca nada hasta que lo aceptes.</div>
+    <button class="btn btn-gris" data-a="presuAlDiaMirar" style="margin-top:12px;border-radius:99px" ${a && a.cargando ? 'disabled' : ''}>${a && a.cargando ? 'Mirando el catálogo…' : 'Actualizar precios del catálogo'}</button></div>`;
+  if (!r) return `${abre}<div class="sub" style="margin-top:8px;color:var(--rojo)">${esc(a.error)}</div>
+    <button class="btn btn-gris" data-a="presuAlDiaMirar" style="margin-top:12px;border-radius:99px">Volver a intentarlo</button></div>`;
+  const ls = r.lineas || [], de = (est) => ls.filter((l) => l.estado === est);
+  const cambian = ls.filter((l) => l.cambia), aMano = de('a_mano'), fuera = de('sin_producto'), alDia = de('al_dia').length;
+  const interno = veMargenPresu(d.categoria) && r.coste;
+  const cant = (l) => esc(String(l.cantidad).replace('.', ',')) + ' ' + esc(l.unidad || 'ud') + ' × ';
+  const fila = (l, abajo) => `<div style="padding:8px 0;border-bottom:1px solid var(--l1)"><div style="font:500 13.5px/1.3 var(--sans)">${esc(l.descripcion)}</div><div class="tiny" style="margin-top:3px">${abajo}</div></div>`;
+  const margen = (coste, total) => (total > 0 ? String(Math.round((1 - coste / total) * 1000) / 10).replace('.', ',') + ' %' : '—');
+  const bloque = (titulo, cuerpo) => `<div class="lbl" style="font-size:11px;margin-top:14px">${titulo}</div>${cuerpo}`;
+  const nada = !cambian.length;
+  return `${abre}
+    ${a.error ? `<div class="sub" style="margin-top:8px;color:var(--rojo)">${esc(a.error)}</div>` : ''}
+    ${nada ? `<div class="sub" style="margin-top:8px;font-size:13px">${aMano.length ? 'Lo que salió del catálogo sin tocar ya tiene el precio de hoy.' : 'Los precios de este presupuesto ya son los del catálogo de hoy: no hay nada que cambiar.'}</div>` : ''}
+    ${cambian.length ? bloque(cambian.length === 1 ? 'Cambia 1 línea' : 'Cambian ' + cambian.length + ' líneas', cambian.map((l) => fila(l,
+      l.solo_coste ? cant(l) + eur(l.despues) + ' · mismo precio' + (interno ? '; el coste pasa de ' + eur(l.coste_antes) + ' a ' + eur(l.coste) : ', cambia el coste')
+        : cant(l) + eur(l.antes) + ' → <b>' + eur(l.despues) + '</b>' + (l.estado === 'a_mano' ? ' · tenía el precio puesto a mano' : ''))).join('')) : ''}
+    ${aMano.filter((l) => !l.cambia).length ? bloque('Con el precio puesto a mano: se quedan como están', aMano.filter((l) => !l.cambia).map((l) => fila(l,
+      cant(l) + eur(l.antes) + ' · el catálogo da ' + eur(l.despues) + ` · <span data-a="presuAlDiaForzar" data-id="${l.id}" style="color:var(--verde-o);cursor:pointer;text-decoration:underline">Ponerle el del catálogo</span>`)).join('')) : ''}
+    ${aMano.filter((l) => l.cambia).length ? `<div class="tiny" style="margin-top:8px">${aMano.filter((l) => l.cambia).map((l) => `<span data-a="presuAlDiaForzar" data-id="${l.id}" style="cursor:pointer;text-decoration:underline">Dejar a «${esc(l.descripcion)}» el precio que tenía</span>`).join(' · ')}</div>` : ''}
+    ${fuera.length ? bloque('Ya no están en el catálogo: se quedan como están', fuera.map((l) => fila(l, esc(l.producto_ref || ''))).join('')) : ''}
+    <div class="tiny" style="margin-top:12px">${[alDia ? (alDia === 1 ? '1 línea del catálogo ya está al día.' : alDia + ' líneas del catálogo ya están al día.') : '',
+      r.ajenas ? (r.ajenas === 1 ? '1 línea no sale del catálogo' : r.ajenas + ' líneas no salen del catálogo') + ' (las calculó el motor o son libres): no se tocan' + (presuRecalculable(d).ok ? '; las del motor se ponen al día con «Cambiar los datos y recalcular».' : '.') : ''].filter(Boolean).join(' ')}</div>
+    ${nada ? '' : `<div style="margin-top:12px;padding-top:10px;border-top:2px solid var(--tinta)">
+      <div class="row" style="justify-content:space-between;align-items:baseline"><span style="font:600 14px var(--sans)">Total sin IVA</span><span class="num" style="font-size:15px">${eur(r.totales.antes)} → <b>${eur(r.totales.despues)}</b></span></div>
+      ${Number(r.dto_global_pct) > 0 ? `<div class="tiny" style="margin-top:3px;text-align:right">Con el −${esc(String(r.dto_global_pct).replace('.', ','))} % al pie</div>` : ''}
+      ${interno ? `<div class="tiny" style="margin-top:4px;text-align:right;color:var(--t2)">Interno · coste ${eur(r.coste.antes)} → ${eur(r.coste.despues)} · margen ${margen(r.coste.antes, r.totales.antes)} → ${margen(r.coste.despues, r.totales.despues)}</div>` : ''}
+    </div>
+    ${d.enviado_correo_at || d.enviado_cliente_at ? '<div class="tiny" style="margin-top:8px;color:var(--ambar-o)">Este presupuesto ya se le envió al cliente: si cambias los precios, vuelve a enviárselo.</div>' : ''}
+    ${d.tl_quotation_id ? '<div class="tiny" style="margin-top:6px">La oferta de Teamleader se actualiza también.</div>' : ''}
+    <button class="btn btn-verde" data-a="presuAlDiaAplicar" style="margin-top:12px" ${a.aplicando || a.cargando ? 'disabled' : ''}>${a.aplicando ? 'Cambiando los precios…' : a.cargando ? 'Mirando el catálogo…' : 'Aplicar los precios nuevos'}</button>`}
+    <button class="btn btn-gris" data-a="presuAlDiaCerrar" style="margin-top:8px;border-radius:99px" ${a.aplicando ? 'disabled' : ''}>${nada ? 'Cerrar' : 'Dejarlo como está'}</button></div>`;
+}
 /** Al modificar un presupuesto guardado: la puerta a cambiar sus datos y recalcular. */
 function presuCambiarDatosHTML(d) {
   const rc = presuRecalculable(d);
@@ -11361,6 +11470,7 @@ Object.assign(V, {
   presuLista: { cargado: false, cargando: false, error: null, filas: [] },
   presuVer: null,
   presuEdit: null,
+  presuAlDia: null,     // los precios del catálogo, al día en uno guardado (11-12-2026): { id, cargando, error, datos, forzar, aplicando }
   suelto: null,
 });
 
@@ -12925,10 +13035,11 @@ A.presuEditar = () => {
     buscar: '', buscando: false, resultados: [],
     guardando: false,
   };
+  V.presuAlDia = null;
   render();
   cargarCoefPrecios();
 };
-A.presuEditarCancelar = () => { V.presuEdit = null; render(); };
+A.presuEditarCancelar = () => { V.presuEdit = null; V.presuAlDia = null; render(); };
 
 A.presuLineaCampo = (id, campo, valor) => {
   const e = V.presuEdit; if (!e) return;
@@ -13681,7 +13792,7 @@ function vPresupuestoVer() {
   </div>
   <div class="scroll pad pb-nav">
     ${v.error ? `<div class="card" style="background:var(--rojo-cl)"><div class="sub" style="color:var(--rojo)">${esc(v.error)}</div></div>` : ''}
-    ${d && editando ? `${presuCambiarDatosHTML(d)}<div class="card"${presuCambiarDatosHTML(d) ? ' style="margin-top:12px"' : ''}>${presuLineasEditHTML(d)}</div>` : ''}
+    ${d && editando ? (() => { const arriba = presuCambiarDatosHTML(d) + presuAlDiaHTML(d, !!presuCambiarDatosHTML(d)); return `${arriba}<div class="card"${arriba ? ' style="margin-top:12px"' : ''}>${presuLineasEditHTML(d)}</div>`; })() : ''}
     ${d && !editando ? `<div class="card">
       <div class="row g8" style="align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--l1)">
         <span style="font:500 14px var(--sans);${d.cliente ? '' : 'color:var(--ambar-o)'}">${d.cliente ? 'Cliente: <b>' + esc(d.cliente.nombre) + '</b>' : '⚠ Sin cliente'}</span>
@@ -18842,6 +18953,10 @@ document.addEventListener('click', (e) => {
   if (a === 'legBorrar') return A.legBorrar();
   if (a === 'legGuardarEmpresa') return A.legGuardarEmpresa();
   if (a === 'presuEditarCancelar') return A.presuEditarCancelar();
+  if (a === 'presuAlDiaMirar') return A.presuAlDiaMirar();
+  if (a === 'presuAlDiaForzar') return A.presuAlDiaForzar(d.id);
+  if (a === 'presuAlDiaAplicar') return A.presuAlDiaAplicar();
+  if (a === 'presuAlDiaCerrar') return A.presuAlDiaCerrar();
   if (a === 'presuQuitarLinea') return A.presuQuitarLinea(d.id);
   if (a === 'presuLineaNueva') return A.presuLineaNueva();
   if (a === 'presuNuevaQuitar') return A.presuNuevaQuitar(d.i);

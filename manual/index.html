@@ -661,7 +661,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><span class="btn gris">Modificar</span>: cambia concepto, descripción larga, cantidad, precio, descuento por línea, coste o margen; quita líneas o añade otras del catálogo o a mano. Una línea añadida del catálogo enseña desde el primer momento su coste y su margen, y se pueden corregir ahí mismo sin guardar antes. Al terminar hay dos botones: <span class="btn verde">Guardar cambios</span> cambia este mismo presupuesto (si está en Teamleader, la oferta de allí se actualiza) y <span class="btn gris">Guardar como presupuesto nuevo</span> deja este como está y lleva los cambios a uno nuevo.</li>
       <li><span class="btn gris">Lista de compra</span> (qué habría que pedir) y <span class="btn gris">Abrir aparte</span>, para tenerlo en otra ventana y comparar dos.</li>
     </ul>
-    <div class="nota ok">Los precios salen de la tarifa cargada. Un presupuesto guardado se queda con los precios del día en que se hizo, aunque después cambie la tarifa.</div>
+    <div class="nota ok">Los precios salen de la tarifa cargada. Un presupuesto guardado se queda con los precios del día en que se hizo, aunque después cambie la tarifa. Para ponerle los de hoy, mira más abajo «Actualizar los precios del catálogo».</div>
   </div>
 </div>
 
@@ -678,6 +678,23 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li>Lo que se retocó a mano <b>después</b> de guardarlo no se arrastra al recalcular: hay que volver a hacerlo.</li>
     </ul>
     <div class="nota">Vale para los presupuestos sin visita guardados desde la versión 34.3, que es cuando la app empezó a apuntar sus datos, y para todos los hechos desde una visita. Los anteriores sin visita se siguen modificando línea a línea.</div>
+  </div>
+</div>
+
+<h4>Actualizar los precios del catálogo</h4>
+<div class="pantalla">
+  <img src="img/pres-presu-precios-al-dia.png" alt="Lo que cambiaría al actualizar los precios del catálogo en un presupuesto guardado">
+  <div class="txt">
+    <p>Si después de guardar un presupuesto <b>cambian los precios o los márgenes del catálogo</b> (una tarifa nueva, otro margen en <b>Ajustes → Precios → Márgenes</b>…), no hace falta rehacerlo: pulsa <span class="btn gris">Modificar</span> y, arriba, <span class="btn gris">Actualizar precios del catálogo</span>.</p>
+    <ul>
+      <li><b>Primero enseña, no toca nada.</b> Sale la lista de las líneas que cambian, con el precio de antes y el de hoy, y el total de antes y de después. Presupuestos y Administración ven también el coste y el margen.</li>
+      <li><span class="btn verde">Aplicar los precios nuevos</span> los guarda; <span class="btn gris">Dejarlo como está</span> cierra sin cambiar nada. Si la oferta está en Teamleader, se actualiza sola; si ya se le envió al cliente, la app recuerda que hay que volver a enviárselo.</li>
+      <li>Solo entran las líneas que <b>salieron del catálogo</b>. Las que calculó el motor no se tocan aquí: esas se ponen al día con «Cambiar los datos y recalcular».</li>
+      <li>Una línea a la que se le <b>escribió el precio o el coste a mano</b> se queda como está. La lista dice lo que le daría el catálogo y, si lo quieres, «Ponerle el del catálogo» la añade a las que cambian.</li>
+      <li>Un producto que <b>ya no está en el catálogo</b> se queda con su precio, y la lista lo dice.</li>
+      <li>Si estabas cambiando algo en las líneas, guárdalo antes: los precios se actualizan sobre lo guardado.</li>
+    </ul>
+    <div class="nota">Un presupuesto que el cliente <b>ya aceptó</b> no cambia de precios: guárdalo como presupuesto nuevo y actualiza ese.</div>
   </div>
 </div>
 
@@ -1116,7 +1133,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 36.6 (10-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 36.7 (11-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

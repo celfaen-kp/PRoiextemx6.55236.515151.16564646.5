@@ -29,7 +29,7 @@ IMG = os.path.join(RAIZ, 'manual', 'img')
 PUERTO = 8766
 ANCHO, ALTO, ESCALA = 390, 844, 2
 # Escenas que se fotografían a otro tamaño (ancho, alto, escala): las de ordenador.
-TAMANOS = {'pres-agenda-comentarios': (390, 900, 2), 'pres-presu-cambios': (390, 900, 2), 'pres-margenes': (390, 1180, 2), 'pres-presu-solo-bateria': (390, 980, 2), 'pres-presu-solo-paneles': (390, 900, 2), 'pres-presu-cambiar-datos': (390, 900, 2), 'pres-tablero': (1280, 700, 1.5), 'pres-tablero-2': (1280, 700, 1.5), 'pres-informes-ancho': (1180, 1000, 1.5),
+TAMANOS = {'pres-agenda-comentarios': (390, 900, 2), 'pres-presu-cambios': (390, 900, 2), 'pres-margenes': (390, 1180, 2), 'pres-presu-solo-bateria': (390, 980, 2), 'pres-presu-solo-paneles': (390, 900, 2), 'pres-presu-cambiar-datos': (390, 900, 2), 'pres-presu-precios-al-dia': (390, 1000, 2), 'pres-tablero': (1280, 700, 1.5), 'pres-tablero-2': (1280, 700, 1.5), 'pres-informes-ancho': (1180, 1000, 1.5),
            'pres-estudio': (1280, 760, 1.5), 'pres-estudio-paneles': (1280, 760, 1.5), 'pres-estudio-strings': (1280, 760, 1.5), 'pres-estudio-3d': (1280, 760, 1.5), 'pres-estudio-ahorro': (1280, 760, 1.5), 'pres-estudio-consumo': (1280, 760, 1.5)}
 # Escenas que esperan más antes de la foto (segundos): el estudio solar baja el mapa y la foto aérea de fuera.
 ESPERAS = {'pres-estudio': 9, 'pres-estudio-paneles': 9, 'pres-estudio-strings': 9, 'pres-estudio-3d': 9, 'pres-estudio-ahorro': 9, 'pres-estudio-consumo': 9}

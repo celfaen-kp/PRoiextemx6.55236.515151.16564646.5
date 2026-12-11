@@ -1,5 +1,5 @@
 {
-  "version": "36.6",
+  "version": "36.7",
   "obra": "36.1",
   "nota": "version = la publicada (igual que APP_VERSION). obra = la última versión que cambió algo para jefes de obra y operarios: si un móvil de obra ya tiene esa o una posterior, el cartel de Actualizar le espera a las 18:00."
 }

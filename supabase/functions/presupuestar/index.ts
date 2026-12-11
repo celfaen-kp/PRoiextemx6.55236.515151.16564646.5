@@ -37,7 +37,7 @@
 // =============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
-import { calcular, resumenDe, lineaManual, preciosProducto, MOTOR_VERSION } from './motor.js';
+import { calcular, resumenDe, lineaManual, lineaAlDia, preciosProducto, MOTOR_VERSION } from './motor.js';
 import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado, ordenarLineas, incrementoEnGuardada, quedaConfirmada, sinAvisosDePrecioPuesto } from './cadena.js';
 // El cálculo híbrido de fotovoltaica (v2 de Ramón + capítulos) vive en
 // hibrido.js, compartido con las pruebas y los informes.
@@ -173,6 +173,22 @@ async function catalogarLineas(sb: any, lineas: any[], origen: 'presupuesto' | '
  *       historial, con lo que tenía cada producto en `detalle` (sql/etapa126).
  *   { accion: 'precios_deshacer', id }                    vuelve a lo de antes
  * ========================================================================== */
+/** Suma un presupuesto ya guardado con las líneas que se le pasan y lo deja escrito:
+ *  el precio de venta de cada línea (ya con el descuento al pie repartido, que es
+ *  como se imprime y como lo hace Teamleader) y los totales. */
+// deno-lint-ignore no-explicit-any
+async function sumarGuardado(sb: any, id: string, ls: any[], dto: number) {
+  const t = cadenaPrecios(ls, dto);
+  const coste = totalCoste(ls);
+  // deno-lint-ignore no-explicit-any
+  await Promise.all(ls.map((l: any, i: number) =>
+    sb.from('presupuesto_lineas').update({ precio_venta: t.lineas[i].total }).eq('id', l.id)));
+  await sb.from('presupuestos').update({
+    total_bruto: t.total_bruto, total_dto_linea: t.total_dto_linea,
+    dto_global_pct: dto, total_venta: t.total, total_coste: coste.total, updated_at: new Date().toISOString(),
+  }).eq('id', id);
+  return { t, coste };
+}
 const COLS_PRECIO_PROD = 'id, referencia, nombre, familia, unidad, precio_tarifa, descuento_proveedor, recargo, aplica_cdc, atributos, activo';
 // deno-lint-ignore no-explicit-any
 async function modeloFVVigente(sb: any) {
@@ -521,6 +537,97 @@ async function atender(req: Request): Promise<Response> {
     return json({ ok: true, producto: Object.assign({}, prod, { venta, coste }) });
   }
 
+  // --- los precios del catálogo, al día en uno ya guardado (Enzo, 11-12-2026) ----
+  // «Actualicé los precios con un margen de 40… dame una opción de refresh de
+  // precios según catálogo, por si se cambiaron los precios y quiero actualizar ese
+  // presu.» Las líneas que salieron del catálogo vuelven a mirar su producto: precio
+  // y coste de hoy. Las que calculó el motor no son de aquí (se ponen al día con
+  // «Cambiar los datos y recalcular») y las de precio escrito a mano solo si se pide
+  // (`forzar`: ids de línea). Sin `aplicar` solo dice qué pasaría.
+  //   { accion: 'al_dia', presupuesto_id, aplicar, forzar: [id de línea…] }
+  if (b.accion === 'al_dia') {
+    const id = String(b.presupuesto_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Falta el presupuesto.' }, 400);
+    const { data: pre } = await sb.from('presupuestos').select('id, dto_global_pct, cliente_id, visita_id, categoria, datos_motor, motor_version, firmado_at, respuesta_cliente').eq('id', id).maybeSingle();
+    if (!pre) return json({ error: 'Ese presupuesto no existe.' }, 404);
+    if (!(await clienteDeColaborador(sb, yo, pre.cliente_id, pre.visita_id))) return json({ error: SOLO_SUS_CLIENTES }, 403);
+    if (pre.firmado_at || pre.respuesta_cliente === 'aceptado') return json({ error: 'Ese presupuesto ya lo aceptó el cliente: sus precios no se cambian. Guárdalo como presupuesto nuevo y actualiza ese.', codigo: 'aceptado' }, 409);
+    const { data: ls } = await sb.from('presupuesto_lineas')
+      .select('id, producto_ref, descripcion, cantidad, unidad, precio_tarifa, precio_coste, dto_linea_pct, origen, origen_inputs').eq('presupuesto_id', id).order('orden');
+    // deno-lint-ignore no-explicit-any
+    const lineas: any[] = ls || [];
+    const { data: lookupRec } = await sb.from('tablas_lookup').select('clave, entrada, valor').eq('categoria', String(pre.categoria || ''));
+    const refs = [...new Set(lineas.filter((l) => l.origen === 'manual' && l.producto_ref).map((l) => String(l.producto_ref)))];
+    // deno-lint-ignore no-explicit-any
+    const prods: Record<string, any> = {};
+    if (refs.length) {
+      const { data: ps, error: errP } = await sb.from('productos')
+        .select('referencia, nombre, familia, unidad, precio_tarifa, descuento_proveedor, atributos, activo, recargo, aplica_cdc').in('referencia', refs);
+      if (errP) return json({ error: 'No se pudo leer el catálogo: ' + errP.message }, 500);
+      // La misma referencia puede estar en dos tarifas: manda la que sigue activa.
+      // deno-lint-ignore no-explicit-any
+      (ps || []).forEach((p: any) => { const ya = prods[p.referencia]; if (!ya || (ya.activo === false && p.activo !== false)) prods[p.referencia] = p; });
+    }
+    const forzar = new Set((Array.isArray(b.forzar) ? b.forzar : []).map((x: unknown) => String(x)));
+    const interno = yo.rol !== 'colaborador';   // el coste no sale de la casa
+    // deno-lint-ignore no-explicit-any
+    const filas: any[] = [], quedan: any[] = [], cambiadas: any[] = [];
+    let ajenas = 0;
+    for (const l of lineas) {
+      // deno-lint-ignore no-explicit-any
+      const r: any = lineaAlDia(l, prods[String(l.producto_ref || '')] || null, lookupRec || []);
+      if (r.estado === 'ajena') { ajenas += 1; quedan.push(l); continue; }
+      const forzada = r.estado === 'a_mano' && forzar.has(String(l.id));
+      const cambia = r.estado === 'cambia' || forzada;
+      // deno-lint-ignore no-explicit-any
+      let nueva: any = l;
+      if (cambia) {
+        const inc = Number(r.incremento_pct) || 0;
+        const oi = Object.assign({}, r.origen_inputs, inc > 0 ? { incremento: { pct: inc, base: r.despues } } : {});
+        nueva = Object.assign({}, l, { precio_tarifa: inc > 0 ? precioIncrementado(r.despues, inc) : r.despues, precio_coste: r.coste, origen_inputs: oi });
+        cambiadas.push({ id: l.id, producto_ref: String(l.producto_ref), antes: r.antes, fila: { precio_tarifa: nueva.precio_tarifa, precio_coste: nueva.precio_coste, origen_inputs: oi } });
+      }
+      quedan.push(nueva);
+      filas.push(Object.assign({
+        id: l.id, descripcion: l.descripcion, producto_ref: l.producto_ref, cantidad: Number(l.cantidad) || 0, unidad: l.unidad || 'ud',
+        estado: r.estado, cambia, antes: r.estado === 'sin_producto' ? null : r.antes, despues: r.estado === 'sin_producto' ? null : r.despues,
+        // Mismo precio y otro coste: cambia lo que se gana, no lo que ve el cliente.
+        solo_coste: cambia && Math.abs(Number(r.antes) - Number(r.despues)) < 0.005,
+      }, interno && r.estado !== 'sin_producto' ? { coste_antes: r.coste_antes, coste: r.coste } : {}));
+    }
+    const dto = Number(pre.dto_global_pct || 0);
+    const antes = cadenaPrecios(lineas, dto), despues = cadenaPrecios(quedan, dto);
+    const respuesta = Object.assign({
+      ok: true, presupuesto_id: id, lineas: filas, ajenas, cambian: cambiadas.length, dto_global_pct: dto,
+      totales: { antes: antes.total, despues: despues.total },
+    }, interno ? { coste: { antes: totalCoste(lineas).total, despues: totalCoste(quedan).total } } : {});
+    if (b.aplicar !== true || !cambiadas.length) return json(Object.assign(respuesta, { aplicado: false }));
+    for (const c of cambiadas) {
+      const { error: errL } = await sb.from('presupuesto_lineas').update(c.fila).eq('id', c.id);
+      if (errL) return json({ error: 'No se pudo cambiar el precio de una línea: ' + errL.message }, 500);
+    }
+    await sumarGuardado(sb, id, quedan, dto);
+    // Que «Cambiar los datos y recalcular» no devuelva los precios de antes: lo
+    // añadido del catálogo queda apuntado «sin tocar», y así sigue al catálogo.
+    // deno-lint-ignore no-explicit-any
+    const dm: any = pre.datos_motor && typeof pre.datos_motor === 'object' ? pre.datos_motor : null;
+    if (dm && dm.app && typeof dm.app === 'object' && Array.isArray(dm.app.extra)) {
+      let tocado = false;
+      // deno-lint-ignore no-explicit-any
+      const extra = dm.app.extra.map((x: any) => {
+        const p = x && x.producto_ref ? prods[String(x.producto_ref)] : null;
+        if (!p) return x;
+        const escrito = Number(x.precio_tarifa) || 0;
+        const suya = cambiadas.some((c) => c.producto_ref === String(x.producto_ref) && (Math.abs(escrito - Number(c.antes)) < 0.005 || Math.abs(escrito - Number(x.precio_catalogo)) < 0.005));
+        if (!suya) return x;
+        tocado = true;
+        return Object.assign({}, x, { precio_tarifa: Number(p.precio_tarifa), precio_catalogo: Number(p.precio_tarifa) });
+      });
+      if (tocado) await sb.from('presupuestos').update({ datos_motor: Object.assign({}, dm, { app: Object.assign({}, dm.app, { extra }) }) }).eq('id', id);
+    }
+    return json(Object.assign(respuesta, { aplicado: true }));
+  }
+
   // --- volver a sumar uno ya guardado ------------------------------------------
   if (b.recalcular === true) {
     const id = String(b.presupuesto_id || '');
@@ -594,16 +701,7 @@ async function atender(req: Request): Promise<Response> {
       }
     }
     const dto = b.dto_global_pct != null ? Number(b.dto_global_pct) : Number(pre.dto_global_pct || 0);
-    const t = cadenaPrecios(ls || [], dto);
-    const coste = totalCoste(ls || []);
-    // El precio de venta de cada línea se guarda ya con el descuento al pie
-    // repartido, que es como se imprime y como lo hace Teamleader.
-    await Promise.all((ls || []).map((l, i) =>
-      sb.from('presupuesto_lineas').update({ precio_venta: t.lineas[i].total }).eq('id', l.id)));
-    await sb.from('presupuestos').update({
-      total_bruto: t.total_bruto, total_dto_linea: t.total_dto_linea,
-      dto_global_pct: dto, total_venta: t.total, total_coste: coste.total, updated_at: new Date().toISOString(),
-    }).eq('id', id);
+    const { t, coste } = await sumarGuardado(sb, id, ls || [], dto);
     // Las líneas añadidas a mano pasan al catálogo propio (30-10-2026).
     let catalogados = 0;
     try {

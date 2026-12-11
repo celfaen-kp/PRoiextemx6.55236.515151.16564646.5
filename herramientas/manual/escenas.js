@@ -338,6 +338,19 @@
       V.presuVer = { id: 'q2', cargando: false, error: null, facturas: [], datos: Object.assign({}, PRESU_REVISADO, { estado: 'enviado', enviado_cliente_at: iso(3, 10), enviado_cliente_por: 'e5', enviado_correo_at: iso(3, 10), enviado_correo_a: 'familia.gil@correo.es',
         comentario_cliente: 'Nos gusta, pero queremos añadir un split más en el despacho y quitar el del dormitorio pequeño.', comentario_cliente_tipo: 'modificacion', comentario_cliente_at: iso(0, 9) }) };
       window.__scrollTxt = 'El cliente pide cambios'; },
+    // Los precios del catálogo, al día en uno guardado (V36.7): lo que enseña antes de aplicar. Productos y precios inventados.
+    'pres-presu-precios-al-dia': () => { base('u5'); V.view = 'presupuestoVer';
+      const li = (id, n, desc, cant, precio, coste, oi, ref) => ({ id, orden: n, seccion: 'Equipos', producto_ref: ref === undefined ? 'CAT-' + id : ref, descripcion: desc, cantidad: cant, unidad: 'ud', precio_tarifa: precio, precio_venta: precio * cant, precio_coste: coste, dto_linea_pct: 0, iva: 21, origen: 'manual', origen_inputs: oi, confirmada: true });
+      V.presuVer = { id: 'q7', cargando: false, error: null, facturas: [], datos: { id: 'q7', categoria: 'aerotermia', titulo: 'Familia Gil · Emisores de la planta baja', created_at: iso(6, 11), dto_global_pct: 0, total_venta: 4885, total_coste: 3555.2, motor_version: 'libre', visita_id: null, estado: 'generado', incidencias: [], cliente: { id: 'c1', nombre: 'Familia Gil' },
+        lineas: [li('a', 1, 'Emisor mural 900 mm', 2, 1500, 1200, { catalogo: 1500, recargo: 1.25, precio_escrito: null }), li('b', 2, 'Emisor mural 700 mm', 1, 1300, 1040, { catalogo: 1300, recargo: 1.25, precio_escrito: null }),
+          li('c', 3, 'Cabezal termostático 24 V', 3, 45, 38.4, { catalogo: 48, recargo: 1.25, precio_escrito: 45 }), li('d', 4, 'Montaje y puesta en marcha', 1, 450, null, null, null)] } };
+      A.presuEditar();
+      V.presuAlDia = { id: 'q7', cargando: false, error: null, forzar: [], aplicando: false, datos: { ok: true, presupuesto_id: 'q7', aplicado: false, ajenas: 1, cambian: 2, dto_global_pct: 0,
+        lineas: [{ id: 'a', descripcion: 'Emisor mural 900 mm', producto_ref: 'CAT-a', cantidad: 2, unidad: 'ud', estado: 'cambia', cambia: true, antes: 1500, despues: 2000, solo_coste: false, coste_antes: 1200, coste: 1200 },
+          { id: 'b', descripcion: 'Emisor mural 700 mm', producto_ref: 'CAT-b', cantidad: 1, unidad: 'ud', estado: 'cambia', cambia: true, antes: 1300, despues: 1733.33, solo_coste: false, coste_antes: 1040, coste: 1040 },
+          { id: 'c', descripcion: 'Cabezal termostático 24 V', producto_ref: 'CAT-c', cantidad: 3, unidad: 'ud', estado: 'a_mano', cambia: false, antes: 45, despues: 64, solo_coste: false, coste_antes: 38.4, coste: 38.4 }],
+        totales: { antes: 4885, despues: 6318.33 }, coste: { antes: 3555.2, despues: 3555.2 } } };
+      window.__scrollTxt = '¿Han cambiado los precios del catálogo?'; },
     'pres-presu-mover': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); window.__scrollTxt = 'Mover el bloque'; },
     'pres-presu-guardar-nuevo': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); window.__scrollTxt = 'Descuento al pie'; },
     'pres-facturas': () => { base('u5'); V.view = 'facturas'; },
