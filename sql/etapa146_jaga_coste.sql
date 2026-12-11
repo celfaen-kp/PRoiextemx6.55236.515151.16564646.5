@@ -1,0 +1,13 @@
+-- Etapa 146 (Enzo, 11-12-2026): «el PVP estaba bien, el coste era el 40 de eso».
+--
+-- Los 17 productos de la tarifa «Jaga 2026» (etapa 145) se siguen vendiendo al PVP de Jaga, pero el margen
+-- es del 40 %: descuento de proveedor = 40 % (coste = 60 % del PVP) y recargo = 1 ÷ (1 − 0,40) = 1,666667.
+-- Antes eran 20 % y 1,25. Es el margen que indicó Enzo, no un descuento que conste en los presupuestos de
+-- Jaga: siguen con `atributos.dto_supuesto = true`. Un apunte por producto en `precios_cambios`.
+--
+-- Qué pasó: por la tarde Enzo puso «margen 40 %» desde Ajustes → Precios → Márgenes. Esa pestaña cambia el
+-- recargo sobre el coste que haya, y el coste era el 80 % del PVP: la venta se fue a PVP × 1,333. Lo que
+-- quería era lo otro, vender al PVP y que el coste bajara.
+--
+-- Este archivo no lleva precios porque el repositorio es público. El SQL está en
+-- `subir-a-supabase/etapa146_jaga_coste_60.sql` (fuera de git). Aplicado el 11-12-2026.
