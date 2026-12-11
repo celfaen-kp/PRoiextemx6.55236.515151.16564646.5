@@ -1,0 +1,15 @@
+-- Etapa 145 (Enzo, 11-12-2026): «agrégame esto a la base de precios, eso es PVP, y ponle 20 % del margen».
+--
+-- Proveedor nuevo `jaga` (marca Jaga) y tarifa «Jaga 2026» con 17 productos: 7 emisores (Briza 12, Briza 22 y
+-- Vertiga Hybrid, familia `equipo`) y 10 de valvulería y control (familia `accesorio`), sacados de dos
+-- presupuestos de Jaga para una obra (equipos y accesorios), recibidos el 11-12-2026.
+--
+-- Cómo se guardan, igual que las ofertas de proveedor (etapas 135-136): precio de tarifa = PVP de Jaga,
+-- descuento de proveedor = 20 % y recargo = 1 ÷ (1 − 0,20) = 1,25, con `aplica_cdc = false`: se venden al PVP
+-- y el coste es el 80 %. El 20 % es el margen que indicó Enzo, no un descuento que conste en el presupuesto
+-- de Jaga (que deja el descuento «al asesor comercial»): por eso llevan `atributos.dto_supuesto = true`.
+-- En `atributos` van también la emisión en calor y en frío, el consumo y el caudal de cada emisor.
+--
+-- Este archivo no lleva precios porque el repositorio es público. El SQL completo está en
+-- `subir-a-supabase/etapa145_jaga_completo.sql` (fuera de git) y los PDF en el Drive,
+-- «SYSEFEN DATA/07-Tarifas para app». Aplicado el 11-12-2026.
