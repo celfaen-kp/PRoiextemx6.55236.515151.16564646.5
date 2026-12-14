@@ -30,7 +30,7 @@ comprueba('ya no dice «aceptar» en ningún botón', m.html.indexOf('Ver y acep
 comprueba('en texto plano van también los cuatro enlaces', m.texto.indexOf('· Ver el presupuesto: https://firma.sysefen.es/?t=tok123\n') > -1 && m.texto.indexOf('&r=visita') > -1 && m.texto.indexOf('&r=tiempo') > -1 && m.texto.indexOf('&r=no') > -1);
 comprueba('si no hay a quién responder (sale de noreply) no invita a contestar al correo: da el teléfono', m.texto.indexOf('responder a este correo') < 0 && m.texto.indexOf('llámenos al +34 600 000 000') > -1);
 comprueba('si hay a quién responder, sí invita', AV.correo(PV(), 'Marta', true, HOY).texto.indexOf('También puede responder a este correo') > -1 && AV.correo(PV(), 'Marta', true, HOY).texto.indexOf('llámenos') < 0);
-comprueba('la respuesta al correo va a la oficina y, si no está puesta, a quien envió el presupuesto', fnA.indexOf('let responderA = correoOficina;') > 0 && fnA.indexOf("if (!responderA && p.enviado_cliente_por)") > 0 && fnA.indexOf("responderA ? { reply_to: responderA } : {}") > 0 && fnA.indexOf('idioma_cliente, enviado_cliente_por, cliente:clientes_cache') > 0);
+comprueba('la respuesta al correo va al buzón de respuestas (14-12-2026); sin él, a la oficina y, si no está puesta, a quien envió el presupuesto', fnA.indexOf('let responderA = correoRespuestas || correoOficina;') > 0 && fnA.indexOf(".eq('clave', 'correo_respuestas')") > 0 && fnA.indexOf("if (!responderA && p.enviado_cliente_por)") > 0 && fnA.indexOf("responderA ? { reply_to: responderA } : {}") > 0 && fnA.indexOf('idioma_cliente, enviado_cliente_por, cliente:clientes_cache') > 0);
 comprueba('avisa de que pasada la fecha pueden cambiar los precios', m.texto.indexOf('los precios pueden cambiar') > -1);
 
 titulo('sea de lo que sea');

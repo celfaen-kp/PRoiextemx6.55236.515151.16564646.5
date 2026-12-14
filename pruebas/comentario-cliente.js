@@ -111,7 +111,11 @@ comprueba('la función atiende «responder»', fn.indexOf("if (b.accion === 'res
 comprueba('no deja sobre uno ya aceptado', fn.indexOf("if (p.firmado_at || p.respuesta_cliente === 'aceptado') return json({ error: 'Este presupuesto ya está aceptado.', codigo: 'ya_aceptado' }, 409);") > 0);
 comprueba('el rechazo cambia la respuesta; pedir cambios, no', fn.indexOf("if (tipo === 'rechazo') { cambios.respuesta_cliente = 'rechazado';") > 0 && (fn.match(/respuesta_cliente = 'rechazado'/g) || []).length === 1);
 comprueba('queda en la ficha del cliente', fn.indexOf("'El cliente PIDE CAMBIOS en el presupuesto'") > 0 && fn.indexOf("'El cliente RECHAZÓ el presupuesto'") > 0);
-comprueba('avisa a quien se lo mandó y, si no se sabe, a presupuestos y Administración', fn.indexOf("if (p.enviado_cliente_por)") > 0 && fn.indexOf(".in('rol', ['presupuestos', 'admin']).eq('activo', true);\n          para =") > 0);
+// Enzo, 14-12-2026: «si responden el formulario deberían llegar a contacto, no al del usuario
+// con el que se envió». Con buzón de respuestas (ajustes.correo_respuestas) va solo ahí.
+comprueba('avisa al buzón de respuestas si está puesto', fn.indexOf(".eq('clave', 'correo_respuestas').maybeSingle(); if (esEmail(limpio(aj?.valor))) para = [limpio(aj?.valor)];") > 0
+  && fn.indexOf("'correo_respuestas'") < fn.indexOf("if (!para.length && p.enviado_cliente_por)"));
+comprueba('sin buzón, a quien se lo mandó y, si no se sabe, a presupuestos y Administración', fn.indexOf("if (!para.length && p.enviado_cliente_por)") > 0 && fn.indexOf(".in('rol', ['presupuestos', 'admin']).eq('activo', true);\n          para =") > 0);
 comprueba('al reenviárselo, el comentario queda visto', fn.indexOf("cambios.comentario_visto_at = ahora; cambios.comentario_visto_por = yo.id;") > 0);
 comprueba('y la página deja de enseñar los cambios pedidos', fn.indexOf('String(p.enviado_correo_at) > String(p.comentario_cliente_at)') > 0);
 

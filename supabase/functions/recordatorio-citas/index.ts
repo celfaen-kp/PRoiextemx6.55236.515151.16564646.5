@@ -669,6 +669,11 @@ Deno.serve(async (req) => {
   const venceDe = (p: any) => sumaDias(fechaEnZona(new Date(p.enviado_cliente_at)), (Number(p.validez_dias) || 15) + (Number(p.prorroga_dias) || 0));
   let correoOficina = '';
   try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_oficina').maybeSingle(); correoOficina = String(aj?.valor || '').trim(); } catch (_) { /* sin ajuste */ }
+  // Lo que el cliente contesta a un recordatorio va al buzón de respuestas si está puesto
+  // (ajustes.correo_respuestas, sql/etapa147; Enzo, 14-12-2026: «si responden deberían llegar a
+  // contacto, no al del usuario con el que se envió»). Sin él, como antes.
+  let correoRespuestas = '';
+  try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); const v = String(aj?.valor || '').trim(); if (esEmail(v)) correoRespuestas = v; } catch (_) { /* sin ajuste */ }
   // El aviso al cliente (Enzo, 26-11-2026): «quiero que se pregunte si es necesaria una segunda
   // visita para solventar dudas y si sigue considerando seguir adelante con la instalación, sea
   // de lo que sea, y siempre tener en cuenta los idiomas». Va en el idioma en que se le envió el
@@ -756,10 +761,11 @@ Deno.serve(async (req) => {
     // Un correo por presupuesto: cada uno lleva sus preguntas y sus botones, en su idioma.
     for (const p of lista) {
       // Si el cliente contesta al correo en vez de usar los botones (Enzo, 26-11-2026: «si se manda
-      // del noreply, ¿cómo sabemos qué eligieron?»): la respuesta va al correo de la oficina si
-      // está puesto y, si no, a quien le envió el presupuesto, como en el correo de envío. Sin
+      // del noreply, ¿cómo sabemos qué eligieron?»): la respuesta va al buzón de respuestas
+      // (contacto, 14-12-2026); si no está puesto, al correo de la oficina y, si tampoco, a quien
+      // le envió el presupuesto, como en el correo de envío. Sin
       // ninguno de los dos el correo no invita a responder: da el teléfono.
-      let responderA = correoOficina;
+      let responderA = correoRespuestas || correoOficina;
       if (!responderA && p.enviado_cliente_por) {
         try { const { data: quien } = await sb.from('empleados').select('email_avisos, activo').eq('id', p.enviado_cliente_por).maybeSingle(); if (quien && quien.activo !== false && esEmail(quien.email_avisos)) responderA = String(quien.email_avisos).trim(); } catch (_) { /* sin remitente conocido */ }
       }

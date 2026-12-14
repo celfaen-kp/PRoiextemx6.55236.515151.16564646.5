@@ -601,7 +601,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.7'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.8'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -14906,7 +14906,19 @@ function agEstadoCliente(c) {
   // va con los visitados, que es la cola de presupuestar. Manda sobre una cita
   // pendiente vieja que nadie cerró (16-10-2026); solo una cita FUTURA la gana.
   if (c.sin_cita_motivo === SIN_VISITA && !futuras.length) return { k: 'visitado', color: 'var(--tinta)', txt: 'Por presupuestar · sin visita' };
-  const prox = pend.filter((x) => x.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
+  // Una cita cuyo día ya pasó y que nadie cerró (Enzo, 14-12-2026: «una visita cuando ya pase
+  // el día ese cliente pase a Visitados por presupuestar, así no se nos olvida si es que la
+  // visita no se cerró manualmente»). Desde el día siguiente va con los visitados; la cita sigue
+  // «pendiente» en la base, así que aún se puede marcar «no estaba» o anular, y entonces vuelve
+  // a su sitio. Una cita de hoy o posterior la gana: sigue citado.
+  const vivas = pend.filter((x) => x.inicio && agDiaDe(x.inicio) >= hoy).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const caducadas = pend.filter((x) => x.inicio && agDiaDe(x.inicio) < hoy).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  if (caducadas.length && !vivas.length) {
+    const ult = caducadas[caducadas.length - 1];
+    return { k: 'visitado', color: 'var(--tinta)', txt: 'Cita del ' + fechaCorta(ult.inicio) + ' sin cerrar · por presupuestar', cita_sin_cerrar: ult.id || null };
+  }
+  // La próxima es la primera de hoy en adelante: una vieja sin cerrar ya no le pone la fecha.
+  const prox = vivas[0];
   if (prox) return { k: 'citado', color: 'var(--ambar)', txt: 'Citado · ' + (agDiaDe(prox.inicio) === hoy ? 'hoy' : fechaCorta(prox.inicio)) + ' ' + agHora(prox.inicio) };
   // Resuelto sin cita (ya tiene obra, presupuesto hecho fuera, solo consulta…).
   if (c.sin_cita_motivo && !pend.length) return { k: 'sin_cita_ok', color: 'var(--t3)', txt: 'Sin cita · ' + c.sin_cita_motivo };

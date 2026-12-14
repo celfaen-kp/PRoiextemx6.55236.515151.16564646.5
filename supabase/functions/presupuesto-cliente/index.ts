@@ -537,12 +537,17 @@ Deno.serve(async (req) => {
           texto: R[tipo].bitacora + numTxt + ' desde su página (' + tituloCliente(p) + ' · ' + eur(p.total_venta) + '): ' + cita });
       } catch (_) { /* sin bitácora */ }
     }
-    // El aviso: a quien se lo mandó; si no se sabe (salió de Teamleader o «por otro lado»), a
+    // El aviso: al buzón de respuestas si está puesto; si no, a quien se lo mandó; si no se sabe
+    // (salió de Teamleader o «por otro lado»), a
     // presupuestos y Administración, como el de la firma. Con copia a la oficina si está puesta.
     if (RESEND) {
       try {
         let para: string[] = [];
-        if (p.enviado_cliente_por) {
+        // Con buzón de respuestas (ajustes.correo_respuestas, sql/etapa147; Enzo, 14-12-2026:
+        // «si responden el formulario deberían llegar a contacto, no al del usuario con el que
+        // se envió») el aviso va solo ahí. En la app lo sigue viendo todo el mundo en la Agenda.
+        try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); if (esEmail(limpio(aj?.valor))) para = [limpio(aj?.valor)]; } catch (_) { /* sin ajuste */ }
+        if (!para.length && p.enviado_cliente_por) {
           const { data: quien } = await sb.from('empleados').select('email_avisos, activo').eq('id', p.enviado_cliente_por).maybeSingle();
           if (quien && quien.activo !== false && esEmail(quien.email_avisos)) para = [limpio(quien.email_avisos)];
         }

@@ -36,7 +36,21 @@ var hoyT = agHoy() + 'T18:00:00';
 igual('una cita pendiente de HOY ya no lo retiene: visitado', agEstadoCliente({ citas: [{ estado: 'pendiente', inicio: hoyT }], visitas: [], sin_cita_motivo: SIN_VISITA }).k, 'visitado');
 var vis = agEstadoCliente({ citas: [{ estado: 'visitada', inicio: ayer }], visitas: [] });
 comprueba('cita marcada visitada sin ficha = visitado, por presupuestar', vis.k === 'visitado' && /sin ficha/.test(vis.txt));
-igual('cita pasada pendiente sin más sigue en citado', agEstadoCliente({ citas: [{ estado: 'pendiente', inicio: ayer }], visitas: [] }).k, 'citado');
+// Enzo, 14-12-2026: «una visita cuando ya pase el día ese cliente pase a Visitados por
+// presupuestar, así no se nos olvida si es que la visita no se cerró manualmente».
+var caducada = agEstadoCliente({ citas: [{ id: 'ct1', estado: 'pendiente', inicio: ayer }], visitas: [] });
+igual('cita pasada pendiente sin más: pasa a visitados', caducada.k, 'visitado');
+comprueba('y dice que la cita está sin cerrar', /^Cita del .+ sin cerrar · por presupuestar$/.test(caducada.txt));
+igual('y cuál es', caducada.cita_sin_cerrar, 'ct1');
+igual('la cita de HOY aún no ha pasado: citado', agEstadoCliente({ citas: [{ estado: 'pendiente', inicio: hoyT }], visitas: [] }).k, 'citado');
+var conNueva = agEstadoCliente({ citas: [{ estado: 'pendiente', inicio: ayer }, { estado: 'pendiente', inicio: manana }], visitas: [] });
+igual('una vieja sin cerrar y otra cita nueva: citado', conNueva.k, 'citado');
+igual('con la fecha de la nueva, no la de la vieja', conNueva.txt, 'Citado · ' + fechaCorta(manana) + ' ' + agHora(manana));
+igual('una vieja sin cerrar y otra de hoy: citado, hoy', agEstadoCliente({ citas: [{ estado: 'pendiente', inicio: ayer }, { estado: 'pendiente', inicio: hoyT }], visitas: [] }).txt.slice(0, 12), 'Citado · hoy');
+igual('si se marca «no estaba», deja de estar en visitados', agEstadoCliente({ citas: [{ estado: 'no_estaba', inicio: ayer }], visitas: [] }).k, 'sin_cita');
+igual('anulada, tampoco', agEstadoCliente({ citas: [{ estado: 'anulada', inicio: ayer }], visitas: [] }).k, 'sin_cita');
+igual('aplazado sigue mandando sobre la cita sin cerrar', agEstadoCliente({ citas: [{ estado: 'pendiente', inicio: ayer }], visitas: [], aplazado_hasta: dias(20) }).k, 'aplazado');
+igual('en el tablero cae en «Visitados · por presupuestar»', tableroColumnas([{ id: 'z', nombre: 'Zoe', citas: [{ estado: 'pendiente', inicio: ayer }], visitas: [] }]).filter(function (c) { return c.k === 'visitado'; })[0].clientes.length, 1);
 igual('visitado manda sobre una cita posterior', agEstadoCliente({ citas: [{ estado: 'pendiente', inicio: new Date(Date.now() + 86400000).toISOString() }], visitas: [{ id: 'v', estado: 'completada' }] }).k, 'visitado');
 comprueba('las tarjetas del tablero se pueden arrastrar y tienen «⋯»', (function () { V.agenda.clientes = [{ id: 'a', nombre: 'Ana', citas: [], visitas: [] }]; V.agenda.buscar = ''; var h = tableroHTML(); return h.indexOf('draggable="true"') >= 0 && h.indexOf('data-a="tbMoverAbrir"') >= 0 && h.indexOf('data-col="sin_cita"') >= 0; })());
 
