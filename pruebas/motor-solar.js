@@ -541,6 +541,15 @@ igual('sin backup, el Smart Dongle y ni SmartGuard ni cable', extrasSoloBateria(
   'FV-HUAWEI-SMART-DONGLE-WLAN-FE-SUPPORTING-WLAN-HOTSPOT | SY-MANO-DE-OBRA-Y-MATERIAL-BATE-A8C5 | SY-LEGALIZACION-8837');
 comprueba('los módulos del 894: 10 kWh con la LUNA2000-5-S1 son 2 y una base', modBase({ atributos: { capacidad_kwh: 5, base_ref: 'FV-HUAWEI-LUNA2000-S1-BASE-Y-MODULO-DE-CONTROL', modulos_por_base: 3 } }, 10) === '2+1');
 comprueba('todo lo añadido es una unidad y va marcado como del motor', extrasSoloBateria(dHua).every(function (x) { return x.cantidad === 1 && x._auto === 'solo_bateria'; }));
+// Backup con Huawei en una instalación completa (Enzo, 17-12-2026): el SmartGuard del suministro, con su cable.
+var bkH = function (extra, tri) { var d = { baterias: 'si', baterias_kwh: 10, inversor_marca: 'huawei', bateria_marca: 'huawei', backup: true, suministro: 'monofasico' }; for (var k in extra) d[k] = extra[k]; return extrasBackupHuawei(d, tri).map(function (x) { return x.producto_ref; }).join(' | '); };
+igual('instalación completa Huawei con backup, monofásica: cable y SmartGuard 63A-S0', bkH({}), 'FV-HUAWEI-ACCESORIO-SMARTGUARD-CABLE-DE-COMUNICACION | FV-HUAWEI-SMARTGUARD-63A-S0');
+igual('trifásica: el 63A-T0', bkH({ suministro: 'trifasico' }), 'FV-HUAWEI-ACCESORIO-SMARTGUARD-CABLE-DE-COMUNICACION | FV-HUAWEI-SMARTGUARD-63A-T0');
+igual('ficha en monofásico que el presupuestador pasa a trifásico: el 63A-T0', bkH({}, true), 'FV-HUAWEI-ACCESORIO-SMARTGUARD-CABLE-DE-COMUNICACION | FV-HUAWEI-SMARTGUARD-63A-T0');
+igual('sin backup, nada', bkH({ backup: false }), '');
+igual('sin batería, nada aunque diga backup', bkH({ baterias: 'no', baterias_kwh: 0 }), '');
+igual('con otra marca (Fronius y BYD), nada: su backup sale de las reglas', bkH({ inversor_marca: 'fronius', bateria_marca: 'byd' }), '');
+comprueba('una unidad de cada, en «Almacenamiento» y marcadas como del motor', extrasBackupHuawei({ baterias: 'si', bateria_marca: 'huawei', backup: true }).every(function (x) { return x.cantidad === 1 && x.seccion === 'Almacenamiento' && x._auto === 'huawei_backup'; }));
 var sSin = presupuestarSoloBateria(SOLO({ bateria_marca: 'byd' }), config);
 comprueba('sin kWh avisa y pone la capacidad por defecto', sSin.lineas.length > 0 && sSin.incidencias.some(function (i) { return i.campo === 'baterias_kwh'; }));
 comprueba('WECO con backup: avisa de que el backup no entra solo', presupuestarSoloBateria(SOLO({ inversor_marca: 'deye', bateria_marca: 'weco', baterias_kwh: 10, backup: true, bateria_ref: 'X' }), config).incidencias.some(function (i) { return i.campo === 'backup'; }));

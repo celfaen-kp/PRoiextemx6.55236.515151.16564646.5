@@ -42,7 +42,7 @@ import { cadenaPrecios, totalCoste, incrementoValido, precioIncrementado, ordena
 // El cálculo híbrido de fotovoltaica (v2 de Ramón + capítulos) vive en
 // hibrido.js, compartido con las pruebas y los informes.
 import { esAislada, presupuestarAislada, extrasAislada, ordenarAislada, tituloAislada } from './aislada.js';
-import { presupuestarFV, bateriaDeCatalogo, presupuestarAmpliacion, extrasAmpliacion, esSoloBateria, esSoloPaneles, panelesAmpliacion } from './hibrido.js';
+import { presupuestarFV, bateriaDeCatalogo, presupuestarAmpliacion, extrasAmpliacion, extrasBackupHuawei, esSoloBateria, esSoloPaneles, panelesAmpliacion } from './hibrido.js';
 import { conInversoresDelCatalogo, calcularFV } from './fv.js';
 import { leerRutaFV, ponerRutaFV, listaModeloFV, valorDesdeCosteUd, productoPara, conceptoPara, planMargen, categoriaDeTarifa } from './precios.js';
 import { opcionesAero, sustituirEquiposAero, esInercia, esAcumuladorAcs } from './aero.js';
@@ -1023,6 +1023,18 @@ async function atender(req: Request): Promise<Response> {
     const bb = bateriaDeCatalogo(pb, datos.baterias_kwh);
     if (bb.base_ref && bb.bases > 0) extrasBrutos.push({ producto_ref: bb.base_ref, cantidad: bb.bases, _auto: 'bateria_base' });
   }
+  // Backup con Huawei en una instalación completa (Enzo, 17-12-2026): el SmartGuard del
+  // suministro (63A-S0 monofásico, 63A-T0 trifásico) con su cable, detrás de la batería.
+  // En solo batería ya entraba (extrasSoloBateria). Si el presupuestador ha pasado la
+  // instalación a trifásico, el trifásico.
+  if (modeloFV && datos && !libre && !ampliacion && !aislada) {
+    // deno-lint-ignore no-explicit-any
+    const bk: any[] = extrasBackupHuawei(datos, !!(res.fv2 && res.fv2.sumi_cambiado));
+    bk.forEach((x) => extrasBrutos.push(x));
+    if (bk.length) res.incidencias.push({ nivel: 'aviso', codigo: 'huawei_backup', campo: 'backup',
+      mensaje: 'Huawei con backup: entra el SmartGuard ' + (/T0$/.test(String(bk[bk.length - 1].producto_ref)) ? '63A-T0 (trifásico)' : '63A-S0 (monofásico)')
+        + ' con su cable de comunicación. Comprueba que el inversor es de las series que admite ese SmartGuard. Huawei lo describe con la medición integrada: mira si el Smart Power Sensor de la instalación sigue haciendo falta.' });
+  }
   // Solo batería: detrás de la batería, sus accesorios (Huawei), la instalación y la legalización.
   // Solo paneles: el pequeño material de conexión, uno por panel.
   // deno-lint-ignore no-explicit-any
@@ -1043,11 +1055,15 @@ async function atender(req: Request): Promise<Response> {
   // que no esté en el catálogo (o esté inactivo) no entra a cero: se avisa.
   // deno-lint-ignore no-explicit-any
   let extrasOrden: any[] = extrasBrutos;
-  const AUTO_CATALOGO = ['solo_bateria', 'solo_paneles', 'aislada'];
-  if (ampliacion || aislada) {
+  const AUTO_CATALOGO = ['solo_bateria', 'solo_paneles', 'aislada', 'huawei_backup'];
+  // El backup de Huawei en una instalación completa (17-12-2026): si falta en el catálogo se
+  // avisa igual, pero sin cambiar de sitio lo demás.
+  const hayBackupHuawei = extrasBrutos.some((l) => l._auto === 'huawei_backup');
+  if (ampliacion || aislada || hayBackupHuawei) {
     const faltan = extrasBrutos.filter((l) => AUTO_CATALOGO.includes(l._auto) && !(productosExtra[String(l.producto_ref)] && productosExtra[String(l.producto_ref)].activo !== false));
-    faltan.forEach((l) => res.incidencias.push({ nivel: 'error', codigo: l._auto + '_sin_producto', mensaje: (l._auto === 'aislada' ? 'Aislada' : l._auto === 'solo_paneles' ? 'Añadir paneles' : 'Solo batería') + ': «' + String(l.producto_ref) + '» no está en el catálogo (o está inactivo) y no se ha incluido. Añádelo a mano.', campo: null }));
-    extrasOrden = extrasBrutos.filter((l) => l._auto && !faltan.includes(l)).concat(extrasBrutos.filter((l) => !l._auto));
+    faltan.forEach((l) => res.incidencias.push({ nivel: 'error', codigo: l._auto + '_sin_producto', mensaje: (l._auto === 'aislada' ? 'Aislada' : l._auto === 'solo_paneles' ? 'Añadir paneles' : l._auto === 'huawei_backup' ? 'Backup de Huawei' : 'Solo batería') + ': «' + String(l.producto_ref) + '» no está en el catálogo (o está inactivo) y no se ha incluido. Añádelo a mano.', campo: null }));
+    extrasOrden = ampliacion || aislada ? extrasBrutos.filter((l) => l._auto && !faltan.includes(l)).concat(extrasBrutos.filter((l) => !l._auto))
+      : extrasBrutos.filter((l) => !faltan.includes(l));
   }
   const extra = extrasOrden.map((l) => {
     const prod = productosExtra[String(l.producto_ref || '')] || null;

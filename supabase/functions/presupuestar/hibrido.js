@@ -297,6 +297,26 @@ export function extrasSoloBateria(datos) {
   return out;
 }
 
+/**
+ * Backup con Huawei en una instalación COMPLETA (Enzo, 17-12-2026: «Huawei SmartGuard
+ * 63A-S0 (monofásica), esto cuando ponga backup para baterías Luna, y el mismo que
+ * termina en T0 es de trifásica»). Hasta ahora solo entraba en «solo batería»; en la
+ * completa había que añadirlo del catálogo. Entra con su cable de comunicación, que
+ * Huawei vende como pieza aparte (lo mismo que en solo batería, arriba).
+ * `trifasico`: true si el presupuestador ha pasado la instalación a trifásico aunque la
+ * ficha diga monofásico. Devuelve [{ producto_ref, cantidad, seccion, _auto }] o [].
+ */
+export function extrasBackupHuawei(datos, trifasico) {
+  const d = datos || {};
+  const conBateria = String(d.baterias || '') === 'si' || Number(d.baterias_kwh) > 0;
+  const huawei = String(d.bateria_marca || '').toLowerCase() === 'huawei'
+    || (String(d.inversor_marca || '').toLowerCase() === 'huawei' && !String(d.bateria_marca || '').trim());
+  if (!conBateria || !huawei || !siHib(d.backup)) return [];
+  const tri = trifasico === true || /^trif/i.test(String(d.suministro || ''));
+  const pon = (ref) => ({ producto_ref: ref, cantidad: 1, seccion: SEC_BATERIA, _auto: 'huawei_backup' });
+  return [pon(SOLO_BATERIA.huawei_cable), pon(tri ? SOLO_BATERIA.huawei_backup_tri : SOLO_BATERIA.huawei_backup_mono)];
+}
+
 // =============================================================================
 // SOLO PANELES (Enzo, 26-11-2026): «hacer un presupuesto para solo agregar
 // paneles, donde preguntaría el tipo de lugar para saber si va en teja o con

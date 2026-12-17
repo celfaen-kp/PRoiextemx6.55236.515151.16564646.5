@@ -109,7 +109,7 @@ setTimeout(function () {
   hs = vPresuNuevo();
   comprueba('solo batería: fuera paneles, consumo y montaje', V.suelto.solo_bateria === true && hs.indexOf('data-k="paneles"') < 0 && hs.indexOf('data-k="consumo"') < 0 && hs.indexOf('Cubierta') < 0 && hs.indexOf('data-k="por_fila"') < 0);
   comprueba('quedan el inversor que tiene, el suministro, la batería y el backup', hs.indexOf('Inversor que ya tiene') > -1 && hs.indexOf('Trifásico') > -1 && hs.indexOf('data-k="bateria"') > -1 && hs.indexOf('Huawei LUNA2000') > -1 && hs.indexOf('Con backup') > -1);
-  comprueba('y dice lo que entra además', hs.indexOf('Instalación batería y pequeño material') > -1 && hs.indexOf('Legalización') > -1);
+  comprueba('y dice lo que entra además', hs.indexOf('Mano de obra y material baterías') > -1 && hs.indexOf('Legalización') > -1);
   V.suelto.bateria = '10'; A.presuSueltoChip('backup', '1');
   comprueba('con backup y Huawei: el SmartGuard', vPresuNuevo().indexOf('SmartGuard') > -1);
   ds = datosDelSuelto(V.suelto);

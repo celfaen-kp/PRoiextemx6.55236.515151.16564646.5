@@ -601,7 +601,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.9'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.0'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -12955,7 +12955,7 @@ function camposSolarHTML(f) {
       <div class="wrap">${chip('backup_modo', 'automatico', 'Automático (full backup)')}${chip('backup_modo', 'manual', 'Manual (conmutador)')}</div>
       <div class="tiny" style="margin-top:8px">${(f.bateria_marca || (marcas[0] || [''])[0]) === 'tesla' ? 'Con Tesla es siempre automático: Backup Gateway 2.'
         : f.inversor === 'enphase' ? 'Con Enphase es siempre automático: IQ System Controller.'
-        : f.inversor === 'huawei' ? 'Con Huawei el backup es el SmartGuard: no entra solo, añádelo del catálogo al calcular.'
+        : f.inversor === 'huawei' ? 'Con Huawei entra el SmartGuard con su cable: 63A-S0 en monofásico, 63A-T0 en trifásico.'
         : f.inversor === 'deye' ? 'Con Deye el backup no entra solo: añádelo del catálogo si hace falta.'
         : f.backup_modo === 'manual' ? 'Con Fronius: PV Point, se conmuta a mano y alimenta las cargas críticas.' : 'Con Fronius: Backup Switch, la casa entera conmuta sola.'}</div>` : ''}
 
