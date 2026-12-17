@@ -548,7 +548,12 @@ html[data-tema="oscuro"] .card.elegida,html[data-tema="oscuro"] .card.ultimo,htm
 /* La casita de la obra (V31.3, 3-11-2026): la furgoneta lleva el material del
    almacén a la casa según el avance de las fases; al 100 % se enciende y, con la
    obra finalizada, se queda de noche. Solo se mueve cuando cambia el avance. */
-.eo{display:block;width:100%;height:auto;border-radius:10px;background:#e8eef3;transition:background .8s}
+.eo{display:block;width:100%;height:auto;max-height:104px;border-radius:10px;background:#e8eef3;transition:background .8s}
+/* Más pequeña y discreta (Enzo, 17-12-2026: «más sutil, que no ocupe media pantalla»): la escena
+   tiene tope de alto, así en una pantalla ancha no crece con ella; lo que sobra a los lados es
+   carretera. En la tarjeta de la lista, más baja todavía. */
+.eo.eo-mini{max-height:54px}
+.eo-pie{font:500 11px/1.3 var(--sans);color:var(--t2);text-align:center;margin-top:5px}
 .eo.eo-noche{background:#2a3647}
 .eo-mini .eo-sol,.eo-mini .eo-luna,.eo-mini .eo-estrella{display:none}
 .eo-carga{transition:transform .9s cubic-bezier(.4,0,.2,1)}
@@ -601,7 +606,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.0'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.1'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -3073,7 +3078,8 @@ const ESCENA_PUESTO = {
 const ESCENA_TEXTOS = { FV: 'Paneles de camino', AE: 'Bomba de calor de camino', AC: 'Equipo de aire de camino', BAT: 'Baterías de camino', CC: 'Cargador de camino', EL: 'Material de camino' };
 const escenaMemo = {};
 const escenaCat = (o) => (o.categorias || []).find((k) => ESCENA_CARGAS[k]) || 'EL';
-// grande: la ficha (con cielo y texto). Si no, la tira de la tarjeta.
+// grande: la ficha (con cielo, y el texto debajo en letra pequeña). Si no, la tira de la tarjeta.
+// Las dos con tope de alto (.eo): en una pantalla ancha no crecen con ella.
 function escenaObraHTML(o, grande) {
   const a = avanceObra(o.id);
   if (!a) return '';
@@ -3091,13 +3097,13 @@ function escenaObraHTML(o, grande) {
   const texto = noche ? 'Obra finalizada: la casa ya funciona' : fin ? 'Instalado: la casa se enciende' : pct === 0 ? 'Material preparado en el almacén' : ESCENA_TEXTOS[cat] + ' · ' + pct + ' %';
   // La tira de la tarjeta (ajuste dentro de la 31.3): la mitad de alto que antes, sin cielo, y la
   // escena más pequeña en el centro (el suelo y la carretera se alargan a los lados).
-  return `<svg class="eo${grande ? '' : ' eo-mini'}${onYa ? ' eo-on' : ''}${noche ? ' eo-noche' : ''}" viewBox="${grande ? '0 0 640 220' : '-160 62 960 124'}" role="img" aria-label="${esc(texto)}" data-eo-on="${fin ? 1 : 0}">
+  return `<svg class="eo${grande ? '' : ' eo-mini'}${onYa ? ' eo-on' : ''}${noche ? ' eo-noche' : ''}" viewBox="${grande ? '0 4 640 184' : '-160 62 960 124'}" role="img" aria-label="${esc(texto)}" data-eo-on="${fin ? 1 : 0}">
     <defs><radialGradient id="eoHalo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f2c14e" stop-opacity=".55"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient></defs>
     <g class="eo-sol"><circle cx="560" cy="48" r="18" fill="#f2c14e"/><g class="eo-rayo" stroke="#f2c14e" stroke-width="3" stroke-linecap="round"><line x1="560" y1="18" x2="560" y2="10"/><line x1="560" y1="78" x2="560" y2="86"/><line x1="530" y1="48" x2="522" y2="48"/><line x1="590" y1="48" x2="598" y2="48"/><line x1="539" y1="27" x2="533" y2="21"/><line x1="581" y1="69" x2="587" y2="75"/><line x1="539" y1="69" x2="533" y2="75"/><line x1="581" y1="27" x2="587" y2="21"/></g></g>
     <g class="eo-luna"><circle cx="560" cy="48" r="16" fill="#e9e4cf"/><circle cx="567" cy="42" r="14" fill="#2a3647"/></g>
     <g class="eo-estrella" fill="#fff"><circle cx="90" cy="30" r="1.6"/><circle cx="180" cy="52" r="1.2"/><circle cx="300" cy="24" r="1.6"/><circle cx="420" cy="60" r="1.2"/><circle cx="480" cy="22" r="1.4"/><circle cx="250" cy="70" r="1"/></g>
-    <rect x="-200" y="150" width="1040" height="70" fill="#d9d6c8"/><rect x="-200" y="158" width="1040" height="26" fill="#5f6366"/>
-    <line x1="-200" y1="171" x2="840" y2="171" stroke="#f1efe6" stroke-width="2" stroke-dasharray="14 12"/>
+    <rect x="-3000" y="150" width="6640" height="70" fill="#d9d6c8"/><rect x="-3000" y="158" width="6640" height="26" fill="#5f6366"/>
+    <line x1="-3000" y1="171" x2="3640" y2="171" stroke="#f1efe6" stroke-width="2" stroke-dasharray="14 12"/>
     <rect x="24" y="96" width="96" height="62" fill="#8f8a7b"/><polygon points="18,98 72,70 126,98" fill="#6e695c"/><rect x="58" y="120" width="30" height="38" fill="#4d4a42"/>
     <text x="72" y="112" text-anchor="middle" font-family="Barlow, sans-serif" font-size="11" font-weight="600" fill="#f1efe6">ALMACÉN</text>
     <circle class="eo-halo" cx="548" cy="118" r="80" fill="url(#eoHalo)"/>
@@ -3111,8 +3117,7 @@ function escenaObraHTML(o, grande) {
       <circle class="eo-rueda" cx="14" cy="160" r="6" fill="#14170f"/><circle class="eo-rueda" cx="60" cy="160" r="6" fill="#14170f"/>
       <text x="29" y="150" text-anchor="middle" font-family="Barlow, sans-serif" font-size="8" font-weight="600" fill="#f1efe6">SYSEFEN</text>
     </g>
-    ${grande ? `<text x="320" y="206" text-anchor="middle" font-family="Barlow, sans-serif" font-size="13" font-weight="500" fill="#14170f">${esc(texto)}</text>` : ''}
-  </svg>`;
+  </svg>${grande ? `<div class="eo-pie">${esc(texto)}</div>` : ''}`;
 }
 // Tras pintar: la furgoneta que cambió de sitio se mueve (y ruedan las ruedas),
 // y la casa que acaba de llegar al 100 % se enciende con su fundido.
