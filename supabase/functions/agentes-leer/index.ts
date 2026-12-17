@@ -17,6 +17,9 @@
 //   que = "partes"                   desde, hasta, limite
 //   que = "costes-obra"              obra_id
 //   que = "fases-plantillas"         (sin parámetros; sql/etapa117)
+//   que = "citas"                    desde, hasta, creadas_desde, estado, limite
+//                                    (sql/etapa149; por el día de la cita, de hoy
+//                                    a 60 días si no se dice)
 //
 // SECRETO (Supabase → Edge Functions → Secrets):
 //   AGENTES_LEER_CLAVE   la clave de lectura de los agentes. Solo abre esta
@@ -33,10 +36,11 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
-const QUE = ['leads-pendientes', 'visitas-sin-presupuesto', 'presupuestos', 'obras-estado', 'partes', 'costes-obra', 'fases-plantillas'];
+const QUE = ['leads-pendientes', 'visitas-sin-presupuesto', 'presupuestos', 'obras-estado', 'partes', 'costes-obra', 'fases-plantillas', 'citas'];
 const ESTADOS: Record<string, string[]> = {
   presupuestos: ['generado', 'revisar', 'aprobado', 'enviado'],
   'obras-estado': ['planificada', 'en_curso', 'finalizada', 'cerrada'],
+  citas: ['pendiente', 'visitada', 'no_estaba', 'anulada'],
 };
 const RESPUESTAS = ['pendiente', 'aceptado', 'rechazado', 'caducado'];
 const ES_FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,9 +83,10 @@ Deno.serve(async (req) => {
   if (!QUE.includes(que)) return mal('No sé leer eso. Valen: ' + QUE.join(', ') + '.', 'que');
 
   const p: Record<string, unknown> = {};
-  for (const k of ['desde', 'hasta']) {
+  for (const k of ['desde', 'hasta', 'creadas_desde']) {
     if (b[k] == null || b[k] === '') continue;
     if (!ES_FECHA.test(String(b[k])) || Number.isNaN(Date.parse(String(b[k])))) return mal(k + ' tiene que ser una fecha AAAA-MM-DD.', k);
+    if (k === 'creadas_desde' && que !== 'citas') return mal('Solo las citas se filtran por creadas_desde.', k);
     p[k] = String(b[k]);
   }
   for (const k of ['limite', 'dias_min']) {
@@ -114,14 +119,17 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
   // Las plantillas de fases no son de ningún cliente ni llevan filtros: van por su propia función.
+  // Las citas (sql/etapa149), igual: su propia función, para no rehacer la grande.
   const { data, error } = que === 'fases-plantillas'
     ? await sb.rpc('agentes_fases_plantillas')
-    : await sb.rpc('agentes_leer', { p_que: que, p });
+    : que === 'citas'
+      ? await sb.rpc('agentes_citas', { p })
+      : await sb.rpc('agentes_leer', { p_que: que, p });
   if (error) {
     // P0001 es un «raise exception» nuestro (obra que no existe, rango demasiado largo): culpa del dato.
     if (error.code === 'P0001') return json({ ok: false, error: error.message }, 400);
-    const falta = /agentes_leer|agentes_fases_plantillas|schema cache|PGRST202/i.test(error.message);
-    return json({ ok: false, error: falta ? 'Falta preparar la base: sql/etapa115_agentes_leer.sql y sql/etapa117_agentes_fases_plantillas.sql.' : 'No se pudo leer: ' + error.message }, 500);
+    const falta = /agentes_leer|agentes_fases_plantillas|agentes_citas|schema cache|PGRST202/i.test(error.message);
+    return json({ ok: false, error: falta ? 'Falta preparar la base: sql/etapa115_agentes_leer.sql, sql/etapa117_agentes_fases_plantillas.sql y sql/etapa149_reserva_visita.sql.' : 'No se pudo leer: ' + error.message }, 500);
   }
   return json(data);
 });

@@ -75,6 +75,25 @@ if ruta.exists():
         + ' candidatos: esCandidatos, entrada: esEntrada, pvgisClave: esPvgisClave, pvgisUrl: esPvgisUrl, pvgisLeer: esPvgisLeer, produccion: esProduccion };\n})();\n')
     (FUERA / 'estudio-servidor.ts').write_text(ruta.read_text())
 
+# La reserva de visita por enlace (funciones reserva-visita y crear-enlace-reserva,
+# sql/etapa149): el cálculo de huecos y lo que se revisa de lo que llega.
+ruta = BASE / 'supabase' / 'functions' / 'reserva-visita' / 'index.ts'
+if ruta.exists():
+    m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
+    (FUERA / 'reserva-visita.js').write_text('var RESERVA = (function () {\n' + (m.group(1) if m else '')
+        + '\nreturn { DEFECTO: RES_DEFECTO, config: resConfig, minutos: resMinutos, hhmm: resHHMM, desfase: resDesfaseMin, instante: resInstante,'
+        + ' diaDe: resDiaDe, minDe: resMinDe, huecos: resHuecos, categorias: resCategorias, nombrePila: resNombrePila, entrada: resEntrada, nota: resNota, bitacora: resBitacora };\n})();\n')
+    (FUERA / 'reserva-visita.ts').write_text(ruta.read_text())
+ruta = BASE / 'supabase' / 'functions' / 'crear-enlace-reserva' / 'index.ts'
+if ruta.exists():
+    m = re.search(r"// --- PURO: inicio.*?\n(.*?)// --- PURO: fin", ruta.read_text(), re.S)
+    (FUERA / 'crear-enlace-reserva.js').write_text('var ENLACE = (function () {\n' + (m.group(1) if m else '')
+        + '\nreturn { preparar: enlPreparar, base: enlBase, url: enlUrl };\n})();\n')
+    (FUERA / 'crear-enlace-reserva.ts').write_text(ruta.read_text())
+for origen, destino in [('supabase/functions/agentes-leer/index.ts', 'agentes-leer.ts'), ('sql/etapa149_reserva_visita.sql', 'etapa149.sql'), ('sitio-firma/reservar/index.html', 'reservar.html')]:
+    if (BASE / origen).exists():
+        (FUERA / destino).write_text((BASE / origen).read_text())
+
 print('preparado en', FUERA)
 
 # La parte de `crear-lead` que revisa lo que mandan los agentes (JavaScript

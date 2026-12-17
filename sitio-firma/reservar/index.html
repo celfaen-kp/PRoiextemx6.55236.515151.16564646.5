@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reservar visita · Sysefen</title>
+<link rel="icon" href="../logo-email.png">
+<style>
+body{margin:0;background:#f5f4ef;font-family:Arial,Helvetica,sans-serif;color:#14170f}
+.w{max-width:620px;margin:0 auto;padding:22px 14px 60px}
+.c{background:#fff;border-radius:18px;padding:22px 20px;margin-bottom:16px;box-shadow:0 2px 8px rgba(20,23,15,.06)}
+h1{font-size:24px;margin:16px 0 6px}h2{font-size:13px;margin:22px 0 10px;color:#555;text-transform:uppercase;letter-spacing:.06em}
+p{font-size:15px;line-height:1.5;margin:8px 0}.sub{color:#666;font-size:14px}
+.dias{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.horas{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid #d9d8d2;background:#fff;border-radius:12px;padding:10px 6px;font-family:inherit;font-size:15px;color:#14170f;cursor:pointer;text-align:center;line-height:1.25}
+.chip small{display:block;font-size:12px;color:#666;text-transform:capitalize}
+.chip b{display:block;font-size:15px}
+.horas .chip{min-width:74px;padding:11px 10px;font-weight:600}
+.chip.on{background:#206028;border-color:#206028;color:#fff}.chip.on small{color:#dfeee1}
+.chip:focus-visible,.btn:focus-visible,.inp:focus-visible{outline:3px solid #9cc7a2;outline-offset:2px}
+.parte{font-size:12px;color:#777;margin:12px 0 6px}
+label{display:block;font-size:14px;color:#444;margin-top:14px}
+.inp{width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid #d9d8d2;border-radius:12px;font-size:16px;margin-top:6px;font-family:inherit;color:#14170f;background:#fff}
+textarea.inp{min-height:90px;resize:vertical;line-height:1.45}
+.btn{display:block;width:100%;padding:16px;border:0;border-radius:14px;background:#206028;color:#fff;font-size:17px;font-weight:600;margin-top:18px;cursor:pointer;font-family:inherit}
+.btn[disabled]{opacity:.5;cursor:default}
+.res{margin-top:18px;padding:12px 14px;background:#f5f4ef;border-radius:12px;font-size:15px;font-weight:600}
+.res span{display:block;font-weight:400;font-size:12px;color:#666;margin-top:3px}
+.ok{background:#eaf3ec;border:1.5px solid #206028;border-radius:14px;padding:16px;font-size:15px;line-height:1.5;margin-top:14px}
+.ok .cu{font-size:19px;font-weight:700;margin:4px 0}.ok .cu::first-letter{text-transform:uppercase}
+.nota{background:#f8efdc;border:1.5px solid #c98a24;border-radius:14px;padding:16px;font-size:15px;line-height:1.5;margin-top:14px}
+.err{color:#a8402a;font-size:14px;margin-top:10px;min-height:1em}
+.tel{font-weight:700;color:#164a1d;white-space:nowrap}
+small.cond{display:block;margin-top:14px;color:#666;font-size:12px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="w"><div class="c"><img src="../logo-email.png" alt="Sysefen" style="height:40px"><div id="app"><p class="sub" style="margin-top:16px">Cargando…</p></div></div></div>
+<script>
+(function () {
+  var FUNC = 'https://pcftuxqgzeacladtmaqx.supabase.co/functions/v1/reserva-visita';
+  var t = new URLSearchParams(location.search).get('t') || '';
+  var app = document.getElementById('app');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  // La página, en el idioma del enlace (es, ca, en, de). Si no se sabe, español.
+  var LOC = { es: 'es-ES', ca: 'ca-ES', en: 'en-GB', de: 'de-DE' };
+  var TXT = {
+    es: { pest: 'Reservar visita', titulo: 'Reserve su visita técnica', hola: 'Hola, {n}:', hola0: 'Hola:',
+      intro: 'Elija el día y la hora que mejor le vayan. La visita técnica es gratuita y dura alrededor de {d}.',
+      p1: '1 · Elija el día', p2: '2 · Elija la hora', p3: '3 · ¿Dónde es la visita?', man: 'Mañana', tar: 'Tarde', zona: 'Hora de Mallorca',
+      dir: 'Dirección de la visita', pob: 'Población', tel: 'Teléfono de contacto para ese día (opcional)', nota: '¿Algo que debamos saber? (opcional)',
+      nota_ph: 'Por ejemplo: cómo llegar o por quién preguntar', btn: 'Confirmar la visita', enviando: 'Reservando…',
+      resumen: '{dia}, a las {hora}', ok_tit: 'Visita reservada', ya_tit: 'Ya tiene una visita reservada',
+      correo: 'Le hemos enviado un correo de confirmación.', cambiar: 'Si necesita cambiarla o anularla, llámenos al',
+      sin_huecos: 'Ahora mismo no quedan horas libres para reservar desde aquí. Llámenos y la concertamos:',
+      caducado: 'Este enlace ha caducado. Llámenos y concertamos la visita:', usado: 'Este enlace ya se utilizó para una visita anterior. Si quiere otra, llámenos:',
+      novalido: 'Este enlace no es válido. Compruebe que lo ha abierto entero o llámenos:', ocupado: 'Esa hora se acaba de ocupar. Elija otra, por favor.',
+      e_dir: 'Escriba la dirección de la visita.', e_pob: 'Escriba la población.', e_tel: 'Revise el teléfono: tiene que tener al menos nueve cifras.',
+      e_red: 'No se ha podido conectar. Inténtelo de nuevo.', e_gen: 'No se ha podido reservar. Inténtelo de nuevo o llámenos.',
+      priv: 'Usaremos estos datos solo para organizar la visita.', hora1: '1 hora', min: '{m} minutos' },
+    ca: { pest: 'Reservar visita', titulo: 'Reservi la seva visita tècnica', hola: 'Hola, {n}:', hola0: 'Hola:',
+      intro: 'Triï el dia i l’hora que li vagin millor. La visita tècnica és gratuïta i dura aproximadament {d}.',
+      p1: '1 · Triï el dia', p2: '2 · Triï l’hora', p3: '3 · On és la visita?', man: 'Matí', tar: 'Horabaixa', zona: 'Hora de Mallorca',
+      dir: 'Adreça de la visita', pob: 'Població', tel: 'Telèfon de contacte per a aquell dia (opcional)', nota: 'Hi ha res que hàgim de saber? (opcional)',
+      nota_ph: 'Per exemple: com arribar-hi o per qui demanar', btn: 'Confirmar la visita', enviando: 'Reservant…',
+      resumen: '{dia}, a les {hora}', ok_tit: 'Visita reservada', ya_tit: 'Ja té una visita reservada',
+      correo: 'Li hem enviat un correu de confirmació.', cambiar: 'Si necessita canviar-la o anul·lar-la, telefoni’ns al',
+      sin_huecos: 'Ara mateix no queden hores lliures per reservar des d’aquí. Telefoni’ns i la concertam:',
+      caducado: 'Aquest enllaç ha caducat. Telefoni’ns i concertam la visita:', usado: 'Aquest enllaç ja es va fer servir per a una visita anterior. Si en vol una altra, telefoni’ns:',
+      novalido: 'Aquest enllaç no és vàlid. Comprovi que l’ha obert sencer o telefoni’ns:', ocupado: 'Aquesta hora s’acaba d’ocupar. Triï’n una altra, per favor.',
+      e_dir: 'Escrigui l’adreça de la visita.', e_pob: 'Escrigui la població.', e_tel: 'Revisi el telèfon: ha de tenir almenys nou xifres.',
+      e_red: 'No s’ha pogut connectar. Torni-ho a provar.', e_gen: 'No s’ha pogut reservar. Torni-ho a provar o telefoni’ns.',
+      priv: 'Farem servir aquestes dades només per organitzar la visita.', hora1: '1 hora', min: '{m} minuts' },
+    en: { pest: 'Book a visit', titulo: 'Book your technical visit', hola: 'Hello {n},', hola0: 'Hello,',
+      intro: 'Choose the day and time that suit you best. The technical visit is free of charge and takes about {d}.',
+      p1: '1 · Choose the day', p2: '2 · Choose the time', p3: '3 · Where is the visit?', man: 'Morning', tar: 'Afternoon', zona: 'Mallorca time',
+      dir: 'Address of the visit', pob: 'Town', tel: 'Contact phone for that day (optional)', nota: 'Anything we should know? (optional)',
+      nota_ph: 'For example: how to get there or who to ask for', btn: 'Confirm the visit', enviando: 'Booking…',
+      resumen: '{dia}, at {hora}', ok_tit: 'Visit booked', ya_tit: 'You already have a visit booked',
+      correo: 'We have sent you a confirmation email.', cambiar: 'If you need to change or cancel it, call us on',
+      sin_huecos: 'There are no free times left to book from here right now. Call us and we will arrange it:',
+      caducado: 'This link has expired. Call us and we will arrange the visit:', usado: 'This link was already used for an earlier visit. If you would like another one, call us:',
+      novalido: 'This link is not valid. Check that you opened the whole link, or call us:', ocupado: 'That time has just been taken. Please choose another one.',
+      e_dir: 'Please enter the address of the visit.', e_pob: 'Please enter the town.', e_tel: 'Please check the phone number: it needs at least nine digits.',
+      e_red: 'Could not connect. Please try again.', e_gen: 'The visit could not be booked. Please try again or call us.',
+      priv: 'We will use these details only to arrange the visit.', hora1: '1 hour', min: '{m} minutes' },
+    de: { pest: 'Termin buchen', titulo: 'Buchen Sie Ihren Vor-Ort-Termin', hola: 'Guten Tag, {n},', hola0: 'Guten Tag,',
+      intro: 'Wählen Sie den Tag und die Uhrzeit, die Ihnen am besten passen. Der technische Vor-Ort-Termin ist kostenlos und dauert etwa {d}.',
+      p1: '1 · Tag wählen', p2: '2 · Uhrzeit wählen', p3: '3 · Wo findet der Termin statt?', man: 'Vormittag', tar: 'Nachmittag', zona: 'Ortszeit Mallorca',
+      dir: 'Adresse des Termins', pob: 'Ort', tel: 'Telefonnummer für diesen Tag (optional)', nota: 'Gibt es etwas, das wir wissen sollten? (optional)',
+      nota_ph: 'Zum Beispiel: Anfahrt oder nach wem wir fragen sollen', btn: 'Termin bestätigen', enviando: 'Wird gebucht…',
+      resumen: '{dia}, um {hora} Uhr', ok_tit: 'Termin gebucht', ya_tit: 'Sie haben bereits einen Termin gebucht',
+      correo: 'Wir haben Ihnen eine Bestätigung per E-Mail geschickt.', cambiar: 'Wenn Sie den Termin ändern oder absagen möchten, rufen Sie uns an:',
+      sin_huecos: 'Im Moment sind hier keine freien Zeiten mehr buchbar. Rufen Sie uns an und wir vereinbaren den Termin:',
+      caducado: 'Dieser Link ist abgelaufen. Rufen Sie uns an und wir vereinbaren den Termin:', usado: 'Dieser Link wurde bereits für einen früheren Termin verwendet. Für einen weiteren Termin rufen Sie uns bitte an:',
+      novalido: 'Dieser Link ist nicht gültig. Prüfen Sie, ob Sie ihn vollständig geöffnet haben, oder rufen Sie uns an:', ocupado: 'Diese Uhrzeit wurde gerade vergeben. Bitte wählen Sie eine andere.',
+      e_dir: 'Bitte geben Sie die Adresse des Termins an.', e_pob: 'Bitte geben Sie den Ort an.', e_tel: 'Bitte prüfen Sie die Telefonnummer: mindestens neun Ziffern.',
+      e_red: 'Keine Verbindung. Bitte versuchen Sie es erneut.', e_gen: 'Der Termin konnte nicht gebucht werden. Bitte versuchen Sie es erneut oder rufen Sie uns an.',
+      priv: 'Wir verwenden diese Angaben nur, um den Termin zu organisieren.', hora1: '1 Stunde', min: '{m} Minuten' }
+  };
+  var idioma = 'es', T = TXT.es;
+  var E = { dias: [], dia: '', hora: '', nombre: '', dur: 60, tel: '+34 696 284 058', direccion: '', poblacion: '', telefono: '', nota: '', error: '', ocupado: false, busy: false };
+
+  var poner = function (s, o) { return String(s).replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : o[k]; }); };
+  var fecha = function (dia, op) { return new Date(dia + 'T12:00:00Z').toLocaleDateString(LOC[idioma], Object.assign({ timeZone: 'UTC' }, op)); };
+  var diaLargo = function (dia) { return fecha(dia, { weekday: 'long', day: 'numeric', month: 'long' }); };
+  var duracion = function (m) { return m === 60 ? T.hora1 : poner(T.min, { m: m }); };
+  var telHtml = function () { return '<a class="tel" href="tel:' + esc(E.tel.replace(/[^+\d]/g, '')) + '">' + esc(E.tel) + '</a>'; };
+  var saludo = function () { return '<p>' + esc(E.nombre ? poner(T.hola, { n: E.nombre }) : T.hola0) + '</p>'; };
+  var llamar = function (j) { return fetch(FUNC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) }).then(function (r) { return r.json().then(function (x) { return { ok: r.ok, j: x }; }); }); };
+
+  function aviso(texto) { app.innerHTML = '<h1>' + esc(T.titulo) + '</h1><div class="nota">' + esc(texto) + ' ' + telHtml() + '</div>'; }
+
+  function pintarCita(c, recien, correo) {
+    var donde = [c.direccion, c.poblacion].filter(Boolean).join(', ');
+    app.innerHTML = '<h1>' + esc(recien ? T.ok_tit : T.ya_tit) + '</h1>' + (recien ? '' : saludo())
+      + '<div class="ok"><div class="cu">' + esc(poner(T.resumen, { dia: diaLargo(c.dia), hora: c.hora })) + '</div>'
+      + '<div class="sub">' + esc(T.zona) + (donde ? ' · ' + esc(donde) : '') + '</div></div>'
+      + (recien && correo ? '<p>' + esc(T.correo) + '</p>' : '')
+      + '<p>' + esc(T.cambiar) + ' ' + telHtml() + '</p>';
+    window.scrollTo(0, 0);
+  }
+
+  // Lo escrito en el formulario se guarda antes de repintar, para no perderlo.
+  function recoger() {
+    ['direccion', 'poblacion', 'telefono', 'nota'].forEach(function (k) { var el = document.getElementById('f_' + k); if (el) E[k] = el.value; });
+  }
+
+  function pintar() {
+    if (!E.dias.length) { aviso(T.sin_huecos); return; }
+    var d = E.dias.filter(function (x) { return x.dia === E.dia; })[0] || null;
+    var h = '<h1>' + esc(T.titulo) + '</h1>' + saludo() + '<p>' + esc(poner(T.intro, { d: duracion(E.dur) })) + '</p>';
+    if (E.ocupado) h += '<div class="nota" role="alert">' + esc(T.ocupado) + '</div>';
+    h += '<h2>' + esc(T.p1) + '</h2><div class="dias">' + E.dias.map(function (x) {
+      return '<button type="button" class="chip' + (x.dia === E.dia ? ' on' : '') + '" data-dia="' + esc(x.dia) + '" aria-pressed="' + (x.dia === E.dia) + '"><small>' + esc(fecha(x.dia, { weekday: 'short' }).replace(/\.$/, '')) + '</small><b>' + esc(fecha(x.dia, { day: 'numeric', month: 'short' }).replace(/\.$/, '')) + '</b></button>';
+    }).join('') + '</div>';
+    if (d) {
+      var man = d.horas.filter(function (x) { return x < '14:00'; }), tar = d.horas.filter(function (x) { return x >= '14:00'; });
+      var grupo = function (nombre, lista) {
+        return lista.length ? '<div class="parte">' + esc(nombre) + '</div><div class="horas">' + lista.map(function (x) {
+          return '<button type="button" class="chip' + (x === E.hora ? ' on' : '') + '" data-hora="' + esc(x) + '" aria-pressed="' + (x === E.hora) + '">' + esc(x) + '</button>';
+        }).join('') + '</div>' : '';
+      };
+      h += '<h2 id="paso2">' + esc(T.p2) + '</h2>' + grupo(T.man, man) + grupo(T.tar, tar);
+    }
+    if (d && E.hora) {
+      h += '<div class="res" id="paso3">' + esc(poner(T.resumen, { dia: diaLargo(E.dia), hora: E.hora })).replace(/^./, function (c) { return c.toUpperCase(); }) + '<span>' + esc(T.zona) + '</span></div>'
+        + '<h2>' + esc(T.p3) + '</h2>'
+        + '<label for="f_direccion">' + esc(T.dir) + '</label><input class="inp" id="f_direccion" maxlength="200" autocomplete="street-address" value="' + esc(E.direccion) + '">'
+        + '<label for="f_poblacion">' + esc(T.pob) + '</label><input class="inp" id="f_poblacion" maxlength="80" autocomplete="address-level2" value="' + esc(E.poblacion) + '">'
+        + '<label for="f_telefono">' + esc(T.tel) + '</label><input class="inp" id="f_telefono" type="tel" maxlength="40" autocomplete="tel" value="' + esc(E.telefono) + '">'
+        + '<label for="f_nota">' + esc(T.nota) + '</label><textarea class="inp" id="f_nota" maxlength="600" placeholder="' + esc(T.nota_ph) + '">' + esc(E.nota) + '</textarea>'
+        + '<div class="err" id="err" role="alert">' + esc(E.error) + '</div>'
+        + '<button type="button" class="btn" id="confirmar"' + (E.busy ? ' disabled' : '') + '>' + esc(E.busy ? T.enviando : T.btn) + '</button>'
+        + '<small class="cond">' + esc(T.priv) + '</small>';
+    }
+    app.innerHTML = h;
+  }
+
+  function error(texto, campo) {
+    E.error = texto; E.busy = false; recoger(); pintar();
+    var el = campo ? document.getElementById('f_' + campo) : null;
+    if (el) el.focus(); else { var z = document.getElementById('err'); if (z) z.scrollIntoView({ block: 'center' }); }
+  }
+
+  function confirmar() {
+    if (E.busy) return;
+    recoger();
+    var dir = E.direccion.trim(), pob = E.poblacion.trim(), tel = E.telefono.trim();
+    if (dir.length < 5) return error(T.e_dir, 'direccion');
+    if (pob.length < 2) return error(T.e_pob, 'poblacion');
+    if (tel && (tel.replace(/\D/g, '').length < 9 || /[a-z]/i.test(tel))) return error(T.e_tel, 'telefono');
+    E.error = ''; E.busy = true; E.ocupado = false; pintar();
+    llamar({ accion: 'reservar', t: t, dia: E.dia, hora: E.hora, direccion: dir, poblacion: pob, telefono: tel, nota: E.nota }).then(function (x) {
+      E.busy = false;
+      var j = x.j || {};
+      if (j.ok && j.estado === 'reservada' && j.cita) return pintarCita(j.cita, !!j.recien, !!j.correo);
+      if (j.ok && j.estado) return recibir(j);
+      if (j.codigo === 'ocupado') {
+        E.dias = j.dias || []; E.hora = ''; E.ocupado = true;
+        if (!E.dias.some(function (d) { return d.dia === E.dia; })) E.dia = '';
+        pintar(); window.scrollTo(0, 0); return;
+      }
+      if (j.campo === 'direccion') return error(T.e_dir, 'direccion');
+      if (j.campo === 'poblacion') return error(T.e_pob, 'poblacion');
+      if (j.campo === 'telefono') return error(T.e_tel, 'telefono');
+      error(T.e_gen);
+    }).catch(function () { error(T.e_red); });
+  }
+
+  app.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button') : null;
+    if (!b || E.busy) return;
+    if (b.dataset.dia) {
+      recoger(); E.dia = b.dataset.dia; E.hora = ''; E.error = ''; E.ocupado = false; pintar();
+      var p2 = document.getElementById('paso2'); if (p2) p2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (b.dataset.hora) {
+      recoger(); E.hora = b.dataset.hora; E.error = ''; pintar();
+      var p3 = document.getElementById('paso3'); if (p3) p3.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (b.id === 'confirmar') confirmar();
+  });
+
+  function recibir(j) {
+    if (j.idioma && TXT[j.idioma]) { idioma = j.idioma; T = TXT[idioma]; document.documentElement.lang = idioma; document.title = T.pest + ' · Sysefen'; }
+    E.nombre = j.nombre || ''; E.dur = j.duracion_min || 60; if (j.tel) E.tel = j.tel;
+    if (j.estado === 'reservada' && j.cita) return pintarCita(j.cita, false, false);
+    if (j.estado === 'caducado') return aviso(T.caducado);
+    if (j.estado === 'usado' || j.estado === 'reservada') return aviso(T.usado);
+    E.dias = j.dias || []; E.direccion = j.direccion || ''; E.poblacion = j.poblacion || '';
+    pintar();
+  }
+
+  if (!/^[0-9a-f]{32,128}$/.test(t)) { aviso(T.novalido); return; }
+  llamar({ accion: 'ver', t: t }).then(function (x) {
+    if (x.j && x.j.ok) return recibir(x.j);
+    aviso(x.j && x.j.codigo === 'no_valido' ? T.novalido : T.e_red);
+  }).catch(function () { aviso(T.e_red); });
+})();
+</script>
+</body>
+</html>
