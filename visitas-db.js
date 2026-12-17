@@ -371,7 +371,7 @@ export async function listarCitas(diasAtras = 120) {
 }
 
 /** Clientes con lo justo de sus citas y visitas para saber en qué punto están. */
-const COLS_CLIENTE_AGENDA = '*, citas(id, inicio, estado), visitas(id, codigo, estado, sync_estado, fecha_visita, presupuestos(id, categoria, estado, respuesta_cliente, tl_quotation_id, total_venta, created_at, enviado_cliente_at, revisado_at, obra_id, tl_numero, comentario_cliente, comentario_cliente_tipo, comentario_cliente_at, comentario_visto_at)), presupuestos(id, categoria, estado, respuesta_cliente, tl_quotation_id, total_venta, created_at, enviado_cliente_at, revisado_at, obra_id, tl_numero, comentario_cliente, comentario_cliente_tipo, comentario_cliente_at, comentario_visto_at)';
+const COLS_CLIENTE_AGENDA = '*, citas(id, inicio, estado), visitas(id, codigo, estado, sync_estado, fecha_visita, presupuestos(id, categoria, estado, respuesta_cliente, tl_quotation_id, total_venta, created_at, enviado_cliente_at, revisado_at, obra_id, tl_numero, titulo, categoria_texto, comentario_cliente, comentario_cliente_tipo, comentario_cliente_at, comentario_visto_at)), presupuestos(id, categoria, estado, respuesta_cliente, tl_quotation_id, total_venta, created_at, enviado_cliente_at, revisado_at, obra_id, tl_numero, titulo, categoria_texto, comentario_cliente, comentario_cliente_tipo, comentario_cliente_at, comentario_visto_at)';
 // Las facturas de cada cliente, con lo justo para saber si está facturado
 // (17-11-2026). Solo las ve quien ve facturas; a los demás les llega vacío.
 const COLS_FACTURA_CLIENTE = 'facturas(id, tipo, numero, estado, fecha, vence, base, total, pagada, presupuesto_id, tl_id, tl_factura_abonada_id)';
@@ -559,7 +559,8 @@ export async function sincronizarTeamleader(clienteId = null) {
 }
 
 /** Todos los presupuestos guardados, los de visita y los sueltos. */
-export async function listarPresupuestos(limite = 100) {
+// Todos (17-12-2026): el tablero de presupuestos enseña cada estado entero; con 100 se quedaban fuera los antiguos.
+export async function listarPresupuestos(limite = 1000) {
   return unwrap(
     await supabase.from('presupuestos')
       .select('*, cliente:clientes_cache(id, nombre), visita:visitas(id, codigo)')

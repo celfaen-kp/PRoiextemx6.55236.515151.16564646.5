@@ -540,6 +540,12 @@ html[data-tema="oscuro"] .card.elegida,html[data-tema="oscuro"] .card.ultimo,htm
 .tb-card .ing{font:500 10.5px/1 var(--mono);letter-spacing:.04em;color:var(--t3);margin-bottom:5px}
 .tb-ord{flex:none;cursor:pointer;font:600 11px/1 var(--sans);padding:4px 8px;border-radius:99px;background:rgba(var(--tinta-rgb),.07);color:var(--t2);white-space:nowrap}
 .tb-ord.on{background:var(--col,var(--tinta-f));color:#fff}
+/* Tablero de presupuestos (Enzo, 17-12-2026): las mismas columnas y tarjetas que el de clientes. */
+.tb-card .n{min-width:0;overflow-wrap:anywhere}
+.tb-card .cli-falta{color:var(--ambar-o);font-weight:600}
+/* En la ficha del presupuesto: el cliente, que lleva a su ficha. */
+.presu-cli{display:inline-flex;align-items:baseline;gap:6px;max-width:100%;padding:9px 14px;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font:500 13.5px/1.2 var(--sans);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.presu-cli b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 /* Agenda (20-10-2026): títulos de sección grandes y la etiqueta de cuándo es la cita. */
 .ag-sec{font:600 22px/1.1 var(--cond);letter-spacing:-.01em;min-width:0}
 .ag-sec-n{font:500 13px/1 var(--sans);color:var(--t2);flex:none}
@@ -606,7 +612,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.1'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.2'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -4863,6 +4869,7 @@ function render() {
   // franja clara bajo la portada y el PIN, que son oscuros.
   document.documentElement.style.background = V.user ? '' : v === 'login' ? '#0d1a12' : '#14170f';
   const sc = app.querySelector('.scroll,.hoja'); if (sc && scrollMemo[V.view] != null) sc.scrollTop = scrollMemo[V.view];
+  const tbw = app.querySelector('.tb-wrap'); if (tbw && tbMemo[V.view]) { tbw.scrollLeft = tbMemo[V.view][0]; tbw.scrollTop = tbMemo[V.view][1]; }
   if (V.agenda && V.agenda.verUltimo && v === 'clientes') {
     V.agenda.verUltimo = false;
     const el = app.querySelector('[data-ultimo]');
@@ -4934,11 +4941,14 @@ async function leerVersionPublicada() {
 }
 window.addEventListener('pagehide', () => { if (/^p[123]$/.test(V.view) && V.draft) guardarBorradorParte(); });
 const scrollMemo = {};
+// Lo mismo para los tableros (clientes, presupuestos), que se desplazan a lo ancho y a lo alto (17-12-2026).
+const tbMemo = {};
 // Qué hoja hay pintada y en qué paso, para saber si un repintado es «la misma».
 let hojaPintada = null;
 const hojaClave = (s) => [s.tipo, s.id || '', s.confirmar ? 'c' : '', s.modo || ''].join('|');
 document.addEventListener('scroll', (e) => {
   if (e.target.classList && (e.target.classList.contains('scroll') || e.target.classList.contains('hoja'))) scrollMemo[V.view] = e.target.scrollTop;
+  else if (e.target.classList && e.target.classList.contains('tb-wrap')) tbMemo[V.view] = [e.target.scrollLeft, e.target.scrollTop];
 }, true);
 
 /* --- cómo llegar ---------------------------------------------------------
@@ -11472,7 +11482,9 @@ A.presuCantidadExtra = (i, v) => {
  * los cuatro datos que mandan y enseña lo que vuelve.
  * ========================================================================== */
 Object.assign(V, {
-  presuLista: { cargado: false, cargando: false, error: null, filas: [] },
+  // vista: tablero por defecto, como los clientes (Enzo, 17-12-2026); el cambio a lista se recuerda en este aparato.
+  presuLista: { cargado: false, cargando: false, error: null, filas: [], buscar: '', ultimo: null,
+    vista: (() => { try { return localStorage.getItem('presu_vista') === 'lista' ? 'lista' : 'tablero'; } catch (_) { return 'tablero'; } })() },
   presuVer: null,
   presuEdit: null,
   presuAlDia: null,     // los precios del catálogo, al día en uno guardado (11-12-2026): { id, cargando, error, datos, forzar, aplicando }
@@ -11899,6 +11911,7 @@ A.presuTituloGuardar = async () => {
   try {
     const fila = await visitasDB.seguimientoPresupuesto(s.id, { titulo: t });
     v.datos.titulo = (fila && fila.titulo) || t;
+    agPresuActualizar(s.id, { titulo: v.datos.titulo });   // el historial del cliente enseña el nombre (17-12-2026)
     if (V.presuLista) V.presuLista.cargado = false;
     V.sheet = null; toast('Nombre cambiado.'); render();
   } catch (e) { s.busy = false; render(); avisar('No se pudo cambiar el nombre: ' + msgError(e)); }
@@ -12021,8 +12034,22 @@ A.presuCliDe = async (id) => {
   } catch (e) { s.busy = false; avisar('No se pudo asignar: ' + msgError(e)); render(); }
 };
 A.presuAbrir = (id) => { recordarOrigen(); return abrirPresuSinOrigen(id); };
+/* Del presupuesto a la ficha de su cliente (Enzo, 17-12-2026: «que tenga algún botón que
+ * me lleve al cliente del mismo»). El «‹ volver» de la ficha trae de vuelta al presupuesto;
+ * si se había venido de esa misma ficha, simplemente se vuelve a ella. */
+A.presuIrCliente = () => {
+  const d = V.presuVer && V.presuVer.datos; const id = d && (d.cliente_id || (d.cliente && d.cliente.id));
+  if (!id) return;
+  const tope = V.volverPila[V.volverPila.length - 1];
+  if (tope && tope.view === 'clienteVer' && tope.id === id) return A.volverA();
+  recordarOrigen();
+  V.clienteVerId = id; V.agenda.ultimoCliente = id; V.view = 'clienteVer'; scrollMemo.clienteVer = 0; render();
+  cargarVisitasCliente(id); A.cargarDocsCliente(id);
+  return A.cargarAgenda();
+};
 async function abrirPresuSinOrigen(id) {
   V.presuVer = { id, cargando: true, datos: null, error: null, idioma: 'es' };
+  if (V.presuLista) V.presuLista.ultimo = id;
   V.view = 'presupuestoVer'; scrollMemo.presupuestoVer = 0; render();
   try { V.presuVer.datos = await visitasDB.verPresupuesto(id); }
   catch (e) { V.presuVer.error = msgError(e); }
@@ -12538,33 +12565,107 @@ function vLegalizacion() {
   </div>`;
 }
 
+/* ---------- los presupuestos, en tablero (Enzo, 17-12-2026) ----------
+ * «Dejar la sección de presupuestos, que se ve en listado, que se vea como tablero,
+ * como tenemos los clientes ahora mismo.» Cada columna es un estado, el mismo que ya
+ * decía la etiqueta de la lista (seguimientoPresu). No se arrastra: aceptar, rechazar
+ * o enviar tienen consecuencias (lista de compra, Teamleader, correos) y se hacen
+ * desde la ficha. La lista sigue con el botón de arriba y se recuerda en el aparato.
+ * ------------------------------------------------------------------------------- */
+const PRESU_COLS = [
+  ['revisar', 'Por revisar', 'var(--tinta)'], ['enviar', 'Revisados · por enviar', 'var(--azul)'],
+  ['esperando', 'Enviados · esperando', 'var(--ambar)'], ['aceptado', 'Aceptados', 'var(--verde)'],
+  ['rechazado', 'Rechazados', 'var(--rojo)'], ['caducado', 'Caducados', 'var(--t3)'],
+];
+function presuColumna(p) {
+  const sg = seguimientoPresu(p);
+  if (sg.k === 'aceptado') return 'aceptado';
+  if (sg.k === 'rechazado') return p.respuesta_cliente === 'caducado' ? 'caducado' : 'rechazado';
+  if (sg.k === 'esperando') return 'esperando';
+  return sg.paso >= 4 ? 'enviar' : 'revisar';
+}
+// La fecha que manda en cada columna: cuándo llegó el presupuesto a ese estado.
+const presuFechaCol = (k, p) => String((k === 'enviar' ? p.revisado_at : k === 'esperando' ? (p.enviado_cliente_at || p.comentario_cliente_at) : k === 'revisar' ? null : p.respondido_at) || p.created_at || '');
+const presuNombre = (p) => p.titulo || (p.cliente && p.cliente.nombre) || 'Sin título';
+/** Los presupuestos que casan con lo escrito en el buscador (número, nombre, cliente, categoría o visita). */
+function presusFiltrados() {
+  const l = V.presuLista, q = sinTildes(l.buscar || '');
+  if (!q) return l.filas || [];
+  return (l.filas || []).filter((p) => sinTildes([p.tl_numero, p.titulo, p.cliente && p.cliente.nombre, nombreCatDe(p) || p.categoria, p.visita && p.visita.codigo].filter(Boolean).join(' ')).includes(q));
+}
+/** Columnas con sus presupuestos: lo último que entró en cada estado, arriba; en «esperando», primero los que piden algo. */
+function presuColumnas(filas) {
+  const cols = PRESU_COLS.map(([k, titulo, color]) => ({ k, titulo, color, presus: [] }));
+  (filas || []).forEach((p) => { const k = presuColumna(p); (cols.find((x) => x.k === k) || cols[0]).presus.push(p); });
+  cols.forEach((col) => col.presus.sort((a, b) => (col.k === 'esperando' ? (pideAlgo(b) ? 1 : 0) - (pideAlgo(a) ? 1 : 0) : 0) || presuFechaCol(col.k, b).localeCompare(presuFechaCol(col.k, a))));
+  return cols;
+}
+function presuTableroHTML() {
+  const l = V.presuLista;
+  const cols = presuColumnas(presusFiltrados());
+  // Lo que se dice de cada uno según la columna: en qué punto está y desde cuándo.
+  const detalle = (k, p, sg) => {
+    if (k === 'revisar') return sg.txt;
+    if (k === 'enviar') return 'Revisado' + (p.revisado_at ? ' el ' + fechaCorta(p.revisado_at) : '');
+    if (k === 'esperando') return p.enviado_cliente_at ? 'Enviado el ' + fechaCorta(p.enviado_cliente_at) : 'Sin fecha de envío';
+    const ob = k === 'aceptado' && p.obra_id ? obraById(p.obra_id) : null;
+    return sg.txt + (p.respondido_at ? ' el ' + fechaCorta(p.respondido_at) : '') + (ob ? ' · obra ' + (codigoObra(ob) || ob.titulo) : '') + (k === 'rechazado' && p.motivo_rechazo ? ' · ' + p.motivo_rechazo : '');
+  };
+  return `<div class="tb-wrap"><div class="tb-cols">${cols.map((col) => { const suma = col.presus.reduce((s, p) => s + (Number(p.total_venta) || 0), 0); return `<div class="tb-col" data-pcol="${col.k}" style="--col:${col.color}">
+    <div class="tb-cab"><span class="tb-tit">${esc(col.titulo)} <span class="tb-n">${col.presus.length}</span></span><span class="tiny">${suma ? eur(suma) : ''}</span></div>
+    ${col.presus.map((p) => { const sg = seguimientoPresu(p), nombre = presuNombre(p), cli = p.cliente && p.cliente.nombre, ult = p.id === l.ultimo, pide = col.k === 'esperando' && pideAlgo(p);
+      return `<div class="tb-card ${ult ? 'ultimo' : ''}" data-a="presuAbrir" data-id="${p.id}" ${ult ? 'data-ultimo="1"' : ''} style="border-left-color:${sg.color}">
+      <div class="ing">${p.tl_numero ? 'Nº ' + esc(p.tl_numero) + ' · ' : ''}${esc(fechaCorta(p.created_at))}</div>
+      <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><div class="n">${esc(nombre)}</div><span class="num" style="font-size:13px;white-space:nowrap;flex:none">${eur(p.total_venta)}</span></div>
+      <div class="s">${cli ? (cli !== nombre ? esc(cli) + ' · ' : '') : '<span class="cli-falta">Sin cliente</span> · '}${esc(nombreCatDe(p) || p.categoria || '')}</div>
+      ${pide ? `<div class="a vence">${esc(comentTipo(p).estado)}${p.comentario_cliente_at ? ' · ' + esc(fechaCorta(p.comentario_cliente_at)) : ''}</div>` : ''}
+      <div class="s" style="margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(detalle(col.k, p, sg))}</div>
+    </div>`; }).join('') || '<div class="tiny" style="padding:6px 2px">Ninguno</div>'}
+  </div>`; }).join('')}</div></div>`;
+}
+/** La lista de siempre, una tarjeta debajo de otra. */
+function presuTarjetasHTML() {
+  const l = V.presuLista, filas = presusFiltrados();
+  return filas.map((x) => `<div class="card ${x.id === l.ultimo ? 'ultimo' : ''}" data-a="presuAbrir" data-id="${x.id}" style="margin-bottom:10px;cursor:pointer">
+      <div class="row g8"><span class="badge" style="background:rgba(var(--tinta-rgb),.06);color:var(--tinta)">${esc(nombreCatDe(x) || x.categoria)}</span>
+        ${(() => { const sg = seguimientoPresu(x); return `<span class="badge" style="background:${sg.k === 'aceptado' ? 'var(--verde-cl)' : sg.k === 'rechazado' ? 'var(--rojo-cl)' : sg.k === 'esperando' ? 'var(--ambar-cl)' : 'rgba(var(--tinta-rgb),.06)'};color:${sg.color}">${esc(sg.txt)}</span>`; })()}
+        <div class="grow"></div><span class="tiny">${fechaCorta(x.created_at)}</span></div>
+      <div class="h2" style="margin-top:9px">${x.tl_numero ? '<span class="tiny" style="font-weight:600;margin-right:6px">Nº ' + esc(x.tl_numero) + '</span>' : ''}${esc(presuNombre(x))}</div>
+      <div class="row" style="align-items:baseline;justify-content:space-between;margin-top:8px">
+        <div class="tiny">${x.visita && x.visita.codigo ? 'Visita ' + esc(x.visita.codigo) : 'Sin visita'}</div>
+        <div class="num" style="font-size:19px">${eur(x.total_venta)}</div>
+      </div>
+    </div>`).join('') || ((l.filas || []).length ? '<div class="card"><div class="sub">Ningún presupuesto con eso.</div></div>' : '');
+}
+A.presuVista = () => {
+  const l = V.presuLista; l.vista = l.vista === 'lista' ? 'tablero' : 'lista';
+  try { localStorage.setItem('presu_vista', l.vista); } catch (_) { /* da igual */ }
+  render();
+};
 function vPresupuestos() {
   const l = V.presuLista;
+  const tablero = l.vista !== 'lista';
+  const hay = (l.filas || []).length > 0;
   return `<div class="hdr">
     ${marcaSysefen(false)}
     <div class="row" style="justify-content:space-between">
       <div class="h1">Presupuestos</div>
       <div class="row g8">
-        ${esAdmin() || rol() === 'presupuestos' ? `<button class="pill" data-a="tlSincronizar" style="padding:8px 12px;background:var(--l1);color:var(--tinta)" ${V.tlSyncBusy ? 'disabled' : ''} title="Traer de Teamleader lo enviado, aceptado o rechazado, y las ofertas hechas allí">${V.tlSyncBusy ? 'Mirando…' : '↻ Teamleader'}</button>` : ''}
+        <button class="pill" data-a="presuVista" style="padding:8px 12px;background:${tablero ? 'var(--verde)' : 'var(--l1)'};color:${tablero ? '#fff' : 'var(--tinta)'}">${tablero ? 'Lista' : 'Tablero'}</button>
+        ${esAdmin() || rol() === 'presupuestos' ? `<button class="pill" data-a="tlSincronizar" style="padding:8px 12px;background:var(--l1);color:var(--tinta)" ${V.tlSyncBusy ? 'disabled' : ''} title="Traer de Teamleader lo enviado, aceptado o rechazado, y las ofertas hechas allí">${V.tlSyncBusy ? 'Mirando…' : tablero ? '↻' : '↻ Teamleader'}</button>` : ''}
         <button class="pill" data-a="presuNuevo" style="background:var(--tinta-f);color:#fff">+ Nuevo</button>
       </div>
     </div>
-    <div class="sub" style="margin-top:8px">Los de las visitas y los sueltos, juntos. Lo que pasa en Teamleader (enviado, aceptado, ofertas hechas allí) entra solo cada cinco minutos (y al volver a la app se refresca), o al momento con ↻.</div>
+    <input class="inp" id="presus-buscar" data-f="presusBuscar" type="search" value="${esc(l.buscar || '')}" placeholder="Buscar: número, nombre, cliente, categoría…" autocomplete="off" style="margin-top:14px">
+    ${tablero ? '' : '<div class="sub" style="margin-top:8px">Los de las visitas y los sueltos, juntos. Lo que pasa en Teamleader (enviado, aceptado, ofertas hechas allí) entra solo cada cinco minutos (y al volver a la app se refresca), o al momento con ↻.</div>'}
   </div>
-  <div class="scroll pad pb-nav">
+  <div class="scroll pad pb-nav ${tablero && hay ? 'tb-scroll' : ''}">
     ${l.error ? `<div class="card" style="background:var(--rojo-cl)"><div class="sub" style="color:var(--rojo)">${esc(l.error)}</div></div>` : ''}
     ${!l.cargado && l.cargando ? '<div class="tiny">Cargando…</div>' : ''}
-    ${l.filas.map((x) => `<div class="card" data-a="presuAbrir" data-id="${x.id}" style="margin-bottom:10px;cursor:pointer">
-      <div class="row g8"><span class="badge" style="background:rgba(var(--tinta-rgb),.06);color:var(--tinta)">${esc(nombreCatDe(x) || x.categoria)}</span>
-        ${(() => { const sg = seguimientoPresu(x); return `<span class="badge" style="background:${sg.k === 'aceptado' ? 'var(--verde-cl)' : sg.k === 'rechazado' ? 'var(--rojo-cl)' : sg.k === 'esperando' ? 'var(--ambar-cl)' : 'rgba(var(--tinta-rgb),.06)'};color:${sg.color}">${esc(sg.txt)}</span>`; })()}
-        <div class="grow"></div><span class="tiny">${fechaCorta(x.created_at)}</span></div>
-      <div class="h2" style="margin-top:9px">${x.tl_numero ? '<span class="tiny" style="font-weight:600;margin-right:6px">Nº ' + esc(x.tl_numero) + '</span>' : ''}${esc(x.titulo || (x.cliente && x.cliente.nombre) || 'Sin título')}</div>
-      <div class="row" style="align-items:baseline;justify-content:space-between;margin-top:8px">
-        <div class="tiny">${x.visita && x.visita.codigo ? 'Visita ' + esc(x.visita.codigo) : 'Sin visita'}</div>
-        <div class="num" style="font-size:19px">${eur(x.total_venta)}</div>
-      </div>
-    </div>`).join('') || (l.cargado && !l.error ? `<div class="card"><div class="h2">Todavía no hay presupuestos</div>
-      <div class="sub" style="margin-top:6px">Dale a «+ Nuevo», o entra en una visita y calcúlalo desde su ficha.</div></div>` : '')}
+    ${!hay ? (l.cargado && !l.error ? `<div class="card"><div class="h2">Todavía no hay presupuestos</div>
+      <div class="sub" style="margin-top:6px">Dale a «+ Nuevo», o entra en una visita y calcúlalo desde su ficha.</div></div>` : '')
+      : tablero ? `<div class="tiny" style="margin-bottom:8px">Cada columna es un estado. Toca una tarjeta para abrir el presupuesto; revisarlo, enviarlo o apuntar la respuesta se hace desde su ficha.</div>${presuTableroHTML()}`
+      : `<div id="presus-lista">${presuTarjetasHTML()}</div>`}
   </div>`;
 }
 
@@ -13796,13 +13897,14 @@ function vPresupuestoVer() {
     <div class="row" style="justify-content:space-between;align-items:center">${volverHTML('<div class="back" data-a="ir" data-v="presupuestos">‹ Presupuestos</div>')}${abrirAparteIcono(true)}</div>
     <div ${d ? 'data-a="presuTituloAbrir" style="font:600 27px/1.1 var(--cond);cursor:pointer" title="Cambiar el nombre"' : 'style="font:600 27px/1.1 var(--cond)"'}>${esc((d && (d.titulo || (d.cliente && d.cliente.nombre))) || 'Presupuesto')}${d ? ' <span style="font-size:15px;opacity:.5;vertical-align:middle">✎</span>' : ''}</div>
     <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${d ? `<span data-a="presuCatAbrir" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" title="Cambiar la categoría">${esc(nombreCatDe(d) || d.categoria)}</span> · ${fechaCorta(d.created_at)}` : v.cargando ? 'Cargando…' : ''}</div>
+    ${d && d.cliente && (d.cliente_id || d.cliente.id) && !editando && verAgenda() ? `<div style="margin-top:12px"><span class="presu-cli" data-a="presuIrCliente" title="Abrir la ficha del cliente"><span style="opacity:.6;flex:none">Cliente</span><b>${esc(d.cliente.nombre)}</b><span style="flex:none">›</span></span></div>` : ''}
   </div>
   <div class="scroll pad pb-nav">
     ${v.error ? `<div class="card" style="background:var(--rojo-cl)"><div class="sub" style="color:var(--rojo)">${esc(v.error)}</div></div>` : ''}
     ${d && editando ? (() => { const arriba = presuCambiarDatosHTML(d) + presuAlDiaHTML(d, !!presuCambiarDatosHTML(d)); return `${arriba}<div class="card"${arriba ? ' style="margin-top:12px"' : ''}>${presuLineasEditHTML(d)}</div>`; })() : ''}
     ${d && !editando ? `<div class="card">
       <div class="row g8" style="align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--l1)">
-        <span style="font:500 14px var(--sans);${d.cliente ? '' : 'color:var(--ambar-o)'}">${d.cliente ? 'Cliente: <b>' + esc(d.cliente.nombre) + '</b>' : '⚠ Sin cliente'}</span>
+        <span style="font:500 14px var(--sans);${d.cliente ? '' : 'color:var(--ambar-o)'}">${d.cliente ? 'Cliente: <b' + ((d.cliente_id || d.cliente.id) && verAgenda() ? ' data-a="presuIrCliente" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" title="Abrir la ficha del cliente"' : '') + '>' + esc(d.cliente.nombre) + '</b>' : '⚠ Sin cliente'}</span>
         <button class="pill ${d.cliente ? '' : 'pill-verde'}" data-a="presuCliAbrir" data-modo="guardado" data-id="${d.id}" style="padding:8px 12px;flex:none">${d.cliente ? 'Copiar para otro cliente' : 'Asignar cliente'}</button>
       </div>
       ${(d.incidencias || []).map((i) => `<div class="tiny" style="margin-bottom:6px;color:${i.nivel === 'error' ? 'var(--rojo)' : 'var(--ambar-o)'}">${i.nivel === 'error' ? '⚠' : '·'} ${esc(i.mensaje)}</div>`).join('')}
@@ -15010,7 +15112,7 @@ A.ag = (a, d, e) => {
     case 'presuExternoRevisado': return A.presuExternoRevisado();
     case 'presuExternoGuardar': return A.presuExternoGuardar();
     case 'tbSubir': if (e) e.stopPropagation(); return tbReordenar(d.id, null, true);
-    case 'ag_abrirCliente': V.clienteVerId = d.id; V.agenda.ultimoCliente = d.id; V.view = 'clienteVer'; scrollMemo.clienteVer = 0; render(); cargarVisitasCliente(d.id); A.cargarDocsCliente(d.id); return A.cargarAgenda();
+    case 'ag_abrirCliente': V.volverPila = []; V.volverA = null; V.clienteVerId = d.id; V.agenda.ultimoCliente = d.id; V.view = 'clienteVer'; scrollMemo.clienteVer = 0; render(); cargarVisitasCliente(d.id); A.cargarDocsCliente(d.id); return A.cargarAgenda();
     case 'ag_abrirCita': recordarOrigen(); V.citaVerId = d.id; V.agConfirmar = null; V.view = 'citaVer'; scrollMemo.citaVer = 0; return render();
     case 'ag_nuevaCita': if (e) e.stopPropagation(); return agNuevaCita(d.id, false);
     case 'ag_visitar': if (e) e.stopPropagation(); return agEmpezarVisitaCliente(d.id);
@@ -16402,8 +16504,8 @@ function vClienteVer() {
       const ob = p.obra_id ? obraById(p.obra_id) : null;
       return `<div class="ag-hito ${sg.k === 'aceptado' ? 'ahora' : 'hecho'}"><div class="card" data-a="presuAbrir" data-id="${p.id}" style="cursor:pointer">
         <div class="row g8"><span class="dot" style="width:8px;height:8px;background:${sg.color}"></span><span class="lbl">Presupuesto · ${esc(sg.txt)}</span></div>
-        <div class="row" style="align-items:baseline;justify-content:space-between;margin-top:7px"><span style="font:600 15px/1.25 var(--sans)">${esc(nombreCatDe(p) || p.categoria)}</span><span class="num" style="font-size:16px">${eur(p.total_venta)}</span></div>
-        <div class="tiny" style="margin-top:3px">${fechaCorta(p.created_at)}${p.enviado_cliente_at ? ' · enviado al cliente el ' + fechaCorta(p.enviado_cliente_at) : ''}${ob ? ' · obra ' + esc(codigoObra(ob) || ob.titulo) : ''}</div>
+        <div class="row" style="align-items:baseline;justify-content:space-between;margin-top:7px"><span style="font:600 15px/1.25 var(--sans);min-width:0;overflow-wrap:anywhere">${p.tl_numero ? '<span class="tiny" style="font-weight:600;margin-right:6px">Nº ' + esc(p.tl_numero) + '</span>' : ''}${esc(p.titulo || nombreCatDe(p) || p.categoria)}</span><span class="num" style="font-size:16px;flex:none;margin-left:10px">${eur(p.total_venta)}</span></div>
+        <div class="tiny" style="margin-top:3px">${p.titulo ? esc(nombreCatDe(p) || p.categoria) + ' · ' : ''}${fechaCorta(p.created_at)}${p.enviado_cliente_at ? ' · enviado al cliente el ' + fechaCorta(p.enviado_cliente_at) : ''}${ob ? ' · obra ' + esc(codigoObra(ob) || ob.titulo) : ''}</div>
       </div></div>`;
     }
     if (it.tipo === 'cita') {
@@ -16428,7 +16530,7 @@ function vClienteVer() {
   };
 
   return `<div class="hdr-dark">
-    <div class="row" style="justify-content:space-between;align-items:center"><div class="volver" data-a="ag_volver" data-v="clientes">‹ Clientes</div>${abrirAparteIcono(true)}</div>
+    <div class="row" style="justify-content:space-between;align-items:center">${V.volverA && V.volverA.view === 'presupuestoVer' ? volverHTML('') : '<div class="volver" data-a="ag_volver" data-v="clientes">‹ Clientes</div>'}${abrirAparteIcono(true)}</div>
     <div style="font:600 27px/1.1 var(--cond)">${esc(c.nombre)}</div>
     <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${esc([agTipoNombre(c), c.poblacion, c.telefono].filter(Boolean).join(' · '))}</div>
     <div style="margin-top:14px">${caminoHTML(c, true)}</div>
@@ -18948,6 +19050,8 @@ document.addEventListener('click', (e) => {
   if (a === 'ir') return A.ir(d.v);
   if (a === 'presuNuevo') return A.presuNuevo();
   if (a === 'presuAbrir') return A.presuAbrir(d.id);
+  if (a === 'presuVista') return A.presuVista();
+  if (a === 'presuIrCliente') return A.presuIrCliente();
   if (a === 'presuEditar') return A.presuEditar();
   if (a === 'presuReabrir') return A.presuReabrir();
   if (a === 'presuAbrirAparte') return A.presuAbrirAparte();
@@ -19364,6 +19468,13 @@ document.addEventListener('input', (e) => {
   if (f === 'costesBuscar') { V.costesBuscar = t.value; const box = document.getElementById('costes-lista'); if (box) box.innerHTML = costesListaHTML(); return; }
   if (f === 'costeValor') { if (V.sheet) V.sheet.coste = t.value; return; }
   if (f === 'costeDesde') { if (V.sheet) V.sheet.desde = t.value; return; }
+  if (f === 'presusBuscar') {
+    V.presuLista.buscar = t.value;
+    const box = document.getElementById('presus-lista'); if (box) box.innerHTML = presuTarjetasHTML();
+    const tb = !box && document.querySelector('.tb-wrap');
+    if (tb) { const izq = tb.scrollLeft; tb.outerHTML = presuTableroHTML(); const n = document.querySelector('.tb-wrap'); if (n) n.scrollLeft = izq; }
+    return;
+  }
   if (f === 'presuBuscar') { V.presuBuscar = t.value; const box = document.getElementById('presu-lista'); if (box && V.sheet) box.innerHTML = presuListaHTML(V.sheet); return; }
   if (f === 'obrasBuscar') { V.obrasBuscar = t.value; const box = document.getElementById('obras-lista'); if (box) box.innerHTML = obrasListaHTML(); return; }
   if (f === 'ag_buscar') {

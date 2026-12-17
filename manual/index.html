@@ -513,7 +513,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><i>¿Presupuesto hecho en Teamleader? Tráelo aquí con sus líneas</i>: trae todas las ofertas que tenga en el CRM.</li>
       <li><b>Documentos del cliente</b>: la factura de la luz, el DNI, planos… Foto o PDF. Los ven presupuestos, jefes y Administración.</li>
       <li><b>Qué pidió por la web</b>, si entró por el formulario (o <b>Qué pidió · Vaillant</b>, Meta o Saunier Duval si lo metió un agente); si lleva alguien de fuera, la tarjeta <b>Colaborador</b> para asignárselo.</li>
-      <li>El <b>historial</b>: citas, visitas y presupuestos, en orden. Al abrir uno y volver, vuelves a la ficha.</li>
+      <li>El <b>historial</b>: citas, visitas y presupuestos, en orden. Cada presupuesto sale con su <b>número y su nombre</b> (y la categoría debajo); si no tiene nombre, con la categoría. Al abrir uno y volver, vuelves a la ficha.</li>
     </ul>
     <p>Abajo, <i>Borrar cliente</i>: solo si no tiene visitas ni presupuestos.</p>
   </div>
@@ -601,11 +601,12 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 <h3 id="pres-presupuestos">Presupuestos</h3>
 <p>El presupuesto lo <b>propone el motor</b> a partir de los datos y de las tarifas cargadas (Vaillant, Saunier Duval, Midea, Fronius, Deye, Huawei, Enphase, BYD, Tesla…). Tú lo revisas, cambias lo que haga falta y lo guardas. Al guardar sube solo a Teamleader.</p>
 <div class="pantalla">
-  <img src="img/pres-presupuestos.png" alt="Lista de presupuestos">
+  <img src="img/pres-presupuestos.png" alt="Tablero de presupuestos">
   <div class="txt">
-    <h4>La lista</h4>
-    <p>Los de las visitas y los sueltos, juntos: oficio, estado, cliente, visita si la hay e importe sin IVA. <b>Pendiente de revisar</b> significa que aún no le has dado el visto bueno; si al motor le faltó algún dato, al abrirlo salen los avisos.</p>
-    <p>Lo que pasa en Teamleader (enviado, aceptado, rechazado, ofertas hechas allí) entra solo cada cinco minutos y al volver a la app; <span class="btn gris">↻ Teamleader</span> lo trae al momento. <span class="btn">+ Nuevo</span> hace un presupuesto <b>suelto</b>, sin visita.</p>
+    <h4>El tablero</h4>
+    <p>Los de las visitas y los sueltos, juntos, en <b>columnas por estado</b>, como el tablero de clientes: <b>Por revisar</b>, <b>Revisados · por enviar</b>, <b>Enviados · esperando</b>, <b>Aceptados</b>, <b>Rechazados</b> y <b>Caducados</b>. Cada columna dice cuántos hay y cuánto suman (sin IVA). En la tarjeta: número, nombre del presupuesto, cliente, categoría, importe y desde cuándo está así. Si el cliente <b>pide cambios</b>, una segunda visita o más tiempo, la tarjeta lo marca en rojo y sube arriba de «Enviados · esperando».</p>
+    <p>Toca una tarjeta para abrirlo; al volver, el tablero se queda donde estaba y el último abierto sale resaltado. Las tarjetas <b>no se arrastran</b>: revisar, enviar o apuntar la respuesta se hace desde la ficha del presupuesto. Arriba, el <b>buscador</b> (número, nombre, cliente, categoría o visita) y <span class="btn verde">Lista</span>, que lo enseña como antes, uno debajo de otro; el aparato recuerda cómo lo dejaste.</p>
+    <p><b>Por revisar</b> significa que aún no le has dado el visto bueno; si al motor le faltó algún dato, al abrirlo salen los avisos. Lo que pasa en Teamleader (enviado, aceptado, rechazado, ofertas hechas allí) entra solo cada cinco minutos y al volver a la app; <span class="btn gris">↻</span> lo trae al momento. <span class="btn">+ Nuevo</span> hace un presupuesto <b>suelto</b>, sin visita.</p>
   </div>
 </div>
 <div class="pantalla">
@@ -656,6 +657,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
     <h4>La ficha de un presupuesto guardado</h4>
     <ul>
       <li>El <b>título</b> se cambia tocándolo (✎) y la <b>categoría</b>, tocándola debajo (también a <b>Otro</b>, con el tipo que escribas).</li>
+      <li>Debajo, <b>Cliente · nombre ›</b> abre la ficha de su cliente; desde ella, «‹ Presupuesto» te devuelve aquí.</li>
       <li><b>Lo que incluye la instalación fotovoltaica</b>: la partida «Instalación fotovoltaica llave en mano» enseña lo que lleva <b>en listado</b>, por bloques (módulos, inversor, estructura, material eléctrico, mano de obra, trámites…) y con un punto por cosa, en vez de en un párrafo seguido. Así sale en la pantalla, en el PDF y en la página de aceptar del cliente, también en los presupuestos ya guardados.</li>
       <li><b>Nota para el cliente</b>, debajo del total: «+ Añadir una nota» o «Cambiar». Sale al final del PDF y en la página de aceptar. Si el presupuesto ya se envió por correo, el PDF que recibió el cliente no cambia: hay que volver a enviárselo.</li>
       <li><b>Cliente</b>: si no tiene, <span class="btn verde">Asignar cliente</span>; si tiene, <span class="btn gris">Copiar para otro cliente</span> hace un presupuesto nuevo con las mismas líneas para otro.</li>
@@ -1137,7 +1139,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 37.1 (17-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 37.2 (17-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

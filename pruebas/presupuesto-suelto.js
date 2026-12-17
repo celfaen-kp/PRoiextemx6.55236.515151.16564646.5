@@ -18,7 +18,7 @@ setTimeout(function () {
   V.user = { id: 'u9' };
 
   titulo('la lista');
-  V.presuLista = { cargado: true, cargando: false, error: null, filas: [
+  V.presuLista = { cargado: true, cargando: false, error: null, vista: 'lista', filas: [
     { id: 'p1', categoria: 'aire_acondicionado', titulo: 'Aire acondicionado · Casa de Ana',
       total_venta: 4321.5, estado: 'generado', created_at: new Date().toISOString(), cliente: { nombre: 'Ana' }, visita: null },
     { id: 'p2', categoria: 'aire_acondicionado', titulo: null, total_venta: 998,
@@ -29,6 +29,46 @@ setTimeout(function () {
   comprueba('el que hay que revisar va marcado', h.indexOf('Pendiente de revisar') > -1);
   comprueba('sin visita lo dice', h.indexOf('Sin visita') > -1);
   comprueba('botón de nuevo', h.indexOf('data-a="presuNuevo"') > -1);
+  comprueba('en lista, botón para pasar al tablero', h.indexOf('data-a="presuVista"') > -1 && h.indexOf('>Tablero<') > -1 && h.indexOf('tb-wrap') === -1);
+  V.presuLista.buscar = 'gil';
+  h = vPresupuestos();
+  comprueba('el buscador deja solo lo que casa (por cliente)', h.indexOf('Casa de Ana') === -1 && h.indexOf('Visita V-12') > -1);
+  V.presuLista.buscar = 'nadie con esto';
+  comprueba('sin resultados, lo dice', vPresupuestos().indexOf('Ningún presupuesto con eso') > -1);
+  V.presuLista.buscar = '';
+
+  titulo('el tablero de presupuestos (17-12-2026)');
+  var hoyT = new Date().toISOString();
+  V.presuLista.vista = 'tablero';
+  V.presuLista.filas = [
+    { id: 't1', categoria: 'solar', titulo: 'Nave del polígono', total_venta: 1000, estado: 'generado', created_at: hoyT, cliente: { nombre: 'Talleres Uno' } },
+    { id: 't2', categoria: 'solar', titulo: null, total_venta: 2000, estado: 'generado', tl_quotation_id: 'x', tl_numero: '77', revisado_at: hoyT, created_at: hoyT, cliente: { nombre: 'Marta Dos' } },
+    { id: 't3', categoria: 'aerotermia', titulo: 'Aerotermia chalet', total_venta: 3000, estado: 'enviado', revisado_at: hoyT, enviado_cliente_at: '2026-12-01T10:00:00Z', created_at: hoyT, cliente: { nombre: 'Pere Tres' } },
+    { id: 't4', categoria: 'aerotermia', titulo: 'Pide cambios', total_venta: 3500, estado: 'enviado', revisado_at: hoyT, enviado_cliente_at: '2026-11-01T10:00:00Z', comentario_cliente_at: hoyT, comentario_cliente_tipo: 'modificacion', respuesta_cliente: 'pendiente', created_at: hoyT, cliente: { nombre: 'Lluc Cuatro' } },
+    { id: 't5', categoria: 'solar', titulo: 'Aceptado', total_venta: 4000, respuesta_cliente: 'aceptado', respondido_at: hoyT, created_at: hoyT, cliente: { nombre: 'Aina Cinco' } },
+    { id: 't6', categoria: 'solar', titulo: 'Rechazado', total_venta: 5000, respuesta_cliente: 'rechazado', created_at: hoyT, cliente: null },
+    { id: 't7', categoria: 'solar', titulo: 'Caducado', total_venta: 6000, respuesta_cliente: 'caducado', created_at: hoyT, cliente: { nombre: 'Biel Siete' } },
+  ];
+  igual('cada presupuesto, en su columna', V.presuLista.filas.map(presuColumna).join(' '), 'revisar enviar esperando esperando aceptado rechazado caducado');
+  var colsT = presuColumnas(V.presuLista.filas);
+  igual('seis columnas, también las vacías, en el orden del proceso', colsT.map(function (c) { return c.k + ':' + c.presus.length; }).join(' '), 'revisar:1 enviar:1 esperando:2 aceptado:1 rechazado:1 caducado:1');
+  igual('en «esperando», primero el que pide algo aunque se enviara antes', colsT[2].presus.map(function (p) { return p.id; }).join(' '), 't4 t3');
+  h = vPresupuestos();
+  comprueba('por defecto sale el tablero, con sus columnas', h.indexOf('tb-wrap') > -1 && h.indexOf('Por revisar') > -1 && h.indexOf('Revisados · por enviar') > -1 && h.indexOf('Enviados · esperando') > -1 && h.indexOf('Caducados') > -1);
+  comprueba('la tarjeta lleva el nombre del presupuesto, el cliente y el número', h.indexOf('Nave del polígono') > -1 && h.indexOf('Talleres Uno') > -1 && h.indexOf('Nº 77') > -1);
+  comprueba('sin nombre, el del cliente', h.indexOf('<div class="n">Marta Dos</div>') > -1);
+  comprueba('el que pide cambios va marcado', h.indexOf('El cliente pide cambios') > -1);
+  comprueba('sin cliente, lo avisa', h.indexOf('Sin cliente') > -1);
+  comprueba('las tarjetas abren el presupuesto y no se arrastran', h.indexOf('data-a="presuAbrir" data-id="t1"') > -1 && h.indexOf('draggable') === -1);
+  comprueba('botón para volver a la lista', h.indexOf('>Lista<') > -1);
+  V.presuLista.buscar = 'chalet';
+  igual('el buscador filtra también el tablero', presusFiltrados().map(function (p) { return p.id; }).join(' '), 't3');
+  V.presuLista.buscar = '77';
+  igual('y por número', presusFiltrados().map(function (p) { return p.id; }).join(' '), 't2');
+  V.presuLista.buscar = '';
+  V.presuLista.ultimo = 't5';
+  comprueba('el último abierto va resaltado', /tb-card ultimo" data-a="presuAbrir" data-id="t5"/.test(vPresupuestos()));
+  V.presuLista.ultimo = null;
   V.presuLista.filas = [];
   comprueba('si no hay ninguno, lo explica', vPresupuestos().indexOf('Todavía no hay presupuestos') > -1);
 
