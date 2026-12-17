@@ -1,0 +1,27 @@
+-- Etapa 148 (17-12-2026) · Auditoría de la tarifa «Vaillant 2026» contra el Catálogo
+-- General 2026 que pasó Enzo ese día («estos son los precios de Vaillant PVP, necesito
+-- que me audites todo»).
+--
+-- Las filas con precios NO van en este archivo (el repo es público). El SQL completo
+-- está en subir-a-supabase/ (fuera de git):
+--   etapa148_vaillant_2026_auditoria.sql   45 PVP al valor del PDF + nombre de los aroSTOR
+--   etapa148_vaillant_2026_faltaban.sql    22 productos que no se habían cargado
+-- y el informe, con las 928 referencias una a una, en el Drive:
+--   SYSEFEN DATA/07-Tarifas para app/informes/auditoria-vaillant-2026-12-17.xlsx
+--
+-- QUÉ SE ENCONTRÓ
+--   · 859 de 906 productos coincidían con el PDF. Toda la aerotermia coincidía.
+--   · 45 PVP distintos: toda la gama climaVAIR (aire acondicionado) y su filtro, entre un
+--     2 % y un 8 % por debajo del PDF. El catálogo recibido en noviembre traía otros
+--     precios para esa gama. Se ponen los del PDF, con un apunte por producto en
+--     precios_cambios (se deshace desde Ajustes → Precios → Historial).
+--   · 2 precios se dejan distintos a propósito (actuador con final de carrera y adaptador
+--     de colector: el PDF los trae intercambiados; ver etapa105).
+--   · 22 productos no estaban: fancoils aroVAIR y recuperadores recoVAIR. Van en tablas
+--     con la referencia y el precio en filas separadas, y el extractor
+--     (herramientas/extrae-tarifa-vaillant-2026.py) se salta las filas con varias
+--     referencias. Cargados a mano, con el 43 % de descuento del resto de la tarifa.
+--   · Los 8 aroSTOR sueltos estaban con el nombre de la tabla («VWL B 260/6 260») y en la
+--     familia «otros»: buscando «aroSTOR» no salían. Ahora se llaman «Bomba de calor de
+--     ACS aroSTOR…» y van en «termo». Su precio no cambia.
+--   · 10 referencias con precio siguen sin cargar porque el PDF trae el nombre cortado.
