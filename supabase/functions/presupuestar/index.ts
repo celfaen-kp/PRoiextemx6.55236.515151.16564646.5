@@ -47,6 +47,7 @@ import { conInversoresDelCatalogo, calcularFV } from './fv.js';
 import { leerRutaFV, ponerRutaFV, listaModeloFV, valorDesdeCosteUd, productoPara, conceptoPara, planMargen, categoriaDeTarifa } from './precios.js';
 import { opcionesAero, sustituirEquiposAero, esInercia, esAcumuladorAcs } from './aero.js';
 import { calcularAire } from './aire.js';
+import { acompanantes, acompanantesNuevas, AUTO_ACOMPANA } from './acompanan.js';
 
 // El certificado energético de los presupuestos fotovoltaicos, en el catálogo.
 const REF_CERTIFICADO_FV = 'FV-13-010';
@@ -640,6 +641,8 @@ async function atender(req: Request): Promise<Response> {
     // libres (lo escrito es la venta). Se insertan detrás de las que hay.
     // deno-lint-ignore no-explicit-any
     const nuevas: any[] = Array.isArray(b.lineas_nuevas) ? b.lineas_nuevas.slice(0, 100) : [];
+    // Lo que entra solo detrás de lo añadido (acompanan.js): se le cuenta a la app.
+    const acompanan: string[] = [];
     if (nuevas.length) {
       const { data: lookupRec } = await sb.from('tablas_lookup').select('clave, entrada, valor').eq('categoria', String(pre.categoria || ''));
       const refsNuevas = [...new Set(nuevas.map((l) => String(l.producto_ref || '')).filter(Boolean))];
@@ -671,6 +674,50 @@ async function atender(req: Request): Promise<Response> {
           iva: m.iva == null ? 21 : m.iva, origen: 'manual', origen_regla_id: null, origen_inputs: m.origen_inputs, confirmada: true,
         };
       }).filter(Boolean);
+      // Lo que acompaña a lo que se añade ahora (Enzo, 17-12-2026; acompanan.js): con una
+      // batería, su mano de obra si el presupuesto no la lleva; con un aire de conductos,
+      // sus dos rejillas. Solo por lo que entra ahora: lo que ya estaba guardado no cambia.
+      // Si algo de esto falla, las líneas pedidas se añaden igual.
+      if (filas.length && !/aislada/i.test(String(pre.motor_version || ''))) {
+        try {
+          const { data: yaHay } = await sb.from('presupuesto_lineas').select('id, producto_ref, descripcion, cantidad, seccion, origen_inputs').eq('presupuesto_id', id);
+          const colsA = 'referencia, nombre, familia, unidad, precio_tarifa, descuento_proveedor, detalle_tecnico, especificaciones, iva, atributos, activo';
+          const refsViejas = [...new Set((yaHay || []).map((l) => String(l.producto_ref || '')).filter((r) => r && !prodsNuevas[r]))];
+          // deno-lint-ignore no-explicit-any
+          const prodsAco: Record<string, any> = Object.assign({}, prodsNuevas);
+          if (refsViejas.length) {
+            const { data: pv } = await sb.from('productos').select('referencia, nombre, familia, atributos').in('referencia', refsViejas);
+            (pv || []).forEach((p) => { if (!prodsAco[p.referencia]) prodsAco[p.referencia] = p; });
+          }
+          const aco = acompanantesNuevas(yaHay || [], filas, prodsAco);
+          // deno-lint-ignore no-explicit-any
+          const refsPoner = aco.poner.map((x: any) => String(x.producto_ref));
+          if (refsPoner.length) {
+            let pp = (await sb.from('productos').select(colsA + ', recargo, aplica_cdc').in('referencia', refsPoner).eq('activo', true)).data;
+            if (!pp) pp = (await sb.from('productos').select(colsA).in('referencia', refsPoner).eq('activo', true)).data;
+            // deno-lint-ignore no-explicit-any
+            aco.poner.forEach((x: any) => {
+              const prod = (pp || []).find((p) => p.referencia === x.producto_ref);
+              if (!prod) return;
+              const m = lineaManual({ producto_ref: x.producto_ref, descripcion: prod.nombre, cantidad: x.cantidad, unidad: prod.unidad || 'ud', seccion: x.seccion, iva: prod.iva }, prod, lookupRec || []);
+              orden += 1;
+              filas.push({
+                presupuesto_id: id, orden, seccion: m.seccion || 'Otros', producto_ref: m.producto_ref, descripcion: m.descripcion,
+                detalle_tecnico: m.detalle_tecnico, especificaciones: prod.especificaciones || [], cantidad: m.cantidad, unidad: m.unidad,
+                precio_tarifa: m.precio_tarifa, precio_coste: m.precio_coste, dto_linea_pct: 0, precio_venta: 0,
+                iva: m.iva == null ? 21 : m.iva, origen: 'manual', origen_regla_id: null,
+                origen_inputs: { auto: AUTO_ACOMPANA, ref: String(x.producto_ref), por: x.por }, confirmada: Number(m.precio_tarifa) > 0,
+              });
+              acompanan.push((Number(m.cantidad) || 1) + ' × ' + m.descripcion);
+            });
+          }
+          // deno-lint-ignore no-explicit-any
+          for (const a of aco.ajustar as any[]) {
+            const { error: errA } = await sb.from('presupuesto_lineas').update({ cantidad: a.cantidad }).eq('id', a.id);
+            if (!errA) acompanan.push('rejillas: ahora ' + a.cantidad);
+          }
+        } catch (_) { /* sin lo que acompaña, lo pedido se añade igual */ }
+      }
       if (filas.length) {
         const { error: errN } = await sb.from('presupuesto_lineas').insert(filas);
         if (errN) return json({ error: 'No se pudieron añadir las líneas nuevas: ' + errN.message }, 500);
@@ -708,7 +755,7 @@ async function atender(req: Request): Promise<Response> {
       const { data: sueltas } = await sb.from('presupuesto_lineas').select(COLS_CATALOGAR).eq('presupuesto_id', id).eq('origen', 'manual').is('producto_ref', null);
       catalogados = await catalogarLineas(sb, sueltas || [], 'presupuesto');
     } catch (_) { /* el catálogo no para el recálculo */ }
-    return json({ ok: true, presupuesto_id: id, dto_global_pct: dto, catalogados, totales: {
+    return json({ ok: true, presupuesto_id: id, dto_global_pct: dto, catalogados, acompanan, totales: {
       bruto: t.total_bruto, dto_linea: t.total_dto_linea, subtotal: t.subtotal,
       dto_global: t.total_dto_global, total: t.total, coste: coste.total, lineas_sin_coste: coste.lineas_sin_coste },
       // Interno (1.4): lo que gana Sysefen y el descuento que aguanta. Nunca al cliente.
@@ -1025,6 +1072,44 @@ async function atender(req: Request): Promise<Response> {
   // identifican por descripción (y referencia), así siguen fuera al recalcular.
   const quitar = new Set((Array.isArray(b.lineas_quitar) ? b.lineas_quitar : []).map((x) => String(x || '')).filter(Boolean));
   const claveLinea = (l: { producto_ref?: string | null; descripcion?: string }) => String(l.producto_ref || '') + '|' + String(l.descripcion || '');
+  // Lo que acompaña a un equipo (Enzo, 17-12-2026; acompanan.js): la mano de obra de la
+  // batería (una; dos con más de 6 baterías) y las rejillas de un aire de conductos (dos
+  // por máquina), haya entrado el equipo por el motor o del catálogo. Si la persona quitó
+  // la línea en la pantalla, sigue quitada (y no se avisa de ella). La aislada tiene sus
+  // propias jornadas de equipos y no pasa por aquí.
+  if (!aislada) {
+    // deno-lint-ignore no-explicit-any
+    const prodsAco: Record<string, any> = Object.assign({}, cfg.productos || {}, productosExtra);
+    const aco = acompanantes(res.lineas, prodsAco);
+    // deno-lint-ignore no-explicit-any
+    aco.ajustar.forEach((a: any) => { if (res.lineas[a.indice]) res.lineas[a.indice].cantidad = a.cantidad; });
+    if (aco.poner.length) {
+      const cols = 'referencia, nombre, familia, unidad, precio_tarifa, descuento_proveedor, detalle_tecnico, iva, atributos, activo';
+      // deno-lint-ignore no-explicit-any
+      const refsAco = aco.poner.map((x: any) => String(x.producto_ref));
+      let ps = (await sb.from('productos').select(cols + ', recargo, aplica_cdc').in('referencia', refsAco)).data;
+      if (!ps) ps = (await sb.from('productos').select(cols).in('referencia', refsAco)).data;
+      // De atrás adelante, para que las posiciones sigan valiendo al ir metiendo líneas.
+      // deno-lint-ignore no-explicit-any
+      aco.poner.slice().sort((x: any, y: any) => y.despues_de - x.despues_de).forEach((x: any) => {
+        const prod = (ps || []).find((p) => p.referencia === x.producto_ref && p.activo !== false) || null;
+        const que = x.por === 'bateria' ? 'La mano de obra de la batería' : 'Las rejillas del aire de conductos';
+        if (!prod) { res.incidencias.push({ nivel: 'error', codigo: 'acompana_sin_producto', mensaje: que + ': «' + String(x.producto_ref) + '» no está en el catálogo (o está inactivo) y no se ha incluido. Añádelo a mano.', campo: null }); return; }
+        const linea = lineaManual({ producto_ref: x.producto_ref, descripcion: prod.nombre, cantidad: x.cantidad, unidad: prod.unidad || 'ud', seccion: x.seccion, iva: prod.iva }, prod, cfg.lookup);
+        linea.origen_inputs = { auto: AUTO_ACOMPANA, ref: String(x.producto_ref), por: x.por };
+        if (quitar.has(claveLinea(linea))) return;
+        // Un producto a 0 € no es gratis: es un precio pendiente, como en el resto del motor.
+        if (!(Number(linea.precio_tarifa) > 0)) {
+          linea.confirmada = false;
+          res.incidencias.push({ nivel: 'aviso', codigo: 'precio_pendiente', mensaje: '«' + prod.nombre + '» (' + String(x.producto_ref) + ') no tiene precio en el catálogo: ponlo en Ajustes → Precios o en la línea.', campo: null });
+        }
+        res.lineas.splice(x.despues_de + 1, 0, linea);
+        res.incidencias.push({ nivel: 'aviso', codigo: 'acompana', mensaje: x.aviso, campo: null });
+      });
+    }
+    // deno-lint-ignore no-explicit-any
+    aco.avisos.forEach((m: any) => res.incidencias.push({ nivel: 'aviso', codigo: 'acompana', mensaje: m, campo: null }));
+  }
   if (quitar.size) res.lineas = res.lineas.filter((l) => !quitar.has(claveLinea(l)));
   // La clave de cada línea ANTES de retocarla (2-12-2026): con ella se apuntan en la
   // pantalla lo quitado, lo retocado y el orden. Si el retoque cambia la descripción,

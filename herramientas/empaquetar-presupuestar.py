@@ -22,7 +22,7 @@ cab = "// EMPAQUETADO por herramientas/empaquetar-presupuestar.py: no editar aqu
 out = os.path.join(RAIZ, 'subir-a-supabase', 'presupuestar')
 os.makedirs(out, exist_ok=True)
 # El orden importa solo para leerlo; los módulos se usan al atender la petición.
-MODULOS = ('formulas.js', 'cadena.js', 'motor.js', 'fv.js', 'hibrido.js', 'aislada.js', 'aero.js', 'aire.js', 'precios.js')
+MODULOS = ('formulas.js', 'cadena.js', 'motor.js', 'fv.js', 'hibrido.js', 'aislada.js', 'aero.js', 'aire.js', 'precios.js', 'acompanan.js')
 for f in MODULOS:
     p = os.path.join(out, f)
     if os.path.exists(p): os.remove(p)

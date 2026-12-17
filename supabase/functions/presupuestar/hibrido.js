@@ -113,16 +113,20 @@ export function presupuestarFV(datos, mod, cfg) {
   const tesla = conBateria && String(datos.bateria_marca || '').toLowerCase() === 'tesla';
   let inversorFuera = (conBateria || preparado) && fronius;
   let r = null;
+  // La mano de obra de la batería (Enzo, 17-12-2026): ya no es un día más de la pareja
+  // dentro de la llave en mano (jornadaBateria), sino su línea aparte del catálogo, «Mano
+  // de obra y material baterías», que pone la función con acompanan.js. Por eso aquí el
+  // presupuestador se llama siempre sin el día de la batería.
   // Si el modelo lleva inversores Plus (los del catálogo, 4-11-2026), el v2
   // elige el híbrido él mismo y solo la batería sale del motor por capítulos.
   // Con Tesla no hay inversor aparte (el Powerwall lo lleva dentro): como antes.
   if (inversorFuera && !tesla) {
-    const r2 = calcularFV(m.entrada, modelo, { chapaAMedida: false, inversorFuera: false, hibrido: true, jornadaBateria: conBateria, pasarATrifasico: true });
+    const r2 = calcularFV(m.entrada, modelo, { chapaAMedida: false, inversorFuera: false, hibrido: true, jornadaBateria: false, pasarATrifasico: true });
     if (r2.kw_inv !== null) { r = r2; inversorFuera = false; }
   }
   // Huawei (23-11-2026): el inversor lo elige siempre el v2, del catálogo. Con
   // batería, o preparado para ella, solo entre los que admiten LUNA2000.
-  if (!r) r = calcularFV(m.entrada, modelo, { chapaAMedida: false, inversorFuera, hibrido: huawei && (conBateria || preparado), jornadaBateria: conBateria, pasarATrifasico: true });
+  if (!r) r = calcularFV(m.entrada, modelo, { chapaAMedida: false, inversorFuera, hibrido: huawei && (conBateria || preparado), jornadaBateria: false, pasarATrifasico: true });
   // Si el v2 ha pasado el presupuesto a trifásico (monofásico que se queda corto,
   // 11-11-2026), el resto del motor (reglas por capítulos, cargador) va también en trifásico.
   if (r.sumi_cambiado) datos = Object.assign({}, datos, { suministro: 'trifasico' });
@@ -203,14 +207,20 @@ export function presupuestarFV(datos, mod, cfg) {
 //     Networking)», apartado PV+ESS, support.huawei.com, doc EDOC1100323733,
 //     leído el 24-11-2026). Las fases de cada SmartGuard y el cable como pieza
 //     aparte (04072551), de los manuales del SmartGuard-63A-S0 y -T0;
-//   · «Instalación batería y pequeño material» y «Legalización»: los dos
-//     productos del catálogo propio que Enzo usó en el 894, a su precio del
-//     catálogo (se cambian en Ajustes → Precios).
+//   · la mano de obra de la batería y «Legalización»: dos productos del
+//     catálogo propio, a su precio del catálogo (se cambian en Ajustes →
+//     Precios). La mano de obra era «Instalación batería y pequeño material»,
+//     la del 894; desde el 17-12-2026 es «Mano de obra y material baterías»,
+//     la que acompaña a toda batería (acompanan.js).
 // El soporte o bancada del capítulo 04 (FV-04-004) no entra: va en el pequeño
 // material de la instalación.
 // =============================================================================
 export const SOLO_BATERIA = {
-  instalacion: 'SY-INSTALACION-BATERIA-Y-PEQUEN-6C01',
+  // Hasta el 17-12-2026 era «Instalación batería y pequeño material» (SY-INSTALACION-BATERIA-Y-PEQUEN-6C01,
+  // la del 894). Enzo, 17-12-2026: «solo por la batería la instalación es eso» (la mano de obra y
+  // material de baterías); es la misma que acompaña a cualquier batería (acompanan.js), que le pone
+  // dos unidades si son más de 6 baterías.
+  instalacion: 'SY-MANO-DE-OBRA-Y-MATERIAL-BATE-A8C5',
   legalizacion: 'SY-LEGALIZACION-8837',
   huawei_dongle: 'FV-HUAWEI-SMART-DONGLE-WLAN-FE-SUPPORTING-WLAN-HOTSPOT',
   huawei_cable: 'FV-HUAWEI-ACCESORIO-SMARTGUARD-CABLE-DE-COMUNICACION',

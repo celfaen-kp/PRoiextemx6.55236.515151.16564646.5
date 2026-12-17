@@ -476,6 +476,8 @@ igual('10 paneles mono con batería: el v2 elige el Primo 5.0 Plus', rCat.fv2.mo
 comprueba('la línea del inversor va dentro del v2 (no del motor por capítulos)', rCat.fv2.partidas.some(function (x) { return x.partida === 'Inversor' && x.cantidad === 1; }) && refsInv(rCat).length === 0);
 comprueba('y lo avisa', rCat.incidencias.some(function (i) { return /inversor híbrido Fronius Primo GEN24 SC 5.0 Plus/.test(i.mensaje); }));
 comprueba('la batería sigue saliendo del motor por capítulos', rCat.lineas.some(function (l) { return /^FV-/.test(String(l.producto_ref || '')) && /BYD|bater/i.test(String(l.descripcion || '')); }));
+igual('con batería ya no hay un día más de montaje dentro de la llave en mano (17-12-2026): 10 paneles, 2 jornadas', rCat.fv2.jornadas, 2);
+comprueba('la mano de obra de la batería no sale de aquí: la pone la función detrás (acompanan.js)', !rCat.lineas.some(function (l) { return /mano de obra/i.test(String(l.descripcion || '')) && /bater/i.test(String(l.descripcion || '')); }));
 var r40cat = presupuestarFV(con({ baterias: 'si', baterias_kwh: 10, bateria_marca: 'byd', paneles_manual: 40, suministro: 'trifasico', filas_paneles: [{ paneles: 10 }, { paneles: 10 }, { paneles: 10 }, { paneles: 10 }] }), modCat, config);
 igual('40 paneles trifásico con batería: Verto 20.0 Plus', r40cat.fv2.mod_inv, 'Fronius Verto 20.0 Plus');
 var rTesla = presupuestarFV(con({ baterias: 'si', baterias_kwh: 13.5, bateria_marca: 'tesla', paneles_manual: 10 }), modCat, config);
@@ -516,7 +518,7 @@ comprueba('todo en «Almacenamiento» y con su precio', sByd.lineas.every(functi
 comprueba('avisa de que hay que mirar el inversor que tiene, y de nada de la instalación', sByd.incidencias.length === 1 && sByd.incidencias[0].codigo === 'solo_bateria' && sByd.incidencias[0].mensaje.indexOf('admite esta batería') > 0);
 comprueba('la versión del motor lo dice', /solo batería$/.test(sByd.motor_version) && sByd.variables.solo_bateria === 1);
 igual('y del catálogo entran la instalación y la legalización', extrasSoloBateria(SOLO({ bateria_marca: 'byd', baterias_kwh: 10 })).map(function (x) { return x.producto_ref + ':' + x.seccion; }).join(' | '),
-  'SY-INSTALACION-BATERIA-Y-PEQUEN-6C01:Instalación y legalización | SY-LEGALIZACION-8837:Instalación y legalización');
+  'SY-MANO-DE-OBRA-Y-MATERIAL-BATE-A8C5:Instalación y legalización | SY-LEGALIZACION-8837:Instalación y legalización');
 var sBk = presupuestarSoloBateria(SOLO({ bateria_marca: 'byd', baterias_kwh: 10, backup: true, backup_modo: 'manual', backup_tipo: 'parcial' }), config);
 comprueba('con backup manual de Fronius: PV Point y cuadro de cargas críticas', !!linea(sBk, 'FV-FRONIUS-PV-POINT-COMFORT') && !!linea(sBk, 'FV-04-006'));
 var sTes = presupuestarSoloBateria(SOLO({ bateria_marca: 'tesla', baterias_kwh: 27, suministro: 'trifasico', backup: true }), config);
@@ -532,11 +534,11 @@ var sHua = presupuestarSoloBateria(dHua, config);
 comprueba('Huawei: el motor por capítulos no pone nada (la batería es del catálogo) y pide elegir el modelo', sHua.lineas.length === 0 && sHua.incidencias.some(function (i) { return i.campo === 'bateria_ref' && i.mensaje.indexOf('LUNA2000') > 0; }));
 comprueba('con el modelo elegido ya no lo pide', !presupuestarSoloBateria(SOLO({ inversor_marca: 'huawei', bateria_marca: 'huawei', baterias_kwh: 10, bateria_ref: 'FV-HUAWEI-LUNA2000-5-S1-MODULO-DE-BATERIA' }), config).incidencias.some(function (i) { return i.campo === 'bateria_ref'; }));
 igual('Huawei monofásico con backup: cable, SmartGuard S0, instalación y legalización, en ese orden y sin dongle', extrasSoloBateria(dHua).map(function (x) { return x.producto_ref; }).join(' | '),
-  'FV-HUAWEI-ACCESORIO-SMARTGUARD-CABLE-DE-COMUNICACION | FV-HUAWEI-SMARTGUARD-63A-S0 | SY-INSTALACION-BATERIA-Y-PEQUEN-6C01 | SY-LEGALIZACION-8837');
+  'FV-HUAWEI-ACCESORIO-SMARTGUARD-CABLE-DE-COMUNICACION | FV-HUAWEI-SMARTGUARD-63A-S0 | SY-MANO-DE-OBRA-Y-MATERIAL-BATE-A8C5 | SY-LEGALIZACION-8837');
 comprueba('y avisa de por qué no va el dongle', sHua.incidencias.some(function (i) { return i.campo === 'backup' && i.mensaje.indexOf('no el Smart Dongle') > 0 && i.mensaje.indexOf('63A-S0') > 0; }));
 comprueba('en trifásico, el SmartGuard T0', extrasSoloBateria(SOLO({ inversor_marca: 'huawei', bateria_marca: 'huawei', baterias_kwh: 10, backup: true, suministro: 'trifasico' })).some(function (x) { return x.producto_ref === 'FV-HUAWEI-SMARTGUARD-63A-T0'; }));
 igual('sin backup, el Smart Dongle y ni SmartGuard ni cable', extrasSoloBateria(SOLO({ inversor_marca: 'huawei', bateria_marca: 'huawei', baterias_kwh: 10 })).map(function (x) { return x.producto_ref; }).join(' | '),
-  'FV-HUAWEI-SMART-DONGLE-WLAN-FE-SUPPORTING-WLAN-HOTSPOT | SY-INSTALACION-BATERIA-Y-PEQUEN-6C01 | SY-LEGALIZACION-8837');
+  'FV-HUAWEI-SMART-DONGLE-WLAN-FE-SUPPORTING-WLAN-HOTSPOT | SY-MANO-DE-OBRA-Y-MATERIAL-BATE-A8C5 | SY-LEGALIZACION-8837');
 comprueba('los módulos del 894: 10 kWh con la LUNA2000-5-S1 son 2 y una base', modBase({ atributos: { capacidad_kwh: 5, base_ref: 'FV-HUAWEI-LUNA2000-S1-BASE-Y-MODULO-DE-CONTROL', modulos_por_base: 3 } }, 10) === '2+1');
 comprueba('todo lo añadido es una unidad y va marcado como del motor', extrasSoloBateria(dHua).every(function (x) { return x.cantidad === 1 && x._auto === 'solo_bateria'; }));
 var sSin = presupuestarSoloBateria(SOLO({ bateria_marca: 'byd' }), config);
@@ -599,7 +601,7 @@ igual('primero la batería y después los paneles', rAmb.lineas.map(function (l)
 comprueba('las líneas son las de las dos cosas por separado', rAmb.lineas.length === sByd.lineas.length + a4.lineas.length && totalDe(rAmb) === Math.round((totalDe(sByd) + totalDe(a4)) * 100) / 100);
 comprueba('la versión lo dice y no avisa de «sin trámites»: la legalización entra con la batería', /batería y paneles · FV v2 prueba$/.test(rAmb.motor_version) && !rAmb.incidencias.some(function (i) { return i.mensaje.indexOf('Sin trámites') === 0; }) && rAmb.incidencias.some(function (i) { return i.mensaje.indexOf('Batería en una instalación que ya existe') === 0; }));
 igual('del catálogo: el pequeño material de los paneles y, al final, la instalación y la legalización de la batería', extrasAmpliacion(dAmb).map(function (x) { return x.cantidad + '×' + x.producto_ref; }).join(' | '),
-  '4×' + SOLO_PANELES.pequeno_material + ' | 1×SY-INSTALACION-BATERIA-Y-PEQUEN-6C01 | 1×SY-LEGALIZACION-8837');
+  '4×' + SOLO_PANELES.pequeno_material + ' | 1×SY-MANO-DE-OBRA-Y-MATERIAL-BATE-A8C5 | 1×SY-LEGALIZACION-8837');
 comprueba('solo batería sigue igual por este camino', JSON.stringify(presupuestarAmpliacion(SOLO({ bateria_marca: 'byd', baterias_kwh: 10 }), modAmp, config).lineas) === JSON.stringify(sByd.lineas) && extrasAmpliacion(SOLO({ bateria_marca: 'byd', baterias_kwh: 10 })).length === 2);
 comprueba('y solo paneles, igual que su función', JSON.stringify(presupuestarAmpliacion(PAN({ paneles_manual: 4 }), modAmp, config).lineas) === JSON.stringify(a4.lineas) && extrasAmpliacion(PAN({ paneles_manual: 4 })).length === 1);
 

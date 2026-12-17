@@ -601,7 +601,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '36.8'; // versión visible de la app (única fuente)
+const APP_VERSION = '36.9'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -12881,7 +12881,7 @@ function camposSolarHTML(f) {
         : marcaSel === 'huawei' ? 'Con Huawei: el SmartGuard del suministro con su cable de comunicación, en vez del Smart Dongle (Huawei indica instalar solo uno de los dos).'
         : f.inversor === 'deye' ? 'Con Deye el backup no entra solo: añádelo del catálogo si hace falta.'
         : 'Con Fronius: PV Point Comfort. El Backup Switch se añade del catálogo si hace falta.'}</div>
-      <div class="tiny" style="margin-top:14px">Entran también «Instalación batería y pequeño material» y «Legalización», a su precio del catálogo (se cambian en Precios).</div>`;
+      <div class="tiny" style="margin-top:14px">Entran también «Mano de obra y material baterías» (una; dos con más de 6 baterías) y «Legalización», a su precio del catálogo (se cambian en Precios).</div>`;
     // Los paneles que se añaden: cuántos, dónde van y cómo se montan.
     const jAuto = n ? Math.max(1, Math.ceil(n / 8)) : 0;
     const paneles = !f.solo_paneles ? '' : `${dos ? '<div class="h2" style="margin-top:26px">Paneles que se añaden</div>' : ''}
@@ -13260,14 +13260,16 @@ A.presuGuardarCambios = async (comoNuevo) => {
     const rc = await visitasDB.recalcularPresupuesto(v.datos.id, e.dto, nuevas, presuEditConIncremento(v.datos) ? Number(e.inc) || 0 : undefined);
     if (rc && rc.catalogados) toast(rc.catalogados === 1 ? 'Producto nuevo guardado en el catálogo propio.' : rc.catalogados + ' productos nuevos guardados en el catálogo propio.');
     V.presuEdit = null;
+    // Lo que entra solo detrás de lo añadido (17-12-2026): la mano de obra de una batería, las rejillas de un aire de conductos.
+    const acompana = rc && Array.isArray(rc.acompanan) && rc.acompanan.length ? ' Añadido también: ' + rc.acompanan.join(' · ') + '.' : '';
     V.presuLista.cargado = false; A.cargarPresupuestos();
     await A.presuAbrir(v.datos.id);
     // 5 · si la oferta ya está en Teamleader, se actualiza allí con estas líneas (27-10-2026)
     if (v.datos.tl_quotation_id) {
       toast('Guardado. Actualizando la oferta en Teamleader…');
-      try { await visitasDB.actualizarPresupuestoEnTeamleader(v.datos.id); toast('Presupuesto actualizado, también en Teamleader.'); await A.presuAbrir(v.datos.id); }
+      try { await visitasDB.actualizarPresupuestoEnTeamleader(v.datos.id); toast('Presupuesto actualizado, también en Teamleader.' + acompana); await A.presuAbrir(v.datos.id); }
       catch (err) { avisar('Guardado en la app, pero no en Teamleader: ' + msgError(err)); }
-    } else toast(anterior ? 'Presupuesto nuevo creado. El anterior' + (anterior.tl_numero ? ' (nº ' + anterior.tl_numero + ')' : '') + ' sigue como estaba.' : 'Presupuesto actualizado.');
+    } else toast(anterior ? 'Presupuesto nuevo creado. El anterior' + (anterior.tl_numero ? ' (nº ' + anterior.tl_numero + ')' : '') + ' sigue como estaba.' + acompana : 'Presupuesto actualizado.' + acompana);
   } catch (err) {
     e.guardando = false; render();
     // Si la copia ya estaba hecha, se sigue sobre ella: «Guardar cambios» reintenta sin crear otra.
