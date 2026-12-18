@@ -188,7 +188,7 @@ async function buzonRespuestas(sb: any): Promise<string> {
 }
 // `de`: remitente propio (el buzón de contacto, para lo que va al cliente). Si Resend no lo
 // admite, el correo sale igualmente del noreply de siempre, con el mismo «responder a».
-async function mandar(RESEND: string, msg: { to: string[]; cc?: string[]; reply_to?: string; subject: string; text: string; html: string; attachments?: { filename: string; content: string }[] }, de?: string) {
+async function mandar(RESEND: string, msg: { to: string[]; cc?: string[]; bcc?: string[]; reply_to?: string; subject: string; text: string; html: string; attachments?: { filename: string; content: string }[] }, de?: string) {
   const enviar = (from: string) => fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' },
     body: JSON.stringify(Object.assign({ from }, msg)),
@@ -696,7 +696,9 @@ Deno.serve(async (req) => {
     <p>${esc(T.saludo)}<br><b>${esc(yo.nombre || 'Sysefen')}</b><br>Sysefen</p>`;
   const cuerpoTxt = `${mensaje ? mensaje + '\n\n' : ''}${textos.join('\n\n')}\n\n${T.pie}\n\n${T.saludo}\n${yo.nombre || 'Sysefen'}\nSysefen`;
   try {
-    await mandar(RESEND, Object.assign({ to: [para], subject: asunto, text: cuerpoTxt, html: marco(ps.length === 1 ? T.titulo1 : T.tituloN, cuerpoHtml), attachments: adjuntos.length || extras.length ? adjuntos.concat(extras) : undefined }, cc.length ? { cc } : {}, replyTo ? { reply_to: replyTo } : {}), remitenteCliente(buzon) || undefined);
+    await mandar(RESEND, Object.assign({ to: [para], subject: asunto, text: cuerpoTxt, html: marco(ps.length === 1 ? T.titulo1 : T.tituloN, cuerpoHtml), attachments: adjuntos.length || extras.length ? adjuntos.concat(extras) : undefined }, cc.length ? { cc } : {}, replyTo ? { reply_to: replyTo } : {},
+      // Copia oculta al buzón (Enzo, 18-12-2026: «todo a contacto»): lo enviado no queda en «Enviados» de ese buzón, así que le llega una copia.
+      buzon && ![para].concat(cc).some((x: string) => limpio(x).toLowerCase() === buzon.toLowerCase()) ? { bcc: [buzon] } : {}), remitenteCliente(buzon) || undefined);
   } catch (e) { return json({ error: 'No se pudo mandar el correo: ' + (e as Error).message }, 502); }
   const NOMBRE_IDIOMA: Record<string, string> = { en: 'en inglés', ca: 'en catalán', de: 'en alemán' };
   try { await sb.from('cliente_bitacora').insert({ cliente_id: clienteId, tipo: 'email', texto: (ps.length === 1 ? 'Presupuesto enviado' : ps.length + ' presupuestos enviados') + ' por correo a ' + para + (NOMBRE_IDIOMA[idioma] ? ' ' + NOMBRE_IDIOMA[idioma] : '') + ': ' + ordenados.map((p) => tituloCliente(p)).join(' · ') + (extras.length ? ' · Adjuntos: ' + extras.map((x) => x.filename).join(', ').slice(0, 300) : '') + (mensaje ? ' · Mensaje: ' + mensaje.slice(0, 200) : ''), por: yo.id }); } catch (_) { /* sin bitácora */ }

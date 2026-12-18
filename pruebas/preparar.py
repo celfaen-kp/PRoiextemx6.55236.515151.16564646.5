@@ -139,6 +139,9 @@ if ruta.exists():
 for origen, destino in (('firmar.html', 'firmar.html'), ('sitio-firma/index.html', 'sitio-firma.html'),
                         ('supabase/functions/presupuesto-cliente/index.ts', 'presupuesto-cliente.ts'),
                         ('supabase/functions/recordatorio-citas/index.ts', 'recordatorio-citas.ts'),
+                        # De quién salen los correos al cliente (18-12-2026).
+                        ('supabase/functions/teamleader-factura/index.ts', 'teamleader-factura.ts'),
+                        ('supabase/functions/correo-visita/index.ts', 'correo-visita.ts'),
                         # La versión publicada y el service worker, para comprobar que van a la par (1-12-2026).
                         ('version.json', 'version.json'), ('sw.js', 'sw.js'),
                         ('sql/etapa133_cierre_automatico_fichajes.sql', 'etapa133.sql'),

@@ -124,7 +124,7 @@ titulo('ver el PDF y enviarla al cliente');
 comprueba('el botón dice «Ver PDF»', ver(F1).indexOf('>Ver PDF<') > 0);
 comprueba('una contabilizada se puede enviar; un borrador no', ver(F2).indexOf('data-a="fac_correoAbrir"') > 0 && ver(F3).indexOf('fac_correoAbrir') < 0);
 var hco = ver(F2, { confirmar: 'correo', v: { fecha: HOY, importe: '', concepto: '', para: 'cliente@correo.com', cc: '', asunto: 'Factura 2026 / 129 · Sysefen', texto: 'Hola:\n\nTe adjuntamos la factura.' } });
-comprueba('el correo: para, copia, asunto y mensaje editables, y de dónde sale', hco.indexOf('data-f="fac:v:para"') > 0 && hco.indexOf('value="cliente@correo.com"') > 0 && hco.indexOf('data-f="fac:v:texto"') > 0 && hco.indexOf('noreply@sysefen.com') > 0 && hco.indexOf('data-a="fac_correo"') > 0);
+comprueba('el correo: para, copia, asunto y mensaje editables, y de dónde sale', hco.indexOf('data-f="fac:v:para"') > 0 && hco.indexOf('value="cliente@correo.com"') > 0 && hco.indexOf('data-f="fac:v:texto"') > 0 && hco.indexOf('contacto@sysefen.com') > 0 && hco.indexOf('noreply@') < 0 && hco.indexOf('data-a="fac_correo"') > 0);
 comprueba('si ya se envió, lo dice y ofrece volver a enviar', ver(Object.assign({}, F2, { enviada_app_at: '2026-11-11T09:00:00Z', enviada_app_a: 'cliente@correo.com' })).indexOf('Enviada por correo a cliente@correo.com el 11/11/2026') > 0 && ver(Object.assign({}, F2, { enviada_app_at: '2026-11-11T09:00:00Z' })).indexOf('Volver a enviar') > 0);
 
 titulo('el paquete de la gestoría');

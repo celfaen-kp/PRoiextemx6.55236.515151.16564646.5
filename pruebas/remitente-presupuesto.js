@@ -29,4 +29,17 @@ comprueba('la copia firmada al cliente, igual', fnP.indexOf('let replyTo = buzon
 comprueba('el aviso a la oficina no cambia de remitente', /await mandar\(RESEND, \{ to: paraOf,[^\n]*\n[^\n]*\n[^\n]*\}\);/.test(fnP) || fnP.indexOf("if (paraOf.length) await mandar(RESEND, { to: paraOf,") > -1);
 comprueba('si Resend rechaza el remitente, sale del de siempre', fnP.indexOf("r = await enviar(REMITENTE);") > -1 && fnR.indexOf('r = await enviarAviso(REMITENTE);') > -1);
 comprueba('el aviso de vencimiento sale del buzón de respuestas', fnR.indexOf('const deAviso = remitenteCliente(correoRespuestas);') > -1);
+
+titulo('todo lo que va al cliente, desde contacto («todo a contacto», 18-12-2026)');
+var fnF = read(RUTA_TMP + '/teamleader-factura.ts'), fnV = read(RUTA_TMP + '/correo-visita.ts');
+var deF = hacer(fnF, 'remitente de la factura'), deV = hacer(fnV, 'remitente de la visita');
+igual('la factura y el correo de visita usan la misma regla', [deF('contacto@sysefen.com'), deF('x@gmail.com'), deV('contacto@sysefen.com'), deV('')].join('|'), 'Sysefen <contacto@sysefen.com>||Sysefen <contacto@sysefen.com>|');
+comprueba('la factura se responde al buzón antes que a la oficina o a quien la envía', fnF.indexOf('let replyTo = buzon;') > -1 && fnF.indexOf('de: remitenteCliente(buzon) || undefined') > -1);
+comprueba('y si Resend rechaza el remitente, sale del de siempre', fnF.indexOf('r = await enviar(REMITENTE);') > -1 && fnV.indexOf('r = await enviar(REMITENTE);') > -1);
+comprueba('el correo de visita se responde al buzón', fnV.indexOf('buzon ? { reply_to: buzon } : {}') > -1 && fnV.indexOf('responder: !!buzon') > -1);
+comprueba('y entonces ya no pide que no se responda', fnV.indexOf('d.responder ? PIE_RESPONDA : PIE_NO_RESPONDA') > -1 && fnV.split('no responda a esta dirección').length === 2);
+comprueba('los correos de cita al cliente llevan remitente y respuesta de contacto', fnR.indexOf("m.quien === 'cliente'); okU++") > -1 && fnR.indexOf('m.html, true); clientesOk++') > -1 && fnR.indexOf('alCliente && buzonCli ? { reply_to: buzonCli } : {}') > -1);
+comprueba('los de los técnicos no cambian', fnR.indexOf('try { await enviarCorreo(m.para, m.asunto, m.texto, m.html); tecnicosOk++; }') > -1);
+comprueba('el pie de la cita depende de si hay buzón', fnR.indexOf('pieCliente = buzonCli ? PIE_RESPONDA : PIE_NO_RESPONDA;') > -1 && fnR.split('no responda a esta dirección').length === 2);
+comprueba('el envío del presupuesto deja copia oculta en el buzón, sin repetirlo si ya va en el correo', envio.indexOf('{ bcc: [buzon] }') > -1 && envio.indexOf('toLowerCase() === buzon.toLowerCase()') > -1);
 resultado();

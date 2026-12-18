@@ -612,7 +612,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.2'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.3'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -10670,7 +10670,7 @@ function facVerSheetHTML(s) {
         <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">Cancelar</button><button class="btn" data-a="fac_cobro" style="background:#76923c" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Guardando…' : 'Apuntar cobro'}</button></div></div>`
     : c === 'correo' ? `<div style="margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(var(--tinta-rgb),.045)">
         <div style="font:600 15px var(--sans)">Enviar al cliente por correo</div>
-        <div class="sub" style="font-size:12px;margin-top:4px">Sale desde noreply@sysefen.com con el PDF adjunto. Si el cliente contesta, la respuesta llega a la oficina.</div>
+        <div class="sub" style="font-size:12px;margin-top:4px">Sale desde contacto@sysefen.com con el PDF adjunto. Si el cliente contesta, la respuesta llega a ese buzón.</div>
         <div class="lbl" style="margin:10px 0 5px">Para</div><input class="inp" type="email" data-f="fac:v:para" value="${esc(s.v.para || '')}" placeholder="correo del cliente" autocapitalize="off" style="padding:10px">
         <div class="lbl" style="margin:10px 0 5px">Con copia a (opcional)</div><input class="inp" data-f="fac:v:cc" value="${esc(s.v.cc || '')}" placeholder="otro@correo.com" autocapitalize="off" style="padding:10px">
         <div class="lbl" style="margin:10px 0 5px">Asunto</div><input class="inp" data-f="fac:v:asunto" value="${esc(s.v.asunto || '')}" style="padding:10px">

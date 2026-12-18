@@ -53,6 +53,22 @@ const CATEGORIAS: Record<string, string> = {
 
 const esEmail = (s: unknown) => typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 const limpio = (s: unknown) => String(s ?? '').trim();
+// --- PURO: inicio (remitente de la visita) ---
+// Igual que en presupuesto-cliente (Enzo, 18-12-2026: «todo a contacto»). De quién sale lo que se le manda al cliente (Enzo, 18-12-2026: «¿por qué
+// los correos de respuesta de los presupuestos se siguen respondiendo al que lo mandó? ¿Se
+// puede mandar directamente de contacto?»). Si hay buzón de respuestas (ajustes.correo_respuestas,
+// sql/etapa147) y es del dominio desde el que ya mandamos, el correo sale de ese buzón; si no,
+// del noreply de siempre. Un buzón de otro dominio no puede ser remitente: Resend lo rechazaría.
+const DOMINIO_REMITENTE = 'sysefen.com';
+// deno-lint-ignore no-explicit-any
+function remitenteCliente(buzon: any) {
+  const b = String(buzon == null ? '' : buzon).trim().toLowerCase();
+  return /^[^\s@<>"',;]+@[^\s@<>"',;]+$/.test(b) && b.split('@')[1] === DOMINIO_REMITENTE ? 'Sysefen <' + b + '>' : '';
+}
+// --- PURO: fin (remitente de la visita) ---
+// El pie del correo: si hay buzón al que contestar, lo dice; si no, pide que no se responda.
+const PIE_NO_RESPONDA = 'Este correo se envía automáticamente. Por favor, no responda a esta dirección.';
+const PIE_RESPONDA = 'Si necesita cualquier cosa, puede responder a este correo.';
 
 const lista = (n: string[]) =>
   n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1];
@@ -126,7 +142,7 @@ function correoHTML(d: any) {
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${COLOR.linea};">
           <tr><td style="padding-top:18px;font-size:13px;line-height:20px;color:${COLOR.tinta};"><strong>Sysefen</strong> · Eficiencia Energética</td></tr>
           <tr><td style="padding-top:4px;font-size:12px;line-height:18px;color:${COLOR.suave};">${escHtml(TEL)} · <a href="${WEB}" style="color:${COLOR.suave};">sysefen.com</a></td></tr>
-          <tr><td style="padding-top:6px;font-size:12px;line-height:18px;color:${COLOR.suave};">Este correo se envía automáticamente. Por favor, no responda a esta dirección.</td></tr>
+          <tr><td style="padding-top:6px;font-size:12px;line-height:18px;color:${COLOR.suave};">${d.responder ? PIE_RESPONDA : PIE_NO_RESPONDA}</td></tr>
         </table>
       </td></tr>
     </table>
@@ -145,7 +161,7 @@ const correoTexto = (d: any) => [
   d.tecnico ? `Le atendió ${d.tecnico}.` : '',
   `Si le surge cualquier duda, llámenos al ${TEL}.`, '',
   'Un saludo,', 'Sysefen · Eficiencia Energética', '',
-  '(Este correo se envía automáticamente. Por favor, no responda a esta dirección.)',
+  '(' + (d.responder ? PIE_RESPONDA : PIE_NO_RESPONDA) + ')',
 ].filter((l) => l !== '').join('\n');
 
 // El rol colaborador (sql/etapa76) trabaja solo con los clientes que tiene
@@ -217,7 +233,11 @@ Deno.serve(async (req) => {
   const { data: fichas } = await sb.from('visita_fichas').select('categoria').eq('visita_id', v.id);
   const motivo = lista((fichas || []).map((f) => CATEGORIAS[String(f.categoria)] || String(f.categoria)));
 
+  // Sale del buzón de contacto y se responde a él, si está puesto (ajustes.correo_respuestas).
+  let buzon = '';
+  try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); if (esEmail(limpio(aj?.valor))) buzon = limpio(aj?.valor); } catch (_) { /* sin ajuste */ }
   const datos = {
+    responder: !!buzon,
     // Solo el nombre de pila: "Gracias por su tiempo, María" se lee mejor.
     nombre: limpio(cli.nombre).split(' ')[0] || limpio(cli.nombre),
     dia: v.fecha_visita ? mayus(diaLargo(v.fecha_visita + 'T12:00:00')) : '',
@@ -232,14 +252,17 @@ Deno.serve(async (req) => {
   const RESEND = Deno.env.get('RESEND_API_KEY') || '';
   if (!RESEND) return json({ error: 'Falta el secreto RESEND_API_KEY en Supabase.' }, 500);
 
-  const r = await fetch('https://api.resend.com/emails', {
+  const enviar = (from: string) => fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: REMITENTE, to: [limpio(cli.email)], subject: asunto,
+    body: JSON.stringify(Object.assign({
+      from, to: [limpio(cli.email)], subject: asunto,
       text: correoTexto(datos), html: correoHTML(datos),
-    }),
+    }, buzon ? { reply_to: buzon } : {})),
   });
+  const de = remitenteCliente(buzon);
+  let r = await enviar(de || REMITENTE);
+  if (!r.ok && de) { console.log('remitente rechazado (' + r.status + '): sale de noreply'); r = await enviar(REMITENTE); }
   const res = await r.json().catch(() => ({}));
   if (!r.ok) return json({ error: 'Resend: ' + ((res as { message?: string }).message || r.status) }, 502);
 

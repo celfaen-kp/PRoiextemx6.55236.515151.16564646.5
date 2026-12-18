@@ -77,6 +77,11 @@ function remitenteCliente(buzon: any) {
   return /^[^\s@<>"',;]+@[^\s@<>"',;]+$/.test(b) && b.split('@')[1] === DOMINIO_REMITENTE ? 'Sysefen <' + b + '>' : '';
 }
 // --- PURO: fin (remitente del aviso) ---
+// El pie de los correos de cita al cliente: si hay buzón al que contestar (contacto), lo dice;
+// si no, pide que no se responda. Se decide al empezar cada llamada, con el ajuste.
+const PIE_NO_RESPONDA = 'Este correo se envía automáticamente. Por favor, no responda a esta dirección.';
+const PIE_RESPONDA = 'Si necesita cualquier cosa, puede responder a este correo.';
+let pieCliente = PIE_NO_RESPONDA;
 
 function mismaClave(a: string, b: string) {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
@@ -261,7 +266,7 @@ function correoClienteHTML(d: any) {
       ? `Cita anulada · ${d.dia} a las ${d.hora}`
       : `${d.etiqueta} a las ${d.hora}${d.direccion ? ' · ' + d.direccion : ''}`,
     cuerpo,
-    pie: 'Este correo se envía automáticamente. Por favor, no responda a esta dirección.',
+    pie: pieCliente,
   });
 }
 
@@ -399,6 +404,24 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
+  // Lo que va al CLIENTE sale del buzón de contacto y se responde a él (Enzo, 18-12-2026: «todo a
+  // contacto»), si está puesto en ajustes.correo_respuestas; lo de los técnicos y la oficina, no cambia.
+  let buzonCli = '';
+  try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); const v = String(aj?.valor || '').trim(); if (esEmail(v)) buzonCli = v; } catch (_) { /* sin ajuste */ }
+  pieCliente = buzonCli ? PIE_RESPONDA : PIE_NO_RESPONDA;
+  // deno-lint-ignore no-explicit-any
+  const alResend = async (cuerpo: any, alCliente?: boolean) => {
+    const enviar = (from: string) => fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ from }, cuerpo, alCliente && buzonCli ? { reply_to: buzonCli } : {})),
+    });
+    const de = alCliente ? remitenteCliente(buzonCli) : '';
+    let r = await enviar(de || REMITENTE);
+    if (!r.ok && de) { console.log('remitente rechazado (' + r.status + '): sale de noreply'); r = await enviar(REMITENTE); }
+    return r;
+  };
+
   // Fin de semana y festivos: la tarea programada no manda ningún correo (Enzo,
   // 17-10-2026: «solo de lunes a viernes»). Lo que pide una persona desde la app
   // (avisar de una cita que acaba de crear) sí sale, sea el día que sea.
@@ -408,12 +431,8 @@ Deno.serve(async (req) => {
     if (!esLaborable(hoy0, fest0)) return json({ saltado: 'fin de semana o festivo: sin correos', dia: hoy0 });
   }
 
-  const mandar = async (para: string, asunto: string, texto: string, html: string) => {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: REMITENTE, to: [para], subject: asunto, text: texto, html }),
-    });
+  const mandar = async (para: string, asunto: string, texto: string, html: string, alCliente?: boolean) => {
+    const r = await alResend({ to: [para], subject: asunto, text: texto, html }, alCliente);
     if (!r.ok) {
       const res = await r.json().catch(() => ({}));
       throw new Error((res as { message?: string }).message || String(r.status));
@@ -481,7 +500,7 @@ Deno.serve(async (req) => {
               `Le enviaremos un recordatorio el día antes.\n` +
               `Si usted lo desea, puede cambiar su cita contactando con nosotros en el ${TEL}.`) +
         `\n\nUn saludo,\nSysefen · Eficiencia Energética\n\n` +
-        `(Este correo se envía automáticamente. Por favor, no responda a esta dirección.)`;
+        `(${pieCliente})`;
       // También en la anulación: el mismo enlace devuelve entonces una cancelación,
       // que le quita la cita del calendario de un toque.
       const enlaceCliente = await urlCalendario(CLAVE, c.id, 'c');
@@ -536,7 +555,7 @@ Deno.serve(async (req) => {
     const falloU: string[] = [];
     let okU = 0;
     for (const m of correos) {
-      try { await mandar(m.para, m.asunto, m.texto, m.html); okU++; }
+      try { await mandar(m.para, m.asunto, m.texto, m.html, m.quien === 'cliente'); okU++; }
       catch (e) { falloU.push(`${m.quien} ${m.para}: ${(e as Error).message}`); }
     }
 
@@ -998,12 +1017,8 @@ Deno.serve(async (req) => {
     if (sig !== sumaDias(hoyV, 1)) hasta = new Date(`${sig}T23:59:59${desfase(sig)}`).toISOString();
   }
 
-  const enviarCorreo = async (para: string, asunto: string, texto: string, html: string) => {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: REMITENTE, to: [para], subject: asunto, text: texto, html }),
-    });
+  const enviarCorreo = async (para: string, asunto: string, texto: string, html: string, alCliente?: boolean) => {
+    const r = await alResend({ to: [para], subject: asunto, text: texto, html }, alCliente);
     if (!r.ok) {
       const res = await r.json().catch(() => ({}));
       throw new Error((res as { message?: string }).message || String(r.status));
@@ -1093,7 +1108,7 @@ Deno.serve(async (req) => {
       `${c.empleado?.nombre ? `\nLe atenderá ${c.empleado.nombre}.` : ''}\n\n` +
       `Si usted lo desea, puede cambiar su cita contactando con nosotros en el ${TEL}.\n\n` +
       `Un saludo,\nSysefen · Eficiencia Energética\n\n` +
-      `(Este correo se envía automáticamente. Por favor, no responda a esta dirección.)`,
+      `(${pieCliente})`,
     html: correoClienteHTML({
       calendario: (enlaces.get(c.id) || {}).c || '',
       logoUrl: LOGO_URL, nombre: c.cliente!.nombre, etiqueta: mayus(cuandoCorto(c.inicio, ahora)),
@@ -1150,7 +1165,7 @@ Deno.serve(async (req) => {
   const errores: string[] = [];
   let clientesOk = 0, tecnicosOk = 0;
   for (const m of aClientes) {
-    try { await enviarCorreo(m.para, m.asunto, m.texto, m.html); clientesOk++; }
+    try { await enviarCorreo(m.para, m.asunto, m.texto, m.html, true); clientesOk++; }
     catch (e) { errores.push(`${m.para}: ${(e as Error).message}`); }
   }
   for (const m of aTecnicos) {

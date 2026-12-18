@@ -335,14 +335,30 @@ const marco = (titulo: string, cuerpo: string) => `<div style="background:#f5f4e
     ${cuerpo}
     <div style="margin-top:26px;padding-top:14px;border-top:1px solid #e6e5df;font-size:12px;color:#777">Sysefen · Eficiencia Energética · Mallorca</div>
   </div></div>`;
-async function mandarCorreo(msg: { to: string[]; cc?: string[]; reply_to?: string; subject: string; text: string; titulo: string; adjunto: { filename: string; bytes: Uint8Array } }) {
+// --- PURO: inicio (remitente de la factura) ---
+// Igual que en presupuesto-cliente (Enzo, 18-12-2026: «todo a contacto»). De quién sale lo que se le manda al cliente (Enzo, 18-12-2026: «¿por qué
+// los correos de respuesta de los presupuestos se siguen respondiendo al que lo mandó? ¿Se
+// puede mandar directamente de contacto?»). Si hay buzón de respuestas (ajustes.correo_respuestas,
+// sql/etapa147) y es del dominio desde el que ya mandamos, el correo sale de ese buzón; si no,
+// del noreply de siempre. Un buzón de otro dominio no puede ser remitente: Resend lo rechazaría.
+const DOMINIO_REMITENTE = 'sysefen.com';
+// deno-lint-ignore no-explicit-any
+function remitenteCliente(buzon: any) {
+  const b = String(buzon == null ? '' : buzon).trim().toLowerCase();
+  return /^[^\s@<>"',;]+@[^\s@<>"',;]+$/.test(b) && b.split('@')[1] === DOMINIO_REMITENTE ? 'Sysefen <' + b + '>' : '';
+}
+// --- PURO: fin (remitente de la factura) ---
+async function mandarCorreo(msg: { to: string[]; cc?: string[]; reply_to?: string; de?: string; subject: string; text: string; titulo: string; adjunto: { filename: string; bytes: Uint8Array } }) {
   const RESEND = Deno.env.get('RESEND_API_KEY') || '';
   if (!RESEND) throw new Error('Falta el secreto RESEND_API_KEY.');
   const html = marco(esc(msg.titulo), msg.text.split(/\n{2,}/).map((p) => '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">' + esc(p).replace(/\n/g, '<br>') + '</p>').join(''));
   const cuerpo: Record<string, unknown> = { from: REMITENTE, to: msg.to, subject: msg.subject, text: msg.text, html, attachments: [{ filename: msg.adjunto.filename, content: base64(msg.adjunto.bytes) }] };
   if (msg.cc && msg.cc.length) cuerpo.cc = msg.cc;
   if (msg.reply_to) cuerpo.reply_to = msg.reply_to;
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+  const enviar = (from: string) => fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, cuerpo, { from })) });
+  // Sale del buzón de contacto si lo hay; si Resend no lo admite, del noreply de siempre.
+  let r = await enviar(msg.de || REMITENTE);
+  if (!r.ok && msg.de && msg.de !== REMITENTE) { console.log('remitente rechazado (' + r.status + '): sale de noreply'); r = await enviar(REMITENTE); }
   if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error('El correo no salió: ' + ((e as { message?: string }).message || String(r.status))); }
 }
 
@@ -754,11 +770,15 @@ async function accion(sb: any, yo: any, b: any) {
     if (cc.some((x) => !esEmail(x))) throw new Aviso('Revisa los correos en copia.');
     const asunto = limpio(b.asunto).slice(0, 200), texto = String(b.texto || '').trim().slice(0, 5000);
     if (!asunto || !texto) throw new Aviso('Faltan el asunto o el texto del correo.');
-    let replyTo = '';
-    try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_oficina').maybeSingle(); replyTo = limpio(aj?.valor); } catch (_) { /* sin ajuste */ }
+    // La factura sale del buzón de contacto y se responde a él (Enzo, 18-12-2026: «todo a contacto»);
+    // sin ese ajuste, como antes: el correo de la oficina y, si no, quien la envía.
+    let buzon = '';
+    try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); if (esEmail(limpio(aj?.valor))) buzon = limpio(aj?.valor); } catch (_) { /* sin ajuste */ }
+    let replyTo = buzon;
+    if (!replyTo) { try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_oficina').maybeSingle(); replyTo = limpio(aj?.valor); } catch (_) { /* sin ajuste */ } }
     if (!esEmail(replyTo) && esEmail(yo.email_avisos)) replyTo = limpio(yo.email_avisos);
     const bytes = await bytesPdf(sb, token, f);
-    await mandarCorreo({ to: [para], cc, reply_to: esEmail(replyTo) ? replyTo : undefined, subject: asunto, text: texto, titulo: (f.tipo === 'abono' ? 'Factura rectificativa ' : 'Factura ') + f.numero,
+    await mandarCorreo({ to: [para], cc, reply_to: esEmail(replyTo) ? replyTo : undefined, de: remitenteCliente(buzon) || undefined, subject: asunto, text: texto, titulo: (f.tipo === 'abono' ? 'Factura rectificativa ' : 'Factura ') + f.numero,
       adjunto: { filename: (f.tipo === 'abono' ? 'Abono-' : 'Factura-') + slug(f.numero) + '.pdf', bytes } });
     const { data: act } = await sb.from('facturas').update({ enviada_app_at: new Date().toISOString(), enviada_app_a: para, enviada_app_por: yo.id || null }).eq('id', f.id).select('*').single();
     return { ok: true, factura: act || f };
