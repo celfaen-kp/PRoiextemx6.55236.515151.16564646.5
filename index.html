@@ -612,7 +612,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.4'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.5'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -17602,6 +17602,8 @@ function esAhorroHTML(r, enPapel) {
       ${fila('Energía que pagará', esEur(A.gasto_despues), 'sin contar el término de potencia, que no cambia')}
       ${A.coste > 0 ? fila('Coste de la instalación', esEur(A.coste_neto), (A.iva_pct > 0 ? 'con IVA del ' + esCifra(A.iva_pct) + ' %' : 'sin IVA') + (A.ayudas > 0 ? ' · descontadas ayudas de ' + esEur(A.ayudas) : '')) : ''}
       ${A.coste > 0 ? fila('Se paga en', A.amortizacion == null ? 'más de ' + A.anios + ' años' : esCifra(A.amortizacion, 1) + ' años', '', true) : ''}
+      ${A.coste > 0 && A.rentabilidad_pct != null ? fila('Rentabilidad anual', esCifra(A.rentabilidad_pct, 1) + ' %', 'el ahorro del primer año sobre lo que cuesta la instalación', true) : ''}
+      ${A.coste > 0 && A.tir_pct != null ? fila('Rentabilidad en ' + A.anios + ' años (TIR)', esCifra(A.tir_pct, 1) + ' % al año', 'el interés al que ese dinero rendiría lo mismo en otro sitio') : ''}
       ${fila('Ahorro en ' + A.anios + ' años', esEur(A.ahorro_total), (A.subida_pct || A.degradacion_pct) ? 'con la luz subiendo un ' + esCifra(A.subida_pct, 1) + ' % al año y los paneles perdiendo un ' + esCifra(A.degradacion_pct, 1) + ' %' : 'con la luz y los paneles como el primer año')}
       ${A.beneficio == null ? '' : fila('Lo que queda después de pagarla', esEur(A.beneficio))}
     </table>

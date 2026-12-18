@@ -499,7 +499,10 @@
         const aAuto = anual.auto * 0.2, aExc = mensual.reduce((t, x) => t + Math.min(x.exc * 0.05, x.red * 0.2), 0), ahorro = aAuto + aExc, neto = 9000 * 1.21;
         R.ahorro = { precio: 0.2, precio_exc: 0.05, excedentes: 'compensacion', gasto_antes: anual.cons * 0.2, gasto_despues: anual.cons * 0.2 - ahorro, ahorro_auto: aAuto, ahorro_exc: aExc, ahorro,
           exc_sin_compensar: 0, coste: neto, iva_pct: 21, ayudas: 0, coste_neto: neto, amortizacion: Math.round(neto / ahorro * 10) / 10, anios: 25, subida_pct: 0, degradacion_pct: 0,
-          ahorro_total: ahorro * 25, beneficio: ahorro * 25 - neto, flujo: [] };
+          ahorro_total: ahorro * 25, beneficio: ahorro * 25 - neto, flujo: [],
+          // La rentabilidad (V37.5): la simple y la TIR de 25 años con el mismo ahorro cada año (aquí, por tanteo).
+          rentabilidad_pct: Math.round(ahorro / neto * 1000) / 10,
+          tir_pct: (() => { let lo = -0.99, hi = 10; for (let i = 0; i < 80; i++) { const r = (lo + hi) / 2; let s = 0; for (let y = 1; y <= 25; y++) s += ahorro / Math.pow(1 + r, y); if (s > neto) lo = r; else hi = r; } return Math.round(lo * 1000) / 10; })() };
         R.firma_eco = m.es.firmaEco();
       }
     }

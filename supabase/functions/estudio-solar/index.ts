@@ -551,6 +551,19 @@ function esBalance(prod, cons, bateriaKwh) {
   const anual = mensual.reduce((t, x) => ({ prod: t.prod + x.prod, cons: t.cons + x.cons, auto: t.auto + x.auto, exc: t.exc + x.exc, red: t.red + x.red }), { prod: 0, cons: 0, auto: 0, exc: 0, red: 0 });
   return { mensual, anual, autoconsumo_pct: anual.prod > 0 ? esR(anual.auto / anual.prod * 100, 1) : null, cobertura_pct: anual.cons > 0 ? esR(anual.auto / anual.cons * 100, 1) : null };
 }
+/**
+ * La rentabilidad anual de pagar `neto` hoy y ahorrar `flujos[y]` cada año (Enzo, 18-12-2026: «no me sale la
+ * rentabilidad anual»): la tasa interna de retorno, el interés al que esos ahorros valen hoy lo que cuesta la
+ * instalación. En %, con un decimal. Sale negativa si en esos años no se llega a recuperar; null si no hay cuenta.
+ */
+function esTir(neto, flujos) {
+  if (!(neto > 0) || !flujos.length || flujos.some((f) => !(f >= 0)) || !flujos.some((f) => f > 0)) return null;
+  const van = (r) => flujos.reduce((t, f, i) => t + f / Math.pow(1 + r, i + 1), 0) - neto;
+  let lo = -0.99, hi = 10;                       // con ahorros que no son negativos, el valor de hoy baja al subir el interés
+  if (!(van(lo) > 0) || !(van(hi) < 0)) return null;
+  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (van(m) > 0) lo = m; else hi = m; }
+  return esR((lo + hi) / 2 * 100, 1);
+}
 /** Los euros: ahorro del primer año, lo que queda de factura de energía y en cuántos años se paga la instalación. null sin precio del kWh. */
 function esAhorro(balance, e) {
   const precio = esN(e && e.precio), pexc = e && e.excedentes === 'sin' ? 0 : esN(e && e.precio_exc);
@@ -567,11 +580,11 @@ function esAhorro(balance, e) {
   };
   const a1 = delAnio(1, 1), ahorro = a1.auto + a1.comp;
   const coste = esN(e.coste) * (1 + esN(e.iva_pct) / 100), neto = Math.max(0, coste - esN(e.ayudas));
-  const flujo = []; let acum = 0, amortizacion = null;
+  const flujo = [], porAnio = []; let acum = 0, amortizacion = null;
   for (let y = 1; y <= ES_ANIOS_AHORRO; y++) {
     const a = delAnio(Math.pow(1 - deg, y - 1), Math.pow(1 + sub, y - 1)), del = a.auto + a.comp;
     if (amortizacion == null && neto > 0 && del > 0 && acum + del >= neto) amortizacion = esR(y - 1 + (neto - acum) / del, 1);
-    acum += del; flujo.push(esR(acum, 2));
+    acum += del; flujo.push(esR(acum, 2)); porAnio.push(del);
   }
   return {
     precio, precio_exc: pexc, excedentes: e.excedentes === 'sin' ? 'sin' : 'compensacion',
@@ -580,6 +593,8 @@ function esAhorro(balance, e) {
     coste: esR(coste, 2), iva_pct: esN(e.iva_pct), ayudas: esR(esN(e.ayudas), 2), coste_neto: esR(neto, 2),
     amortizacion, anios: ES_ANIOS_AHORRO, subida_pct: esN(e.subida_pct), degradacion_pct: esN(e.degradacion_pct),
     ahorro_total: esR(acum, 2), beneficio: neto > 0 ? esR(acum - neto, 2) : null, flujo,
+    // Rentabilidad (18-12-2026): la simple (el ahorro del primer año sobre lo que cuesta) y la de los 25 años (TIR).
+    rentabilidad_pct: neto > 0 ? esR(ahorro / neto * 100, 1) : null, tir_pct: esTir(neto, porAnio),
   };
 }
 // --- PURO: fin

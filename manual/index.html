@@ -960,7 +960,8 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <tr><td>Ayudas o deducciones</td><td>Lo que se vaya a descontar del coste, si lo hay.</td></tr>
       <tr><td>Subida de la luz y pérdida de los paneles</td><td>En % al año, para la cuenta a 25 años. Vacías cuentan como cero.</td></tr>
     </table>
-    <p>Al final de los resultados salen dos tablas. <b>Consumo y autoconsumo</b>: lo que se aprovecha, lo que sobra y se vierte, y lo que se sigue comprando. <b>Ahorro y amortización</b>: lo que paga hoy de energía, lo que ahorra el primer año, en cuántos años <b>se paga</b> la instalación y el ahorro en 25 años. Si cambias un precio o el consumo, la app te pide volver a calcular.</p>
+    <p>Al final de los resultados salen dos tablas. <b>Consumo y autoconsumo</b>: lo que se aprovecha, lo que sobra y se vierte, y lo que se sigue comprando. <b>Ahorro y amortización</b>: lo que paga hoy de energía, lo que ahorra el primer año, en cuántos años <b>se paga</b> la instalación, la <b>rentabilidad</b> y el ahorro en 25 años. Si cambias un precio o el consumo, la app te pide volver a calcular.</p>
+    <p>La rentabilidad sale de dos maneras, y las dos necesitan el coste de la instalación. <b>Rentabilidad anual</b>: el ahorro del primer año dividido entre lo que cuesta (con el IVA y las ayudas que hayas puesto); es la que se entiende de un vistazo. <b>Rentabilidad en 25 años (TIR)</b>: el interés anual que tendría que dar ese dinero en otro sitio para rendir lo mismo que la instalación en 25 años, contando la subida de la luz y la pérdida de los paneles que hayas escrito; sale más baja que la primera porque la instalación se va pagando con ese mismo ahorro, y negativa si en 25 años no se recupera. En un estudio calculado antes de la versión 37.5, pulsa <b>Calcular</b> otra vez para verlas.</p>
     <div class="nota">Es una <b>estimación</b>. El consumo se reparte como el del cliente medio de su tarifa (perfiles oficiales de Red Eléctrica): si este cliente consume sobre todo de noche, o tiene piscina o coche eléctrico, aprovechará menos o más. El ahorro cuenta solo la energía, no el término de potencia. Lo que se cobra por los excedentes de un mes no pasa de lo comprado ese mes, como en la compensación simplificada. La batería se cuenta con un rendimiento del 90 %.</div>
     <h4>Verlo en 3D e imprimirlo</h4>
     <div class="paso"><b class="n">8</b><div>Arriba a la derecha del mapa, <span class="btn gris">3D</span> levanta el tejado sobre la foto aérea, con los paneles puestos y cada string de su color. <b>Arrastra</b> para girarlo y usa la rueda (o dos dedos) para acercarte; <span class="btn gris">Mapa</span> vuelve al dibujo. La altura no sale de la foto: en la ficha de cada faldón está <b>Altura del alero (m)</b>, que empieza en 3 m y solo cambia el dibujo, no el cálculo.</div></div>
@@ -1154,7 +1155,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 37.4 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 37.5 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

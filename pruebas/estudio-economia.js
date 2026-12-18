@@ -91,6 +91,11 @@ igual('se mira a 25 años', a.anios, 25);
 cerca('ahorro en 25 años', a.ahorro_total, 255.5 * 25);
 cerca('lo que queda después de pagar la instalación', a.beneficio, 255.5 * 25 - 5000);
 igual('un flujo por año', a.flujo.length, 25);
+// La rentabilidad anual (18-12-2026): la simple y la TIR de los 25 años.
+cerca('rentabilidad anual: 255,5 / 5000', a.rentabilidad_pct, 5.1, 0.001);
+var valorHoy = function (pct, anual, n) { var s = 0; for (var y = 1; y <= n; y++) s += anual / Math.pow(1 + pct / 100, y); return s; };
+comprueba('la TIR es el interés al que 25 años de ahorro valen hoy lo que cuesta', Math.abs(valorHoy(a.tir_pct, 255.5, 25) - 5000) < 40 && a.tir_pct > 1.9 && a.tir_pct < 2.1);
+comprueba('y queda por debajo de la simple: la instalación se paga con ese ahorro', a.tir_pct < a.rentabilidad_pct);
 comprueba('sin precio del kWh no hay euros', ESTUDIO.ahorro(b, { precio: 0, coste: 5000 }) === null);
 // Sin excedentes (antivertido): lo que sobra no vale nada.
 var a0 = ESTUDIO.ahorro(b, { precio: 0.2, precio_exc: 0.05, excedentes: 'sin', coste: 5000 });
@@ -107,6 +112,7 @@ cerca('la compensación se queda en lo comprado: 365 × 0,20', at.ahorro_exc, 73
 cerca('y la factura de energía queda a cero, no en negativo', at.gasto_despues, 0);
 igual('los kWh vertidos que no se cobran', at.exc_sin_compensar, 29 * 365 - 730);
 comprueba('sin coste no hay amortización', at.amortizacion === null && at.beneficio === null);
+comprueba('ni rentabilidad', at.rentabilidad_pct === null && at.tir_pct === null);
 
 titulo('el coste, el IVA y las ayudas');
 var ai = ESTUDIO.ahorro(b, { precio: 0.2, precio_exc: 0.05, excedentes: 'compensacion', coste: 5000, iva_pct: 21, ayudas: 1050 });
@@ -115,15 +121,19 @@ cerca('menos las ayudas', ai.coste_neto, 5000);
 cerca('misma amortización que con 5000 limpios', ai.amortizacion, 19.6, 0.05);
 var caro = ESTUDIO.ahorro(b, { precio: 0.2, precio_exc: 0.05, excedentes: 'compensacion', coste: 50000 });
 comprueba('si no se paga en 25 años, se dice', caro.amortizacion === null && caro.beneficio < 0);
+comprueba('y la rentabilidad de los 25 años sale negativa', caro.tir_pct < 0 && caro.rentabilidad_pct > 0);
+cerca('con IVA y ayudas, la rentabilidad va sobre lo que se paga de verdad', ai.rentabilidad_pct, 5.1, 0.001);
 
 titulo('los años siguientes');
 var as = ESTUDIO.ahorro(b, { precio: 0.2, precio_exc: 0.05, excedentes: 'compensacion', coste: 5000, subida_pct: 3 });
 cerca('con la luz subiendo un 3 %, el segundo año ahorra un 3 % más', as.flujo[1] - as.flujo[0], 255.5 * 1.03, 0.01);
 comprueba('y se amortiza antes', as.amortizacion < a.amortizacion);
+comprueba('y rinde más en los 25 años, con la misma rentabilidad del primero', as.tir_pct > a.tir_pct && as.rentabilidad_pct === a.rentabilidad_pct);
 cerca('el primer año no cambia', as.ahorro, 255.5);
 var ad = ESTUDIO.ahorro(b, { precio: 0.2, precio_exc: 0.05, excedentes: 'compensacion', coste: 5000, degradacion_pct: 1 });
 cerca('con los paneles perdiendo un 1 %, el segundo año ahorra un 1 % menos', ad.flujo[1] - ad.flujo[0], 255.5 * 0.99, 0.01);
 comprueba('y se amortiza después', ad.amortizacion > a.amortizacion);
+comprueba('y rinde menos en los 25 años', ad.tir_pct < a.tir_pct);
 
 titulo('lo que llega de la app');
 comprueba('sin consumo no hay parte económica', ESTUDIO.entradaEco({ consumo: '', precio: '0,2' }) === null && ESTUDIO.entradaEco(null) === null);
