@@ -41,6 +41,14 @@ comprueba('Presupuestos y Administración', verTareas() && nav('tareas').indexOf
 V.user = { id: 'u1' }; comprueba('Administración también la tiene en su barra', verTareas() && nav('tareas').indexOf('data-v="tareas"') > -1);
 V.user = { id: 'u2' }; comprueba('un jefe de obra, no', !verTareas() && nav('hoy').indexOf('data-v="tareas"') < 0);
 V.user = { id: 'u3' }; comprueba('un operario, tampoco', !verTareas() && nav('hoy').indexOf('data-v="tareas"') < 0);
+// La V37.6 salió con la pestaña en la barra pero sin la barra en la pantalla: de Tareas no se podía ir a ningún sitio.
+var sinBarra = [];
+['u0', 'u1', 'u2', 'u3'].forEach(function (u) {
+  V.user = { id: u };
+  (nav('x').match(/data-v="[a-z]+"/gi) || []).forEach(function (m) { var v = m.slice(8, -1); if (VISTAS_CON_NAV.indexOf(v) < 0) sinBarra.push(u + ':' + v); });
+});
+igual('toda pestaña de la barra lleva la barra en su pantalla, para poder salir de ella', sinBarra.join(), '');
+comprueba('y Tareas, en concreto', VISTAS_CON_NAV.indexOf('tareas') > -1);
 V.user = { id: 'u0' };
 igual('se le pueden poner a la gente de la oficina', tareasGente().map(function (u) { return u.nombre; }).join(','), 'Fabrizio,Marta');
 
