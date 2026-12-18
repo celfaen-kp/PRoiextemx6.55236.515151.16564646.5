@@ -292,7 +292,8 @@
     'admin-empleados': () => { base('u0'); V.view = 'empleados'; },
     'admin-empleado': () => { base('u0'); A.abrirEmpleado && A.abrirEmpleado('u3'); V.view = 'empleado'; },
     // El certificado médico de un día (V36.1): una baja con su papel, sin abrir todavía por Administración.
-    'admin-planilla': () => { base('u0'); certificadoEscena(); V.view = 'planilla'; V.planEmp = 'u3'; V.planMes = hoy.slice(0, 7); },
+    'admin-planilla': () => { base('u0'); certificadoEscena(); V.view = 'planilla'; V.planEmp = 'u3'; V.planMes = hoy.slice(0, 7);
+      V.planFirmas = { u3: { cargado: true, cargando: false, mapa: { [hoy.slice(0, 7)]: hoy.slice(0, 8) + '03T09:15:00' } } }; },   // el mes, ya firmado por el empleado
     'op-certificado': () => { base('u3'); certificadoEscena(); V.view = 'planilla'; V.planEmp = 'u3'; V.planMes = hoy.slice(0, 7);
       V.sheet = { tipo: 'justificantes', userId: 'u3', fecha: hoy.slice(0, 8) + '02', vuelve: false, busy: false, err: '', confirma: null }; },
     'admin-obras': () => { base('u0'); V.view = 'obras'; },

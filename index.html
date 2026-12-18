@@ -694,7 +694,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.9'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.0'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -2557,8 +2557,40 @@ A.borrarFichaje = async (id) => {
 
 /* --- Planilla mensual de horas reales. Admin la ve de cualquiera; un
    operario o jefe puede ver la SUYA (es su propio registro de jornada). --- */
+/* Meses ya firmados (V38.0). Enzo, 18-12-2026: «que las planillas de horas que tengan firmadas los chicos ya
+ * aparezca como mes firmado, solo para saber; pueden firmar de nuevo si quieren». Sale de la tabla documentos,
+ * que guarda una planilla por persona y periodo con la fecha de su última firma. Es solo una marca: firmar
+ * otra vez se sigue pudiendo, y la nueva sustituye a la anterior. */
+V.planFirmas = {};   // por usuario: { mapa: { '2026-11': fecha de la firma }, cargado, cargando }
+const planFirmada = (userId, periodo) => { const f = V.planFirmas[userId]; return (f && f.mapa && f.mapa[periodo]) || null; };
+const planFirmadaTxt = (f) => (typeof f === 'string' && !isNaN(new Date(f).getTime()) ? 'el ' + fechaConAnio(f) : '');
+async function planFirmasCargar(userId) {
+  const empId = empIdDeUser(userId);
+  if (!empId || !navigator.onLine) return;
+  const f = V.planFirmas[userId] || (V.planFirmas[userId] = { mapa: {}, cargado: false, cargando: false });
+  if (f.cargando) return;
+  f.cargando = true;
+  try {
+    const filas = await Sysefen.db.planillasFirmadas(empId);
+    const mapa = {};
+    (filas || []).forEach((d) => { if (d && d.periodo) mapa[d.periodo] = d.creado_en || true; });
+    f.mapa = mapa; f.cargado = true;
+  } catch (e) { registrarError('planFirmasCargar', e); }
+  f.cargando = false;
+  if (V.view === 'planilla' && V.planEmp === userId) render();
+}
+/** La marca del mes en la cabecera de la planilla: firmado (y cuándo) o, si ya pasó y tuvo horas, sin firmar. */
+function planFirmaMarcaHTML(userId, mes, minutos) {
+  const f = planFirmada(userId, mes), txt = planFirmadaTxt(f);
+  const caja = (estilo, dentro) => `<div style="text-align:center;margin-top:10px"><span style="display:inline-block;padding:5px 12px;border-radius:99px;font:600 12px/1.2 var(--sans);${estilo}">${dentro}</span></div>`;
+  if (f) return caja('background:var(--verde);color:#fff', '✓ Mes firmado' + (txt ? ' · ' + txt : ''));
+  const est = V.planFirmas[userId];
+  if (est && est.cargado && mes < hoyISO().slice(0, 7) && minutos > 0) return caja('background:rgba(255,255,255,.12);color:rgba(255,255,255,.7)', 'Sin firmar');
+  return '';
+}
 A.abrirPlanilla = (userId) => {
   V.planEmp = userId;
+  planFirmasCargar(userId);
   if (!V.planMes) V.planMes = hoyISO().slice(0, 7);
   V.planRango = 'mes';
   V.view = 'planilla'; render();
@@ -2618,6 +2650,9 @@ A.imprimirPlanillaFirmada = async () => {
       creadoPor: quien ? empIdDeUser(quien.id) : null,
     });
     V.planDocId = (guardado && guardado.id) || null;
+    // Queda marcado como firmado desde ya, sin esperar a volver a leerlo.
+    const fs = V.planFirmas[userId] || (V.planFirmas[userId] = { mapa: {}, cargado: false, cargando: false });
+    fs.mapa[doc.periodo] = (guardado && guardado.creado_en) || new Date().toISOString();
     V.sheet = { tipo: 'planillaGuardada', estado: 'ok', drive: V.planDocId ? 'subiendo' : null };
     render();
     if (V.planDocId) await subirPlanillaDrive();
@@ -6469,6 +6504,7 @@ function vPlanilla() {
       <div style="font:600 16px var(--cond);text-transform:capitalize">${mesLargo(mes)}</div>
       <button class="pill" data-a="planMesNav" data-d="1" style="background:rgba(255,255,255,.14);color:#fff">›</button>
     </div>
+    ${planFirmaMarcaHTML(userId, mes, pl.totalMin)}
   </div>
   <div class="scroll pad pb-nav">
     <div class="row g8" style="margin-bottom:12px">
@@ -6524,7 +6560,7 @@ function vPlanilla() {
     </div>
     <div class="card" style="margin-top:12px;padding:0;overflow:hidden">
       ${porMes.map((x, i) => `<div class="row" style="justify-content:space-between;padding:10px 13px;${i ? 'border-top:1px solid var(--l1)' : ''}">
-        <div style="font:400 13px var(--sans);text-transform:capitalize">${mesLargo(x.mes)}</div>
+        <div style="font:400 13px var(--sans)"><span style="text-transform:capitalize">${mesLargo(x.mes)}</span>${planFirmada(userId, x.mes) ? ' <span style="font:600 11px var(--sans);color:var(--verde-o);white-space:nowrap">✓ firmado</span>' : ''}</div>
         <div class="num" style="font-size:14px">${horasLargas(x.min)}</div>
       </div>`).join('')}
     </div>
@@ -18485,6 +18521,13 @@ function sheet() {
         <div class="linea"></div>
       </div>
       ${firmado ? '' : '<div id="firmaPlanAviso" class="tiny" style="margin-top:10px">Si prefiere firmar a mano en el papel, imprima sin firmar y quedará el renglón en blanco.</div>'}
+      ${(() => {
+        const rango = V.planRango || 'mes', mes = V.planMes || hoyISO().slice(0, 7);
+        const f = rango === 'historial' ? null : planFirmada(V.planEmp, rango === 'ano' ? mes.slice(0, 4) : mes);
+        if (!f) return '';
+        const txt = planFirmadaTxt(f);
+        return `<div class="tiny" style="margin-top:8px;color:var(--verde-o)">${rango === 'ano' ? 'Este año' : 'Este mes'} ya está firmado${txt ? ' (' + txt + ')' : ''}. Se puede firmar otra vez: la firma nueva sustituye a la anterior.</div>`;
+      })()}
       <div class="tiny" style="margin-top:8px">Firmada, la planilla se guarda en PDF en el archivo de ${esc(S.empresa)}.</div>
       <div class="row g8" style="margin-top:16px">
         <button class="btn btn-gris" data-a="cerrarSheet" style="border-radius:99px">Cancelar</button>

@@ -619,6 +619,13 @@ export async function periodosFirmados(empleadoId, periodos) {
   return (unwrap(await q) || []).map((d) => d.periodo);
 }
 
+/** Las planillas que una persona tiene firmadas, con la fecha de la última firma de cada periodo
+ *  ('2026-11', o '2026' la anual). La tabla guarda una por persona y periodo: firmar otra vez la sustituye. */
+export async function planillasFirmadas(empleadoId) {
+  return unwrap(await supabase.from('documentos').select('periodo, creado_en')
+    .eq('tipo', 'planilla').eq('empleado_id', empleadoId)) || [];
+}
+
 /* ---------------- cuaderno de fallos (sql/etapa35) ---------------- */
 // Apuntar no puede fallar hacia fuera: si el cuaderno no está o la red se cae,
 // se pierde ese apunte y ya. Lo que no puede es romper lo que estaba haciendo
@@ -907,7 +914,7 @@ export default {
   subirPlanillaADrive,
   subirParteADrive,
   apuntarError, listarErrores, borrarErrores,
-  periodosFirmados,
+  periodosFirmados, planillasFirmadas,
   listarAusencias, marcarAusencia, quitarAusencia,
   listarFestivos, ponerFestivo, quitarFestivo,
   listarIncidencias, crearIncidencia,
