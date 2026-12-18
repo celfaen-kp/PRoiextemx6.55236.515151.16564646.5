@@ -64,6 +64,19 @@ const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 const esEmail = (s: unknown) => typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+// --- PURO: inicio (remitente del aviso) ---
+// Igual que en presupuesto-cliente. De quién sale lo que se le manda al cliente por su presupuesto (Enzo, 18-12-2026: «¿por qué
+// los correos de respuesta de los presupuestos se siguen respondiendo al que lo mandó? ¿Se
+// puede mandar directamente de contacto?»). Si hay buzón de respuestas (ajustes.correo_respuestas,
+// sql/etapa147) y es del dominio desde el que ya mandamos, el correo sale de ese buzón; si no,
+// del noreply de siempre. Un buzón de otro dominio no puede ser remitente: Resend lo rechazaría.
+const DOMINIO_REMITENTE = 'sysefen.com';
+// deno-lint-ignore no-explicit-any
+function remitenteCliente(buzon: any) {
+  const b = String(buzon == null ? '' : buzon).trim().toLowerCase();
+  return /^[^\s@<>"',;]+@[^\s@<>"',;]+$/.test(b) && b.split('@')[1] === DOMINIO_REMITENTE ? 'Sysefen <' + b + '>' : '';
+}
+// --- PURO: fin (remitente del aviso) ---
 
 function mismaClave(a: string, b: string) {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
@@ -771,10 +784,14 @@ Deno.serve(async (req) => {
       }
       const m = correoAvisoVencimiento(p, nombre, !!responderA);
       if (!asunto) asunto = m.asunto;
-      const r = await fetch('https://api.resend.com/emails', {
+      // Sale del buzón de respuestas (contacto) si lo hay (18-12-2026); si Resend no lo admite, del noreply de siempre.
+      const enviarAviso = (from: string) => fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({ from: REMITENTE, to: [email], subject: m.asunto, text: m.texto, html: m.html }, responderA ? { reply_to: responderA } : {})),
+        body: JSON.stringify(Object.assign({ from, to: [email], subject: m.asunto, text: m.texto, html: m.html }, responderA ? { reply_to: responderA } : {})),
       });
+      const deAviso = remitenteCliente(correoRespuestas);
+      let r = await enviarAviso(deAviso || REMITENTE);
+      if (!r.ok && deAviso) { console.log('remitente rechazado (' + r.status + '): sale de noreply'); r = await enviarAviso(REMITENTE); }
       if (!r.ok) throw new Error('Resend ' + String(r.status));
     }
     const ahora = new Date().toISOString();

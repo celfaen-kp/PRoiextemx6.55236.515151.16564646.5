@@ -167,11 +167,38 @@ const vence = (p: { enviado_cliente_at?: string | null; validez_dias?: number; p
 };
 
 // ---------- correo (Resend) ----------
-async function mandar(RESEND: string, msg: { to: string[]; cc?: string[]; reply_to?: string; subject: string; text: string; html: string; attachments?: { filename: string; content: string }[] }) {
-  const r = await fetch('https://api.resend.com/emails', {
+// --- PURO: inicio (remitente) ---
+// De quién sale lo que se le manda al cliente por su presupuesto (Enzo, 18-12-2026: «¿por qué
+// los correos de respuesta de los presupuestos se siguen respondiendo al que lo mandó? ¿Se
+// puede mandar directamente de contacto?»). Si hay buzón de respuestas (ajustes.correo_respuestas,
+// sql/etapa147) y es del dominio desde el que ya mandamos, el correo sale de ese buzón; si no,
+// del noreply de siempre. Un buzón de otro dominio no puede ser remitente: Resend lo rechazaría.
+const DOMINIO_REMITENTE = 'sysefen.com';
+// deno-lint-ignore no-explicit-any
+function remitenteCliente(buzon: any) {
+  const b = String(buzon == null ? '' : buzon).trim().toLowerCase();
+  return /^[^\s@<>"',;]+@[^\s@<>"',;]+$/.test(b) && b.split('@')[1] === DOMINIO_REMITENTE ? 'Sysefen <' + b + '>' : '';
+}
+// --- PURO: fin (remitente) ---
+/** El buzón de respuestas (contacto), si está puesto y es un correo; si no, ''. */
+// deno-lint-ignore no-explicit-any
+async function buzonRespuestas(sb: any): Promise<string> {
+  try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); if (esEmail(limpio(aj?.valor))) return limpio(aj?.valor); } catch (_) { /* sin ajuste */ }
+  return '';
+}
+// `de`: remitente propio (el buzón de contacto, para lo que va al cliente). Si Resend no lo
+// admite, el correo sale igualmente del noreply de siempre, con el mismo «responder a».
+async function mandar(RESEND: string, msg: { to: string[]; cc?: string[]; reply_to?: string; subject: string; text: string; html: string; attachments?: { filename: string; content: string }[] }, de?: string) {
+  const enviar = (from: string) => fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: 'Bearer ' + RESEND, 'Content-Type': 'application/json' },
-    body: JSON.stringify(Object.assign({ from: REMITENTE }, msg)),
+    body: JSON.stringify(Object.assign({ from }, msg)),
   });
+  let r = await enviar(de || REMITENTE);
+  if (!r.ok && de && de !== REMITENTE) {
+    const e = await r.json().catch(() => ({}));
+    console.log('remitente rechazado (' + r.status + ' ' + ((e as { message?: string }).message || '') + '): sale de noreply');
+    r = await enviar(REMITENTE);
+  }
   if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error((e as { message?: string }).message || String(r.status)); }
 }
 const marco = (titulo: string, cuerpo: string) => `<div style="background:#f5f4ef;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#14170f">
@@ -479,10 +506,12 @@ Deno.serve(async (req) => {
       } catch (e) { avisos.push('correo oficina: ' + (e as Error).message); }
       try {
         const emailCli = esEmail(p.enviado_correo_a) ? limpio(p.enviado_correo_a) : (esEmail(p.cliente?.email) ? limpio(p.cliente.email) : '');
-        let replyTo = ''; try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_oficina').maybeSingle(); replyTo = limpio(aj?.valor); } catch (_) { /* sin ajuste */ }
+        // Sale del buzón de respuestas y se le contesta ahí (18-12-2026); sin él, como antes.
+        const buzonF = await buzonRespuestas(sb);
+        let replyTo = buzonF; if (!replyTo) { try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_oficina').maybeSingle(); replyTo = limpio(aj?.valor); } catch (_) { /* sin ajuste */ } }
         if (emailCli) await mandar(RESEND, Object.assign({ to: [emailCli], subject: TF.copia_asunto,
           text: rellena(TF.copia_txt, { n: p.cliente?.nombre || '', t: tituloCliente(pI) }),
-          html: marco(TF.copia_titulo, rellena(TF.copia_html, { n: esc(p.cliente?.nombre || ''), t: esc(tituloCliente(pI)) })), attachments: adjuntoCli }, replyTo ? { reply_to: replyTo } : {}));
+          html: marco(TF.copia_titulo, rellena(TF.copia_html, { n: esc(p.cliente?.nombre || ''), t: esc(tituloCliente(pI)) })), attachments: adjuntoCli }, replyTo ? { reply_to: replyTo } : {}), remitenteCliente(buzonF) || undefined);
       } catch (e) { avisos.push('correo cliente: ' + (e as Error).message); }
     }
     return json({ ok: true, avisos });
@@ -651,7 +680,11 @@ Deno.serve(async (req) => {
     </div>`);
     textos.push(`· ${tit} — ${eurI(p.total_venta, idioma)} ${T.sin_iva} (${eurI(totalIva, idioma)} ${T.con_iva})${venceTxt ? ' — ' + rellena(T.valido, { f: venceTxt }) : ''}\n  ${T.ver_txt}: ${enlace}`);
   }
-  let replyTo = ''; try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_oficina').maybeSingle(); replyTo = limpio(aj?.valor); } catch (_) { /* sin ajuste */ }
+  // Lo que el cliente conteste a este correo va al buzón de respuestas (contacto), y el correo
+  // sale de ese buzón (Enzo, 18-12-2026). Hasta ahora salía de noreply y se respondía a quien lo
+  // enviaba. Sin el buzón, como antes: el correo de la oficina y, si no, quien lo envía.
+  const buzon = await buzonRespuestas(sb);
+  let replyTo = buzon; if (!replyTo) { try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_oficina').maybeSingle(); replyTo = limpio(aj?.valor); } catch (_) { /* sin ajuste */ } }
   if (!replyTo && esEmail(yo.email_avisos)) replyTo = limpio(yo.email_avisos);
   // Sin saludo ni texto fijo delante (Enzo, 26-11-2026: «el texto predeterminado, "Hola cliente,
   // le enviamos el presupuesto…", sácalo totalmente, así escribimos a cada cliente manualmente»):
@@ -663,7 +696,7 @@ Deno.serve(async (req) => {
     <p>${esc(T.saludo)}<br><b>${esc(yo.nombre || 'Sysefen')}</b><br>Sysefen</p>`;
   const cuerpoTxt = `${mensaje ? mensaje + '\n\n' : ''}${textos.join('\n\n')}\n\n${T.pie}\n\n${T.saludo}\n${yo.nombre || 'Sysefen'}\nSysefen`;
   try {
-    await mandar(RESEND, Object.assign({ to: [para], subject: asunto, text: cuerpoTxt, html: marco(ps.length === 1 ? T.titulo1 : T.tituloN, cuerpoHtml), attachments: adjuntos.length || extras.length ? adjuntos.concat(extras) : undefined }, cc.length ? { cc } : {}, replyTo ? { reply_to: replyTo } : {}));
+    await mandar(RESEND, Object.assign({ to: [para], subject: asunto, text: cuerpoTxt, html: marco(ps.length === 1 ? T.titulo1 : T.tituloN, cuerpoHtml), attachments: adjuntos.length || extras.length ? adjuntos.concat(extras) : undefined }, cc.length ? { cc } : {}, replyTo ? { reply_to: replyTo } : {}), remitenteCliente(buzon) || undefined);
   } catch (e) { return json({ error: 'No se pudo mandar el correo: ' + (e as Error).message }, 502); }
   const NOMBRE_IDIOMA: Record<string, string> = { en: 'en inglés', ca: 'en catalán', de: 'en alemán' };
   try { await sb.from('cliente_bitacora').insert({ cliente_id: clienteId, tipo: 'email', texto: (ps.length === 1 ? 'Presupuesto enviado' : ps.length + ' presupuestos enviados') + ' por correo a ' + para + (NOMBRE_IDIOMA[idioma] ? ' ' + NOMBRE_IDIOMA[idioma] : '') + ': ' + ordenados.map((p) => tituloCliente(p)).join(' · ') + (extras.length ? ' · Adjuntos: ' + extras.map((x) => x.filename).join(', ').slice(0, 300) : '') + (mensaje ? ' · Mensaje: ' + mensaje.slice(0, 200) : ''), por: yo.id }); } catch (_) { /* sin bitácora */ }
