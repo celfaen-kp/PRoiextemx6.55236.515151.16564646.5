@@ -75,6 +75,15 @@ if ruta.exists():
         + ' candidatos: esCandidatos, entrada: esEntrada, pvgisClave: esPvgisClave, pvgisUrl: esPvgisUrl, pvgisLeer: esPvgisLeer, produccion: esProduccion };\n})();\n')
     (FUERA / 'estudio-servidor.ts').write_text(ruta.read_text())
 
+# El asistente de la oficina (función asistente): su lógica es JavaScript llano entre dos marcas.
+ruta = BASE / 'supabase' / 'functions' / 'asistente' / 'index.ts'
+if ruta.exists():
+    m = re.search(r"// --- PURO: inicio \(asistente\).*?\n(.*?)// --- PURO: fin \(asistente\)", ruta.read_text(), re.S)
+    cuerpo = m.group(1) if m else ''
+    nombres = sorted(set(re.findall(r"^(?:const|async function|function) (as[A-Z]\w*|ASIS_\w+|AS_\w+)", cuerpo, re.M)))
+    (FUERA / 'asistente-servidor.js').write_text('var ASIS = (function () {\n' + cuerpo + '\nreturn { ' + ', '.join(nombres) + ' };\n})();\n')
+    (FUERA / 'asistente-servidor.ts').write_text(ruta.read_text())
+
 # La reserva de visita por enlace (funciones reserva-visita y crear-enlace-reserva,
 # sql/etapa149): el cálculo de huecos y lo que se revisa de lo que llega.
 ruta = BASE / 'supabase' / 'functions' / 'reserva-visita' / 'index.ts'

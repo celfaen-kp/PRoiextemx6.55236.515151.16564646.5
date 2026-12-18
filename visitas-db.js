@@ -595,6 +595,10 @@ export async function listarBitacoraReciente() {
 export async function anotarBitacora(fila) {
   return unwrap(await supabase.from('cliente_bitacora').insert(fila).select().single());
 }
+/** El asistente de la oficina: un mensaje, o la respuesta a su tarjeta (función asistente). */
+export async function asistente(cuerpo) {
+  return invocar('asistente', cuerpo);
+}
 /* --- Tareas de la oficina (sql/etapa152) --- */
 /** Las pendientes y las hechas en los últimos 30 días. */
 export async function listarTareas() {

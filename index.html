@@ -452,6 +452,32 @@ body.con-captcha #captcha{display:block}
 .ag-prox .ag-accion{flex:1;flex-direction:row;justify-content:center;gap:8px;padding:12px;border-radius:14px;background:rgba(var(--tinta-rgb),.06);color:var(--tinta);font:600 14px/1 var(--sans)}
 .ag-prox .ag-accion i{width:auto;height:auto;background:none;color:var(--tinta)}
 /* Tareas de la oficina (V37.6) */
+.as-boton{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--sans);padding:6px 10px;border-radius:99px;background:var(--verde-cl2);color:var(--tinta);cursor:pointer;white-space:nowrap}
+.as-boton.osc{background:rgba(255,255,255,.14);color:#fff}
+.as-hilo{display:flex;flex-direction:column;gap:10px;padding-bottom:18px}
+.as-msg{max-width:88%;padding:11px 14px;border-radius:18px;font:400 15px/1.45 var(--sans);overflow-wrap:anywhere}
+.as-msg.yo{align-self:flex-end;background:var(--tinta-f);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
+.as-msg.as{align-self:flex-start;background:var(--blanco);color:var(--tinta);box-shadow:var(--sh);border-bottom-left-radius:6px}
+.as-msg.as p{margin:0 0 8px}.as-msg.as p:last-child{margin-bottom:0}
+.as-msg.as .li{display:flex;gap:8px;margin:0 0 5px}.as-msg.as .li:before{content:'•';color:var(--t3);flex:none}
+.as-enl{display:inline;font-weight:600;color:var(--tinta);background:var(--verde-cl2);border-radius:7px;padding:1px 6px;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.as-nota{align-self:center;max-width:92%;text-align:center;font:500 12px/1.35 var(--sans);color:var(--t3);padding:2px 8px}
+.as-nota.ok{color:var(--verde)}
+.as-tarjeta{align-self:stretch;background:var(--blanco);border-radius:18px;box-shadow:var(--sh),inset 0 0 0 2px var(--verde);padding:14px 15px}
+.as-tarjeta+.as-tarjeta{margin-top:-2px}
+.as-tarjeta .tit{font:700 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--t3);margin-bottom:8px}
+.as-tarjeta .lin{font:400 14.5px/1.4 var(--sans);color:var(--tinta);overflow-wrap:anywhere}
+.as-tarjeta .lin:first-of-type{font-weight:600;font-size:15.5px}
+.as-tarjeta .avi{margin-top:9px;padding:8px 10px;border-radius:10px;background:var(--ambar-cl);color:var(--ambar-t);font:500 12.5px/1.35 var(--sans)}
+.as-puntos{align-self:flex-start;display:flex;gap:5px;padding:14px 16px;background:var(--blanco);border-radius:18px;border-bottom-left-radius:6px;box-shadow:var(--sh)}
+.as-puntos i{width:7px;height:7px;border-radius:50%;background:var(--t3);animation:asLatir 1s infinite ease-in-out}.as-puntos i:nth-child(2){animation-delay:.15s}.as-puntos i:nth-child(3){animation-delay:.3s}
+@keyframes asLatir{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.as-pie{flex:none;display:flex;gap:8px;align-items:flex-end;padding:10px 14px calc(10px + var(--safe-b));background:var(--blanco);border-top:1px solid var(--l1)}
+.as-pie textarea{flex:1;min-width:0;resize:none;max-height:140px;min-height:46px;background:var(--papel);border:1px solid var(--l2);border-radius:16px;padding:12px 14px;font:400 16px/1.35 var(--sans);color:var(--tinta)}
+.as-pie button{flex:none;height:46px;padding:0 18px;border:none;border-radius:16px;background:var(--verde);color:#fff;font:600 11px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;cursor:pointer}
+.as-pie button:disabled{opacity:.45}
+.as-vacio{margin:auto 0;text-align:center;padding:10px 6px}
+.as-vacio .chip{display:inline-block;margin:4px 3px;line-height:1.25;white-space:normal;text-align:left}
 .ta-card{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;background:var(--blanco);border-radius:16px;box-shadow:var(--sh);margin-bottom:8px;cursor:pointer}
 .ta-card.hecha{opacity:.55}
 .ta-card.hecha .ta-tit{text-decoration:line-through}
@@ -654,7 +680,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.6'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.7'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1488,7 +1514,7 @@ const abrirAparteIcono = (oscuro) => (window.innerWidth >= 600 || !enAppInstalad
   : '');
 const marcaSysefen = (oscuro) => `<div class="row g8" style="margin-bottom:9px">
     <img src="icon-512.png?v=2" alt="" style="width:16px;height:16px;border-radius:5px;flex:none">
-    <span style="font:700 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:${oscuro ? 'rgba(255,255,255,.5)' : 'var(--t3)'}">Sysefen</span>${abrirAparteIcono(oscuro)}
+    <span style="font:700 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:${oscuro ? 'rgba(255,255,255,.5)' : 'var(--t3)'}">Sysefen</span>${abrirAparteIcono(oscuro)}${asisBotonHTML(oscuro)}
   </div>`;
 
 /* ---------- tiempo ---------- */
@@ -4825,7 +4851,7 @@ function render() {
   // Legalizaciones apagadas: quien llegue a esas vistas (un enlace viejo) vuelve a su sitio.
   if (!LEGALIZACIONES && ['legalizaciones', 'legalizacion'].includes(V.view)) V.view = esPresupuestos() ? 'agenda' : 'ajustes';
   // Ramón entra directo a sus visitas: ninguna pantalla de fichar, obras ni partes.
-  if (V.user && esPresupuestos() && !VISITA_VISTAS.includes(V.view) && !(!esColaborador() && ['legalizaciones', 'legalizacion', 'obras', 'obra', 'alta', 'costesPersonal', 'precios', 'facturas', 'informes', 'planificacion', 'tareas'].includes(V.view))) {
+  if (V.user && esPresupuestos() && !VISITA_VISTAS.includes(V.view) && !(!esColaborador() && ['legalizaciones', 'legalizacion', 'obras', 'obra', 'alta', 'costesPersonal', 'precios', 'facturas', 'informes', 'planificacion', 'tareas', 'asistente'].includes(V.view))) {
     V.view = 'agenda';
     if (!V.agenda.cargado) A.cargarAgenda();
   }
@@ -4853,6 +4879,7 @@ function render() {
   else if (v === 'ajustes') html = vAjustes();
   else if (v === 'presupuestos' && verMotor()) html = vPresupuestos();
   else if (v === 'tareas' && verTareas()) html = vTareas();
+  else if (v === 'asistente' && verAsistente()) html = vAsistente();
   else if (v === 'estudios' && verEstudio()) html = vEstudios();
   else if (v === 'estudio' && verEstudio()) html = vEstudio();
   else if (v === 'legalizaciones' && verLegalizaciones()) html = vLegalizaciones();
@@ -4912,6 +4939,7 @@ function render() {
   // franja clara bajo la portada y el PIN, que son oscuros.
   document.documentElement.style.background = V.user ? '' : v === 'login' ? '#0d1a12' : '#14170f';
   const sc = app.querySelector('.scroll,.hoja'); if (sc && scrollMemo[V.view] != null) sc.scrollTop = scrollMemo[V.view];
+  if (v === 'asistente') asisTrasPintar();
   const tbw = app.querySelector('.tb-wrap'); if (tbw && tbMemo[V.view]) { tbw.scrollLeft = tbMemo[V.view][0]; tbw.scrollTop = tbMemo[V.view][1]; }
   if (V.agenda && V.agenda.verUltimo && v === 'clientes') {
     V.agenda.verUltimo = false;
@@ -7620,6 +7648,7 @@ function recordarOrigen() {
   else if (V.view === 'citaVer' && V.citaVerId) o = { view: 'citaVer', id: V.citaVerId, label: 'Cita' };
   else if (V.view === 'presupuestoVer' && V.presuVer && V.presuVer.id) o = { view: 'presupuestoVer', id: V.presuVer.id, label: 'Presupuesto' };
   else if (V.view === 'tareas') o = { view: 'tareas', label: 'Tareas' };
+  else if (V.view === 'asistente') o = { view: 'asistente', label: 'Asistente' };
   if (o) V.volverPila.push(o); else V.volverPila = [];
   V.volverA = V.volverPila[V.volverPila.length - 1] || null;
 }
@@ -13202,7 +13231,7 @@ A.presuEditarCancelar = () => { V.presuEdit = null; V.presuAlDia = null; render(
  * descartan o se sigue modificando. Sin cambios, se sale sin preguntar y «Modificar» se
  * cierra, para que no se quede abierto a la vuelta.
  * --------------------------------------------------------------------------------------- */
-const PRESU_EDIT_SALEN = ['ir', 'volverA', 'presuCambiarDatos', 'presuAbrir', 'presuNuevo', 'presuIrCliente', 'verVisita'];
+const PRESU_EDIT_SALEN = ['ir', 'volverA', 'presuCambiarDatos', 'presuAbrir', 'presuNuevo', 'presuIrCliente', 'verVisita', 'asisAbrir'];
 const presuEditSinGuardar = () => V.view === 'presupuestoVer' && !!V.presuEdit && !!V.presuVer && presuEditPendiente(V.presuVer.datos, V.presuEdit);
 /** ¿Se para este toque? Lo decide antes de que la acción haga nada. */
 function presuEditGuardia(a, d) {
@@ -13224,6 +13253,7 @@ function presuEditSeguir(p) {
   if (p.a === 'presuNuevo') return A.presuNuevo();
   if (p.a === 'presuIrCliente') return A.presuIrCliente();
   if (p.a === 'verVisita') return A.verVisita(p.id);
+  if (p.a === 'asisAbrir') return A.asisAbrir();
   return render();
 }
 A.presuEditSalirDescartar = () => {
@@ -14564,6 +14594,158 @@ A.agContactado = async (id, estado) => {
  * ============================================================================= */
 const TAREA_TIPOS = [['pendiente', 'Pendiente', 'var(--t3)'], ['visita', 'Visita', 'var(--azul)'], ['presupuesto', 'Presupuesto', 'var(--verde)'], ['material', 'Materiales', 'var(--ambar)'], ['obra', 'Obra', 'var(--tinta)']];
 const tareaTipo = (k) => TAREA_TIPOS.find((t) => t[0] === k) || TAREA_TIPOS[0];
+/* ============================================================================
+ * ASISTENTE de la oficina (V37.7, función asistente, sql/etapa153)
+ * Enzo, 18-12-2026: «¿Cómo incluimos una IA dentro para hablarle y que haga lo
+ * que le pidamos dentro, menos modificar la app, el código y tal: solo agendar
+ * tareas, hacer presupuestos, buscar clientes, direcciones…?»
+ * Fase 1: consultar y organizar. Se le escribe (o se le dicta con el micrófono
+ * del teclado), contesta con lo que hay en la base y, cuando lo que se le pide
+ * escribe algo (una tarea, una cita, una nota, aplazar un cliente), NO lo hace:
+ * enseña una tarjeta con lo que haría y espera el «Confirmar». Lo que puede
+ * hacer es una lista cerrada en el servidor, con los permisos de quien habla.
+ * Solo Presupuestos y Administración (sin confirmar por Enzo).
+ * ========================================================================== */
+const verAsistente = () => ['presupuestos', 'admin'].includes(rol());
+V.asis = { conv: null, hilo: [], pendiente: null, enviando: false, borrador: '', error: '', desde: null };
+const asisBotonHTML = (oscuro) => (V.user && verAsistente() && V.view !== 'asistente'
+  ? `<span class="as-boton${oscuro ? ' osc' : ''}" data-a="asisAbrir" title="Pregúntale o pídele algo al asistente"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l1.7 4.6a2.8 2.8 0 0 0 1.7 1.7L16 8l-4.6 1.7a2.8 2.8 0 0 0-1.7 1.7L8 16l-1.7-4.6a2.8 2.8 0 0 0-1.7-1.7L0 8l4.6-1.7a2.8 2.8 0 0 0 1.7-1.7z"/></svg>Asistente</span>`
+  : '');
+const ASIS_EJEMPLOS = ['¿Qué tengo pendiente esta semana?', '¿Qué citas hay mañana?', 'Busca el teléfono y la dirección de…', 'Apúntame una tarea para el lunes: …'];
+const ASIS_ENLACE = /\[\[(cliente|presupuesto|tarea|cita|obra):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\|([^\]\n]{1,200})\]\]/gi;
+/** Lo que dice el asistente, a HTML: todo escapado; sus enlaces [[tipo:id|texto]] pasan a botones y las líneas «- » a lista. */
+function asisTextoHTML(texto) {
+  const linea = (l) => {
+    let out = '', desde = 0, m; ASIS_ENLACE.lastIndex = 0;
+    while ((m = ASIS_ENLACE.exec(l))) {
+      out += esc(l.slice(desde, m.index)) + `<span class="as-enl" data-a="asisIr" data-k="${m[1].toLowerCase()}" data-id="${m[2].toLowerCase()}">${esc(m[3].trim())}</span>`;
+      desde = m.index + m[0].length;
+    }
+    // Un enlace que no llegó bien formado se queda en su texto, sin los corchetes ni el id.
+    return out + esc(l.slice(desde).replace(/\[\[[a-z]+:[^|\]]*\|([^\]]*)\]\]/gi, '$1'));
+  };
+  return String(texto || '').replace(/\r/g, '').split(/\n{2,}/).map((parrafo) => {
+    const ls = parrafo.split('\n').filter((l) => l.trim());
+    if (!ls.length) return '';
+    return ls.map((l) => (/^\s*[-•]\s+/.test(l) ? `<div class="li"><span>${linea(l.replace(/^\s*[-•]\s+/, ''))}</span></div>` : `<p>${linea(l)}</p>`)).join('');
+  }).join('');
+}
+function asisTarjetasHTML(s) {
+  const ts = s.pendiente || []; if (!ts.length) return '';
+  return ts.map((t) => `<div class="as-tarjeta">
+      <div class="tit">${esc(t.titulo || 'Para confirmar')}</div>
+      ${(t.lineas || []).map((l) => `<div class="lin">${esc(l)}</div>`).join('')}
+      ${t.aviso ? `<div class="avi">${esc(t.aviso)}</div>` : ''}
+    </div>`).join('') + `<div class="row g8" style="margin-top:2px">
+      <button class="btn btn-verde grow" data-a="asisDecidir" data-d="confirmar" ${s.enviando ? 'disabled' : ''} style="width:auto;border:none;padding:15px;font-size:15px">${ts.length > 1 ? 'Confirmar las ' + ts.length : 'Confirmar'}</button>
+      <button class="pill" data-a="asisDecidir" data-d="cancelar" ${s.enviando ? 'disabled' : ''} style="flex:none;padding:0 18px;align-self:stretch;background:var(--l1);color:var(--tinta)">Cancelar</button>
+    </div>`;
+}
+function vAsistente() {
+  const s = V.asis, vacio = !s.hilo.length && !s.pendiente && !s.enviando;
+  return `<div class="hdr">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div class="volver" data-a="asisCerrar" style="margin:0">‹ Volver</div>
+      ${vacio ? '' : '<button class="pill" data-a="asisNueva" style="padding:8px 12px;background:var(--l1);color:var(--tinta)">Conversación nueva</button>'}
+    </div>
+    <div class="h1" style="margin-top:10px">Asistente</div>
+  </div>
+  <div class="scroll pad as-hilo" id="as-hilo">
+    ${vacio ? `<div class="as-vacio">
+      <div style="font:600 17px/1.3 var(--sans);margin-bottom:6px">Pregúntame o pídeme algo</div>
+      <div class="tiny" style="line-height:1.45;margin-bottom:14px">Busco clientes y sus datos, miro la agenda, las tareas, los presupuestos y las obras, y te apunto tareas, citas y notas. Antes de guardar nada te enseño lo que voy a hacer.</div>
+      ${ASIS_EJEMPLOS.map((e, i) => `<span class="chip" data-a="asisEjemplo" data-i="${i}">${esc(e)}</span>`).join('')}
+    </div>` : ''}
+    ${s.hilo.map((m) => (m.de === 'yo' ? `<div class="as-msg yo">${esc(m.texto)}</div>`
+      : m.de === 'nota' ? `<div class="as-nota${m.ok ? ' ok' : ''}">${esc(m.texto)}</div>`
+      : `<div class="as-msg as">${asisTextoHTML(m.texto)}</div>`)).join('')}
+    ${asisTarjetasHTML(s)}
+    ${s.enviando ? '<div class="as-puntos"><i></i><i></i><i></i></div>' : ''}
+    ${s.error ? `<div class="as-nota" style="color:var(--rojo)">${esc(s.error)}</div>` : ''}
+  </div>
+  <div class="as-pie">
+    <textarea id="as-caja" data-f="asisTexto" rows="1" maxlength="4000" placeholder="${s.pendiente ? 'O escribe el cambio…' : 'Escribe o dicta…'}" enterkeyhint="send">${esc(s.borrador || '')}</textarea>
+    <button data-a="asisEnviar" ${s.enviando ? 'disabled' : ''}>Enviar</button>
+  </div>`;
+}
+/** Tras pintar: el hilo abajo del todo y la caja con su alto y, si toca, con el cursor. */
+function asisTrasPintar() {
+  const hilo = document.getElementById('as-hilo'); if (hilo) hilo.scrollTop = hilo.scrollHeight;
+  const caja = document.getElementById('as-caja'); if (!caja) return;
+  asisCrecer(caja);
+  if (V.asis.enfocar) { V.asis.enfocar = false; try { caja.focus(); caja.setSelectionRange(caja.value.length, caja.value.length); } catch (e) { /* sin cursor no pasa nada */ } }
+}
+function asisCrecer(caja) { if (!caja || !caja.style) return; caja.style.height = 'auto'; caja.style.height = Math.min(140, Math.max(46, caja.scrollHeight || 0)) + 'px'; }
+A.asisAbrir = () => {
+  if (!verAsistente()) return;
+  if (V.view !== 'asistente') V.asis.desde = V.view;
+  V.asis.enfocar = window.innerWidth >= 600;   // en el móvil el teclado sale al tocar la caja, no solo
+  V.view = 'asistente'; render();
+};
+A.asisCerrar = () => { const a = V.asis.desde; V.asis.desde = null; V.view = a && a !== 'asistente' ? a : 'agenda'; render(); };
+A.asisNueva = () => { if (V.asis.enviando) return; Object.assign(V.asis, { conv: null, hilo: [], pendiente: null, error: '', borrador: '', enfocar: true }); render(); };
+A.asisEjemplo = (i) => { const e = ASIS_EJEMPLOS[Number(i)]; if (!e) return; if (/…$/.test(e)) { V.asis.borrador = e.replace(/…$/, ''); V.asis.enfocar = true; render(); } else { V.asis.borrador = e; A.asisEnviar(); } };
+/** Manda lo escrito, o la respuesta a la tarjeta («confirmar» / «cancelar»). */
+A.asisEnviar = async (decision) => {
+  const s = V.asis; if (s.enviando || !verAsistente()) return;
+  decision = decision === 'confirmar' || decision === 'cancelar' ? decision : null;
+  // Por si el teclado dictó algo sin avisar: lo que hay en la caja manda sobre lo apuntado.
+  const caja = document.getElementById('as-caja'); if (caja && !decision && typeof caja.value === 'string' && caja.value.trim()) s.borrador = caja.value;
+  const texto = decision ? '' : String(s.borrador || '').trim();
+  if (decision ? !s.pendiente : !texto) return;
+  if (!navigator.onLine) { avisar('Sin conexión: el asistente necesita internet.'); return; }
+  const tarjetas = s.pendiente, antes = s.hilo.length;
+  if (tarjetas) {
+    const que = tarjetas.map((t) => t.titulo).join(' · ');
+    s.hilo.push({ de: 'nota', ok: decision === 'confirmar', texto: (decision === 'confirmar' ? 'Confirmado: ' : 'Sin hacer: ') + que });
+    s.pendiente = null;
+  }
+  if (texto) { s.hilo.push({ de: 'yo', texto }); s.borrador = ''; }
+  s.enviando = true; s.error = ''; render();
+  try {
+    const r = await visitasDB.asistente(decision ? { conversacion_id: s.conv, decision } : { conversacion_id: s.conv || undefined, texto });
+    s.conv = (r && r.conversacion_id) || s.conv;
+    if (r && r.reiniciada) s.hilo.splice(antes, 0, { de: 'nota', texto: 'La conversación anterior ya no estaba abierta: sigo en una nueva.' });
+    if (r && r.texto) s.hilo.push({ de: 'as', texto: r.texto });
+    s.pendiente = r && Array.isArray(r.pendiente) && r.pendiente.length ? r.pendiente : null;
+    asisHechos((r && r.hechos) || []);
+  } catch (e) {
+    // No se sabe qué llegó: se deja como estaba para poder repetirlo. El servidor no hace dos veces lo confirmado.
+    s.hilo.length = antes; s.pendiente = tarjetas; if (texto) s.borrador = texto;
+    s.error = 'No ha salido: ' + msgError(e);
+  }
+  s.enviando = false; s.enfocar = window.innerWidth >= 600;
+  if (V.view === 'asistente' && !V.sheet) render();
+};
+A.asisDecidir = (d) => A.asisEnviar(d);
+/** Lo que el asistente ha dejado hecho: se refresca lo que la app tenía cargado y sale el correo de la cita, como al guardarla a mano. */
+function asisHechos(hechos) {
+  let tareas = false, agenda = false;
+  hechos.forEach((h) => {
+    if (h.tipo === 'tarea') tareas = true;
+    if (h.tipo === 'cita') { agenda = true; avisarDeCita(h.id); }
+    if (h.tipo === 'cliente') agenda = true;
+    if (h.cliente_id && V.bitacora) delete V.bitacora[h.cliente_id];
+  });
+  if (tareas) A.cargarTareas();
+  if (agenda) A.cargarAgenda();
+}
+/** Del hilo a lo que nombra: la ficha del cliente, el presupuesto, la cita, la obra o la tarea. Al volver, se vuelve al hilo. */
+A.asisIr = async (k, id) => {
+  if (!id) return;
+  if (k === 'cliente' || k === 'presupuesto' || k === 'obra') return A.tareaIr(k, id);
+  if (k === 'cita') {
+    if (!V.agenda.cargado || !agCita(id)) await A.cargarAgenda();
+    if (!agCita(id)) { avisar('Esa cita no está en la agenda cargada.'); return; }
+    recordarOrigen(); V.citaVerId = id; V.agConfirmar = null; V.view = 'citaVer'; scrollMemo.citaVer = 0; return render();
+  }
+  if (k === 'tarea') {
+    if (!(V.tareas.filas || []).some((x) => x.id === id)) await A.cargarTareas();
+    if (!(V.tareas.filas || []).some((x) => x.id === id)) { avisar('Esa tarea ya no está entre las cargadas.'); return; }
+    return A.tareaAbrir(id);
+  }
+};
+
 const verTareas = () => ['presupuestos', 'admin'].includes(rol());
 const faltaEtapa152 = (e) => /public\.tareas|relation .*tareas|schema cache|PGRST205/i.test(typeof e === 'string' ? e : msgError(e));
 /** A quién se le puede poner una tarea: la gente de la oficina que la ve. */
@@ -19323,6 +19505,8 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || !e.target || !e.target.dataset) return;
   if (e.target.dataset.f === 'tareaRapida') { e.preventDefault(); V.tareas.rapida = e.target.value; A.tareaRapida(); }
+  // Asistente: en el ordenador Intro manda y Mayús+Intro salta de línea; en el móvil Intro salta de línea y se manda con el botón.
+  if (e.target.dataset.f === 'asisTexto' && !e.shiftKey && window.innerWidth >= 600) { e.preventDefault(); V.asis.borrador = e.target.value; A.asisEnviar(); }
 });
 // El visor de fotos: flechas del teclado y deslizar con el dedo.
 document.addEventListener('keydown', (e) => {
@@ -19521,6 +19705,13 @@ document.addEventListener('click', (e) => {
   if (a === 'tareasDia') return A.tareasDia(d.d);
   if (a === 'tareasMes') return A.tareasMes(d.n);
   if (a === 'tareaRapida') return A.tareaRapida();
+  if (a === 'asisAbrir') return A.asisAbrir();
+  if (a === 'asisCerrar') return A.asisCerrar();
+  if (a === 'asisNueva') return A.asisNueva();
+  if (a === 'asisEjemplo') return A.asisEjemplo(d.i);
+  if (a === 'asisEnviar') return A.asisEnviar();
+  if (a === 'asisDecidir') return A.asisDecidir(d.d);
+  if (a === 'asisIr') return A.asisIr(d.k, d.id);
   if (a === 'tareaNueva') return A.tareaNueva(d);
   if (a === 'tareaAbrir') return A.tareaAbrir(d.id);
   if (a === 'tareaSet') return A.tareaSet(d.k, d.v);
@@ -19921,6 +20112,7 @@ document.addEventListener('input', (e) => {
   if (f === 'elegirObraBuscar') { if (V.sheet) { V.sheet.buscar = t.value; const box = document.getElementById('elegir-obras'); if (box) box.innerHTML = elegirObraListaHTML(V.sheet); } return; }
   if (f === 'presuTituloTxt') { if (V.sheet) V.sheet.texto = t.value; return; }
   if (f === 'tareaRapida') { V.tareas.rapida = t.value; return; }
+  if (f === 'asisTexto') { V.asis.borrador = t.value; asisCrecer(t); return; }
   if (f.startsWith('tarea:')) {
     const s = V.sheet; if (!s || s.tipo !== 'tarea') return;
     const k = f.slice(6);

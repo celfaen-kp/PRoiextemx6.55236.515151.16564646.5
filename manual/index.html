@@ -119,6 +119,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <a href="#pres-visitas">Visitas</a>
   <a href="#pres-presupuestos">Presupuestos</a>
   <a href="#pres-tareas">Tareas</a>
+  <a href="#pres-asistente">Asistente</a>
   <a href="#pres-enviar">Enviar, firmar y aceptar</a>
   <a href="#pres-facturas">Facturas</a>
   <a href="#pres-precios">Precios</a>
@@ -180,6 +181,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td><b>Agenda</b>, clientes, visitas</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Ver citas</td></tr>
   <tr><td><b>Presupuestos</b>, envío al cliente y firma</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Sí</td></tr>
   <tr><td><b>Tareas</b> de la oficina</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Sí</td></tr>
+  <tr><td><b>Asistente</b> (inteligencia artificial)</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Sí</td></tr>
   <tr><td><b>Facturas</b></td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña propia</td><td class="si">Desde Ajustes</td></tr>
   <tr><td><b>Estudio solar</b> sobre la foto aérea</td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña Solar</td><td class="no">—</td></tr>
   <tr><td><b>Precios</b> de la base de datos</td><td class="no">—</td><td class="no">—</td><td class="si">Desde Perfil</td><td class="si">Desde Ajustes</td></tr>
@@ -852,6 +854,38 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   </div>
 </div>
 
+<h3 id="pres-asistente">Asistente</h3>
+<p>El <b>Asistente</b> es una inteligencia artificial (Claude, de Anthropic) metida en la app: le escribes lo que necesitas con tus palabras, como a un compañero, y lo busca o lo deja preparado. Está arriba, en la cabecera de todas tus pantallas (<span class="btn gris">✦ Asistente</span>). Lo tienen <b>Presupuestos y Administración</b>.</p>
+<div class="pantalla">
+  <img src="img/pres-asistente.png" alt="El asistente: una pregunta sobre un cliente y su respuesta, con enlaces a las fichas">
+  <div class="txt">
+    <h4>Qué se le puede pedir</h4>
+    <ul>
+      <li><b>Buscar</b>: «¿qué teléfono y qué dirección tiene Marina Coll?», «busca el cliente de la calle Aragón».</li>
+      <li><b>Mirar</b>: «¿qué citas hay mañana?», «¿qué tengo pendiente esta semana?», «¿cómo va el presupuesto de Talleres Pons?», «¿qué se habló la última vez con este cliente?».</li>
+      <li><b>Apuntar</b>: una <b>tarea</b> («apúntame llamarla el lunes»), una <b>cita</b> («ponle una visita el martes a las 10 con Ramón»), una <b>nota</b> en el historial de un cliente, o <b>aplazar</b> un cliente hasta una fecha.</li>
+    </ul>
+    <p>Los nombres que salen en verde son <b>enlaces</b>: tocas uno y vas a esa ficha, con <b>‹ Asistente</b> arriba para volver a la conversación. Se le puede <b>dictar</b> con el micrófono del teclado del móvil. En el ordenador, <b>Intro</b> manda y <b>Mayús + Intro</b> salta de línea.</p>
+    <div class="nota">Contesta con lo que hay en la app en ese momento. Si un dato no está, lo dice: no se lo inventa. Aun así, antes de dar por bueno un importe o un teléfono importante, compruébalo en su ficha.</div>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/pres-asistente-confirmar.png" alt="La tarjeta del asistente con lo que va a hacer y los botones Confirmar y Cancelar">
+  <div class="txt">
+    <h4>No guarda nada sin tu «Confirmar»</h4>
+    <p>Cuando lo que pides <b>escribe</b> algo, el asistente no lo hace: enseña una <b>tarjeta</b> con lo que va a guardar, renglón a renglón, y espera.</p>
+    <ul>
+      <li><span class="btn verde">Confirmar</span> lo guarda tal como está en la tarjeta.</li>
+      <li><span class="btn gris">Cancelar</span> lo deja sin hacer.</li>
+      <li>Si algo no está bien, <b>escríbele el cambio</b> («mejor a las 11», «que vaya Ramón»): prepara una tarjeta nueva y la anterior no se hace.</li>
+    </ul>
+    <p>Una <b>cita</b> puesta con el asistente es igual que una puesta a mano: el cliente recibe su correo con el día y la hora. La tarjeta te lo recuerda, y avisa si choca con otra cita de quien va.</p>
+    <h4>Lo que no hace</h4>
+    <p>No manda correos ni mensajes por su cuenta, no borra nada, no hace ni cambia presupuestos, no factura y no toca precios ni la propia app. Trabaja con <b>tus permisos</b>: no ve ni cambia nada que tú no puedas ver o cambiar. Lo que confirmas queda registrado con tu nombre.</p>
+    <div class="nota">Lo que le escribes y los datos que consulta para contestarte (nombres, teléfonos, direcciones de clientes) se envían a Anthropic, que es quien presta el servicio. Hace falta conexión. <span class="btn gris">Conversación nueva</span> empieza de cero.</div>
+  </div>
+</div>
+
 <h3 id="pres-facturas">Facturas</h3>
 <p>Las facturas se <b>componen en la app</b> y las <b>emite Teamleader</b>, que es quien les pone el número. En la pestaña <b>Facturas</b> están todas, las hechas desde la app y las hechas en Teamleader, de todas las empresas; se ponen al día solas cada media hora y con <span class="btn gris">↻</span>.</p>
 <div class="pantalla">
@@ -1162,6 +1196,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>Ubicación al fichar</b>, <b>aviso de fichaje</b> y si los <b>operarios ven importes</b>.</li>
       <li><b>Fases por categoría</b> y <b>Costes de personal</b>.</li>
       <li><b>Tareas</b>: en tu barra de abajo, la misma pestaña que tiene presupuestos (ver <a href="#pres-tareas">tareas</a>). Lo que apuntes lo ven ellos, y al revés.</li>
+      <li><b>Asistente</b>: el mismo que tiene presupuestos, arriba en la cabecera (ver <a href="#pres-asistente">asistente</a>). Poner citas solo puede Presupuestos, también con el asistente.</li>
       <li><b>Facturas</b>: la misma pantalla que tiene presupuestos en su pestaña (ver <a href="#pres-facturas">facturas</a>), con el paquete para la gestoría.</li>
       <li><b>Precios</b>: los de la base de datos (ver <a href="#pres-precios">precios</a>).</li>
       <li><b>Fallos</b>: lo que ha fallado en los móviles, y cada aviso rojo que le ha salido a alguien, para revisarlo.</li>
@@ -1201,7 +1236,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 37.6 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 37.7 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

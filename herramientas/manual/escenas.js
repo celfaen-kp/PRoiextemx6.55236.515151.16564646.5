@@ -374,6 +374,22 @@
     'pres-tareas-calendario': () => { ESCENAS['pres-tareas'](); V.tareas.vista = 'calendario'; },
     'pres-tarea-hoja': () => { ESCENAS['pres-tareas'](); A.tareaAbrir('t2'); },
     'pres-cliente-tareas': () => { ESCENAS['pres-tareas'](); V.view = 'clienteVer'; V.clienteVerId = 'c5'; window.__scrollTxt = 'Tareas ·'; },
+    // El asistente: una conversación de ejemplo (lo que diría con estos datos inventados) y la tarjeta de confirmar.
+    'pres-asistente': () => {
+      base('u5');
+      V.asis = { conv: 'x', enviando: false, borrador: '', error: '', desde: 'agenda', pendiente: null, hilo: [
+        { de: 'yo', texto: '¿Qué teléfono y qué dirección tiene Marina Coll?' },
+        { de: 'as', texto: '[[cliente:11111111-1111-4111-8111-111111111111|Marina Coll]]\n- Teléfono: 600 111 222\n- Dirección: Carrer de la Mar 14, Sóller' },
+        { de: 'yo', texto: '¿Y qué tiene pendiente?' },
+        { de: 'as', texto: 'Tiene un presupuesto enviado y sin contestar: [[presupuesto:55555555-5555-4555-8555-555555555555|Nº 2026/641 · Aerotermia y depósito]], de 9.840,50 € sin IVA, válido hasta el 10 de enero.\n\nY una tarea tuya para hoy: [[tarea:66666666-6666-4666-8666-666666666666|Mandar el presupuesto corregido]].' },
+      ] };
+      V.view = 'asistente';
+    },
+    'pres-asistente-confirmar': () => {
+      ESCENAS['pres-asistente']();
+      V.asis.hilo = V.asis.hilo.slice(0, 2).concat([{ de: 'yo', texto: 'Ponle una visita el martes a las 10 con Ramón, para ver la cubierta' }]);
+      V.asis.pendiente = [{ titulo: 'Poner una cita', lineas: ['Cliente: Marina Coll', 'martes 22 de diciembre de 2026, a las 10:00 (60 min)', 'Va: Ramón', 'Dónde: Carrer de la Mar 14, Sóller', 'Nota: Ver la cubierta'], aviso: 'Al confirmar, el cliente recibe el correo de la cita.' }];
+    },
     'pres-facturas': () => { base('u5'); V.view = 'facturas'; },
     // Informes: dos años de facturas inventadas (siempre las mismas), para que la gráfica tenga qué enseñar.
     'pres-informes': () => { base('u5'); const anio = Number(hoy.slice(0, 4)), mesHoy = Number(hoy.slice(5, 7)); let sem = 7; const azar = () => (sem = (sem * 1103515245 + 12345) % 2147483648) / 2147483648;
