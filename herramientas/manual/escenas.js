@@ -353,6 +353,8 @@
       window.__scrollTxt = '¿Han cambiado los precios del catálogo?'; },
     'pres-presu-mover': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); window.__scrollTxt = 'Mover el bloque'; },
     'pres-presu-guardar-nuevo': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); window.__scrollTxt = 'Descuento al pie'; },
+    // Salir de «Modificar» con cambios sin guardar (V37.4): la pregunta antes de irse a otra sección.
+    'pres-presu-salir-sin-guardar': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); V.presuEdit.dto = 5; V.sheet = { tipo: 'presuEditSalir', pendiente: { a: 'ir', v: 'clientes', id: '' }, busy: false }; },
     'pres-facturas': () => { base('u5'); V.view = 'facturas'; },
     // Informes: dos años de facturas inventadas (siempre las mismas), para que la gráfica tenga qué enseñar.
     'pres-informes': () => { base('u5'); const anio = Number(hoy.slice(0, 4)), mesHoy = Number(hoy.slice(5, 7)); let sem = 7; const azar = () => (sem = (sem * 1103515245 + 12345) % 2147483648) / 2147483648;

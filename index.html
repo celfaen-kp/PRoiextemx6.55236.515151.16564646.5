@@ -612,7 +612,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.3'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.4'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -12033,7 +12033,8 @@ A.presuCliDe = async (id) => {
     if (subir && V.presuVer && V.presuVer.datos && V.presuVer.datos.id === d.id) A.presuATeamleader();
   } catch (e) { s.busy = false; avisar('No se pudo asignar: ' + msgError(e)); render(); }
 };
-A.presuAbrir = (id) => { recordarOrigen(); return abrirPresuSinOrigen(id); };
+// Volver a abrir el que ya se está viendo (tras guardar cambios) no apunta otro «volver»: se queda el que había (18-12-2026).
+A.presuAbrir = (id) => { if (!(V.view === 'presupuestoVer' && V.presuVer && V.presuVer.id === id)) recordarOrigen(); return abrirPresuSinOrigen(id); };
 /* Del presupuesto a la ficha de su cliente (Enzo, 17-12-2026: «que tenga algún botón que
  * me lleve al cliente del mismo»). El «‹ volver» de la ficha trae de vuelta al presupuesto;
  * si se había venido de esa misma ficha, simplemente se vuelve a ella. */
@@ -12048,6 +12049,8 @@ A.presuIrCliente = () => {
   return A.cargarAgenda();
 };
 async function abrirPresuSinOrigen(id) {
+  // Un «Modificar» que se hubiera quedado abierto en otro presupuesto no se arrastra a este (18-12-2026).
+  if (V.presuEdit && !(V.presuVer && V.presuVer.id === id)) { V.presuEdit = null; V.presuAlDia = null; }
   V.presuVer = { id, cargando: true, datos: null, error: null, idioma: 'es' };
   if (V.presuLista) V.presuLista.ultimo = id;
   V.view = 'presupuestoVer'; scrollMemo.presupuestoVer = 0; render();
@@ -13146,6 +13149,55 @@ A.presuEditar = () => {
   cargarCoefPrecios();
 };
 A.presuEditarCancelar = () => { V.presuEdit = null; V.presuAlDia = null; render(); };
+
+/* ---------- no salir de «Modificar» con cambios sin guardar (Enzo, 18-12-2026) ----------
+ * «Si modifico un presupuesto y no guardé los cambios, que no me deje ir a otra sección en
+ * la misma pestaña… a veces voy al cliente y el presupuesto queda en modificación y no se
+ * guarda ni nada.» Mientras hay cambios sin guardar, lo que saca de la pantalla (la barra de
+ * abajo, «‹ volver», «Cambiar los datos y recalcular») no sale: pregunta si se guardan, se
+ * descartan o se sigue modificando. Sin cambios, se sale sin preguntar y «Modificar» se
+ * cierra, para que no se quede abierto a la vuelta.
+ * --------------------------------------------------------------------------------------- */
+const PRESU_EDIT_SALEN = ['ir', 'volverA', 'presuCambiarDatos', 'presuAbrir', 'presuNuevo', 'presuIrCliente', 'verVisita'];
+const presuEditSinGuardar = () => V.view === 'presupuestoVer' && !!V.presuEdit && !!V.presuVer && presuEditPendiente(V.presuVer.datos, V.presuEdit);
+/** ¿Se para este toque? Lo decide antes de que la acción haga nada. */
+function presuEditGuardia(a, d) {
+  if (V.view !== 'presupuestoVer' || !V.presuEdit || !PRESU_EDIT_SALEN.includes(a)) return false;
+  if (V.presuEdit.guardando) { toast('Guardando los cambios… espera un momento.'); return true; }   // guardando: se espera a que acabe
+  if (a === 'presuAbrir' && V.presuVer && d.id === V.presuVer.id) return false;
+  if (!presuEditSinGuardar()) { if (a !== 'presuCambiarDatos') { V.presuEdit = null; V.presuAlDia = null; } return false; }
+  V.sheet = { tipo: 'presuEditSalir', pendiente: { a, v: d.v || '', id: d.id || '' }, busy: false };
+  render();
+  return true;
+}
+/** Lo que se iba a hacer cuando saltó la pregunta. */
+function presuEditSeguir(p) {
+  if (!p) return render();
+  if (p.a === 'ir') return A.ir(p.v);
+  if (p.a === 'volverA') return A.volverA();
+  if (p.a === 'presuCambiarDatos') return A.presuCambiarDatos();
+  if (p.a === 'presuAbrir') return A.presuAbrir(p.id);
+  if (p.a === 'presuNuevo') return A.presuNuevo();
+  if (p.a === 'presuIrCliente') return A.presuIrCliente();
+  if (p.a === 'verVisita') return A.verVisita(p.id);
+  return render();
+}
+A.presuEditSalirDescartar = () => {
+  const s = V.sheet; if (!s || s.tipo !== 'presuEditSalir' || s.busy) return;
+  V.sheet = null; V.presuEdit = null; V.presuAlDia = null;
+  return presuEditSeguir(s.pendiente);
+};
+A.presuEditSalirGuardar = async () => {
+  const s = V.sheet; if (!s || s.tipo !== 'presuEditSalir' || s.busy) return;
+  const id = V.presuVer && V.presuVer.id;
+  s.busy = true; render();
+  await A.presuGuardarCambios();
+  const abierta = V.sheet === s;   // si se cerró la hoja mientras guardaba, se guarda pero no se sale
+  if (abierta) V.sheet = null;
+  // Solo se sale si se ha guardado y se sigue en ese presupuesto; si falló, el aviso ya ha salido y se queda en «Modificar».
+  if (abierta && !V.presuEdit && V.view === 'presupuestoVer' && V.presuVer && V.presuVer.id === id) return presuEditSeguir(s.pendiente);
+  render();
+};
 
 A.presuLineaCampo = (id, campo, valor) => {
   const e = V.presuEdit; if (!e) return;
@@ -18280,6 +18332,15 @@ function sheet() {
       </div>
     </div></div>`;
   }
+  if (s.tipo === 'presuEditSalir') {
+    return `<div class="sheet"><div>
+      <div style="font:600 23px/1.15 var(--cond)">Tienes cambios sin guardar</div>
+      <div class="sub" style="margin-top:6px">Estás modificando este presupuesto y lo que has cambiado todavía no está guardado. Si sales ahora, se pierde.</div>
+      <button class="btn" data-a="presuEditSalirGuardar" style="margin-top:18px" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Guardando…' : 'Guardar y salir'}</button>
+      <button class="btn btn-gris" data-a="presuEditSalirDescartar" style="margin-top:10px;border-radius:99px;color:var(--rojo)" ${s.busy ? 'disabled' : ''}>Salir sin guardar</button>
+      <button class="btn btn-gris" data-a="cerrarSheet" style="margin-top:10px;border-radius:99px" ${s.busy ? 'disabled' : ''}>Seguir modificando</button>
+    </div></div>`;
+  }
   if (s.tipo === 'presuTitulo') {
     return `<div class="sheet"><div>
       <div style="font:600 23px/1.15 var(--cond)">Nombre del presupuesto</div>
@@ -18909,6 +18970,7 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   const a = el.dataset.a;
   const d = el.dataset;
+  if (presuEditGuardia(a, d)) return;   // «Modificar» con cambios sin guardar: antes de salir, pregunta
   if (a.startsWith('vf')) return A.vf(a, d);
   if (a.startsWith('ag_')) return A.ag(a, d, e);
   if (a.startsWith('pr_')) return A.pr(a, d);
@@ -19051,6 +19113,8 @@ document.addEventListener('click', (e) => {
   if (a === 'presuNuevo') return A.presuNuevo();
   if (a === 'presuAbrir') return A.presuAbrir(d.id);
   if (a === 'presuVista') return A.presuVista();
+  if (a === 'presuEditSalirGuardar') return A.presuEditSalirGuardar();
+  if (a === 'presuEditSalirDescartar') return A.presuEditSalirDescartar();
   if (a === 'presuIrCliente') return A.presuIrCliente();
   if (a === 'presuEditar') return A.presuEditar();
   if (a === 'presuReabrir') return A.presuReabrir();
