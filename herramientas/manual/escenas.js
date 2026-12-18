@@ -355,6 +355,25 @@
     'pres-presu-guardar-nuevo': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); window.__scrollTxt = 'Descuento al pie'; },
     // Salir de «Modificar» con cambios sin guardar (V37.4): la pregunta antes de irse a otra sección.
     'pres-presu-salir-sin-guardar': () => { ESCENAS['pres-presu-cambios'](); A.presuEditar(); V.presuEdit.dto = 5; V.sheet = { tipo: 'presuEditSalir', pendiente: { a: 'ir', v: 'clientes', id: '' }, busy: false }; },
+    // Tareas de la oficina (V37.6): la lista, el calendario y la hoja de una tarea. Todo inventado.
+    'pres-tareas': () => {
+      base('u5'); S.users.push({ id: 'u7', nombre: 'Fabrizio', rol: 'presupuestos', activo: true, empId: 'e7' });
+      const en = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      const T = (id, titulo, tipo, fecha, mas) => Object.assign({ id, titulo, tipo, fecha, para: null, notas: null, cliente_id: null, presupuesto_id: null, obra_id: null, hecha_at: null, created_at: iso(1, 9) }, mas || {});
+      V.tareas = Object.assign(V.tareas, { cargado: true, cargando: false, error: null, quien: 'todas', tipo: '', vista: 'lista', mes: null, dia: null, verHechas: false, rapida: '', filas: [
+        T('t1', 'Pedir cable de 6 mm y canaleta', 'material', en(-1), { obra_id: 'o1' }),
+        T('t2', 'Mandar el presupuesto corregido', 'presupuesto', en(0), { para: 'e5', cliente_id: 'c5', presupuesto_id: 'q1' }),
+        T('t3', 'Llamar por la subvención', 'pendiente', en(0), { para: 'e7', cliente_id: 'c2' }),
+        T('t4', 'Visita de repaso antes de pedir material', 'visita', en(2), { para: 'e5', cliente_id: 'c7' }),
+        T('t5', 'Revisar las tarifas del año que viene', 'pendiente', en(12), { notas: 'De la reunión del lunes: mirar las dos marcas de aerotermia.' }),
+        T('t6', 'Hablar del almacén nuevo', 'pendiente', null, { created_at: iso(0, 9) }),
+        T('t7', 'Enviar fotos de la cubierta', 'obra', en(-3), { hecha_at: iso(2, 10), hecha_por: 'e5', obra_id: 'o2' }),
+      ] });
+      V.view = 'tareas';
+    },
+    'pres-tareas-calendario': () => { ESCENAS['pres-tareas'](); V.tareas.vista = 'calendario'; },
+    'pres-tarea-hoja': () => { ESCENAS['pres-tareas'](); A.tareaAbrir('t2'); },
+    'pres-cliente-tareas': () => { ESCENAS['pres-tareas'](); V.view = 'clienteVer'; V.clienteVerId = 'c5'; window.__scrollTxt = 'Tareas ·'; },
     'pres-facturas': () => { base('u5'); V.view = 'facturas'; },
     // Informes: dos años de facturas inventadas (siempre las mismas), para que la gráfica tenga qué enseñar.
     'pres-informes': () => { base('u5'); const anio = Number(hoy.slice(0, 4)), mesHoy = Number(hoy.slice(5, 7)); let sem = 7; const azar = () => (sem = (sem * 1103515245 + 12345) % 2147483648) / 2147483648;

@@ -118,6 +118,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <a href="#pres-citas">Citas</a>
   <a href="#pres-visitas">Visitas</a>
   <a href="#pres-presupuestos">Presupuestos</a>
+  <a href="#pres-tareas">Tareas</a>
   <a href="#pres-enviar">Enviar, firmar y aceptar</a>
   <a href="#pres-facturas">Facturas</a>
   <a href="#pres-precios">Precios</a>
@@ -178,6 +179,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td><b>Empleados</b> y planillas</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td></tr>
   <tr><td><b>Agenda</b>, clientes, visitas</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Ver citas</td></tr>
   <tr><td><b>Presupuestos</b>, envío al cliente y firma</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Sí</td></tr>
+  <tr><td><b>Tareas</b> de la oficina</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Sí</td></tr>
   <tr><td><b>Facturas</b></td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña propia</td><td class="si">Desde Ajustes</td></tr>
   <tr><td><b>Estudio solar</b> sobre la foto aérea</td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña Solar</td><td class="no">—</td></tr>
   <tr><td><b>Precios</b> de la base de datos</td><td class="no">—</td><td class="no">—</td><td class="si">Desde Perfil</td><td class="si">Desde Ajustes</td></tr>
@@ -807,6 +809,49 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 <div class="nota"><b>El aviso de vencimiento pregunta.</b> El correo va en el idioma en que se le envió el presupuesto (español, inglés, catalán o alemán). Recuerda la fecha y hace dos preguntas: si sigue pensando en seguir adelante con la instalación (dice de qué es: paneles solares, aerotermia, aire acondicionado…) y si le vendría bien una segunda visita para resolver dudas. Debajo lleva cuatro botones: <b>Ver el presupuesto</b>, <b>Quiero una segunda visita</b>, <b>Sigo interesado, necesito más tiempo</b> y <b>No voy a seguir adelante</b>. Cada uno abre su página, donde lo confirma y puede escribir un comentario; con solo pulsar en el correo no se apunta nada. Lo que conteste llega por correo al <b>buzón de respuestas</b> (contacto@sysefen.com), no a quien envió el presupuesto, queda en la ficha del cliente y sale en <b>Comentarios de presupuestos</b>: en una segunda visita, con el botón <b>Agendar la visita</b>; en más tiempo, con <b>Prorrogar 15 días</b> (al darla, el aviso se da por visto); si no sigue, el presupuesto queda rechazado con su motivo. Esas mismas respuestas las tiene también en su página aunque no reciba el aviso. Si en vez de usar los botones <b>contesta al correo</b>, su respuesta llega también a ese buzón. Las respuestas al correo con el que se envía el presupuesto siguen yendo a quien lo envió.</div>
 <p><b>Borrar presupuesto</b>, al final de la ficha, lo borra con sus líneas y, si estaba en Teamleader, borra también la oferta de allí. No se puede recuperar. Al borrarlo se vuelve a donde se estaba: a la ficha del cliente si se abrió desde ella, o a la lista de presupuestos.</p>
 
+<h3 id="pres-tareas">Tareas</h3>
+<p>La pestaña <b>Tareas</b> es la libreta de la oficina: lo que hay que hacer, para cuándo y de quién es. Sirve para lo que sale en una reunión, para no olvidar una llamada o un pedido de material, y para tener a la vista los clientes <b>aplazados</b> y las <b>próximas acciones</b> que ya se apuntan en la ficha de cada cliente. La ven <b>Presupuestos y Administración</b>, y todos ven lo mismo.</p>
+<div class="pantalla">
+  <img src="img/pres-tareas.png" alt="La pestaña Tareas: casilla para anotar, filtros y la lista por fechas">
+  <div class="txt">
+    <h4>Apuntar y ver</h4>
+    <ul>
+      <li><b>Anotar rápido</b>: escribe en la casilla de arriba y pulsa <b>Intro</b> (o <span class="btn verde">Anotar</span>). Queda apuntada sin fecha y de todos, y la casilla se queda lista para la siguiente: en una reunión se apuntan varias seguidas.</li>
+      <li><span class="btn gris">+ Nueva</span> abre la hoja completa, para ponerlo todo de una vez.</li>
+      <li>La lista va <b>por cuándo toca</b>: Atrasadas, Hoy, Esta semana, Más adelante y Sin fecha.</li>
+      <li>El <b>círculo</b> de la izquierda la da por hecha. Las hechas se recogen abajo («Ver las hechas») durante 30 días, y se pueden volver a dejar pendientes.</li>
+      <li>Los filtros: <b>De todos</b> o <b>Mías</b> (las tuyas y las que no son de nadie), y por tipo: Pendiente, Visita, Presupuesto, Materiales, Obra o <b>De clientes</b>.</li>
+    </ul>
+    <h4>Enlazadas: de la tarea a la ficha</h4>
+    <p>Una tarea puede ir enlazada a un <b>cliente</b>, a uno de sus <b>presupuestos</b> y a una <b>obra</b>. En la tarjeta salen como botones verdes («Marina Coll ›», «Presupuesto · Nº…  ›»): tocar uno te lleva a esa ficha, y arriba tendrás <b>‹ Tareas</b> para volver. Tocar el resto de la tarjeta abre la tarea para cambiarla.</p>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/pres-tarea-hoja.png" alt="La hoja de una tarea: tipo, fecha, de quién es y a qué va enlazada">
+  <div class="txt">
+    <h4>La hoja de una tarea</h4>
+    <ul>
+      <li><b>Qué es</b>: Pendiente, Visita, Presupuesto, Materiales u Obra. Es solo una etiqueta para ordenarse: no crea ninguna cita ni ningún presupuesto.</li>
+      <li><b>Para cuándo</b>: Hoy, Mañana, En una semana, otra fecha, o Sin fecha.</li>
+      <li><b>De quién es</b>: de todos o de una persona de la oficina.</li>
+      <li><b>A qué va enlazada</b>: busca el cliente por su nombre; con el cliente puesto salen sus presupuestos para elegir uno; y la obra, del desplegable.</li>
+      <li><b>Notas</b>: lo que se habló o lo que falta.</li>
+      <li>Abajo, <span class="btn gris">✓ Hecha</span> y <span class="btn gris">Borrar</span> (pide confirmarlo: no hay papelera).</li>
+    </ul>
+    <p>También se crean <b>desde la ficha</b> de un cliente o de un presupuesto, con <span class="btn gris">+ Tarea</span>: nacen ya enlazadas, y en esa ficha se ven las que tiene pendientes.</p>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/pres-tareas-calendario.png" alt="Tareas en calendario: el mes con puntos en los días que tienen algo">
+  <div class="txt">
+    <h4>En calendario</h4>
+    <p><span class="btn gris">Calendario</span> enseña el mes: cada día lleva un punto por tarea pendiente, del color de su tipo. Toca un día para ver lo suyo debajo y <span class="btn gris">+ Para ese día</span> para apuntar algo con esa fecha (lo que anotes en la casilla de arriba con un día elegido también va a ese día). Las atrasadas y las sin fecha no tienen sitio en el mes: debajo se dice cuántas hay.</p>
+    <h4>Los aplazados y las próximas acciones</h4>
+    <p>Lo que apuntas en la ficha de un cliente —<b>Aplazar</b> hasta una fecha, o una <b>próxima acción</b> con su día— sale aquí solo, en su día, con una flecha en lugar del círculo. No es una copia: se cambia o se da por hecho <b>en la ficha del cliente</b>, y tocarlo te lleva a ella.</p>
+    <div class="nota">En la <b>Agenda</b> sale un aviso con tus tareas de hoy y las atrasadas (las tuyas y las de todos). Hace falta conexión para apuntar o cambiar tareas.</div>
+  </div>
+</div>
+
 <h3 id="pres-facturas">Facturas</h3>
 <p>Las facturas se <b>componen en la app</b> y las <b>emite Teamleader</b>, que es quien les pone el número. En la pestaña <b>Facturas</b> están todas, las hechas desde la app y las hechas en Teamleader, de todas las empresas; se ponen al día solas cada media hora y con <span class="btn gris">↻</span>.</p>
 <div class="pantalla">
@@ -1116,6 +1161,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>Email de copia</b>: la gestoría o administración recibe copia de cada parte enviado.</li>
       <li><b>Ubicación al fichar</b>, <b>aviso de fichaje</b> y si los <b>operarios ven importes</b>.</li>
       <li><b>Fases por categoría</b> y <b>Costes de personal</b>.</li>
+      <li><b>Tareas</b>: en tu barra de abajo, la misma pestaña que tiene presupuestos (ver <a href="#pres-tareas">tareas</a>). Lo que apuntes lo ven ellos, y al revés.</li>
       <li><b>Facturas</b>: la misma pantalla que tiene presupuestos en su pestaña (ver <a href="#pres-facturas">facturas</a>), con el paquete para la gestoría.</li>
       <li><b>Precios</b>: los de la base de datos (ver <a href="#pres-precios">precios</a>).</li>
       <li><b>Fallos</b>: lo que ha fallado en los móviles, y cada aviso rojo que le ha salido a alguien, para revisarlo.</li>
@@ -1155,7 +1201,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 37.5 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 37.6 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

@@ -451,6 +451,48 @@ body.con-captcha #captcha{display:block}
 .ag-prox .ag-acciones{margin-top:14px;gap:8px}
 .ag-prox .ag-accion{flex:1;flex-direction:row;justify-content:center;gap:8px;padding:12px;border-radius:14px;background:rgba(var(--tinta-rgb),.06);color:var(--tinta);font:600 14px/1 var(--sans)}
 .ag-prox .ag-accion i{width:auto;height:auto;background:none;color:var(--tinta)}
+/* Tareas de la oficina (V37.6) */
+.ta-card{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;background:var(--blanco);border-radius:16px;box-shadow:var(--sh);margin-bottom:8px;cursor:pointer}
+.ta-card.hecha{opacity:.55}
+.ta-card.hecha .ta-tit{text-decoration:line-through}
+.ta-chk{flex:none;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--l2);display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--sans);color:#fff;cursor:pointer;margin-top:1px}
+.ta-chk.on{background:var(--verde);box-shadow:none}
+.ta-chk.ficha{box-shadow:none;background:var(--ambar-cl);color:var(--ambar-o);font-size:17px}
+.ta-tit{font:600 15px/1.3 var(--sans);overflow-wrap:anywhere}
+.ta-sub{font:400 12.5px/1.4 var(--sans);color:var(--t2);margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}
+.ta-sep{color:var(--t3)}
+.ta-tipo{display:inline-flex;align-items:center;gap:5px}
+.ta-tipo i{width:8px;height:8px;border-radius:50%;display:block}
+.ta-notas{font:400 12.5px/1.4 var(--sans);color:var(--t2);margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ta-enl{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.ta-ir{font:600 12.5px/1.2 var(--sans);padding:7px 11px;border-radius:99px;background:var(--verde-cl2);color:var(--tinta);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ta-grupo{margin:16px 0 10px}
+.ta-grupo:first-child{margin-top:0}
+.ta-ver{margin:14px 0 10px;cursor:pointer;text-decoration:underline}
+.ta-filtros{display:flex;gap:6px;align-items:center;overflow-x:auto;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
+.ta-filtros::-webkit-scrollbar{display:none}
+.ta-filtros .chip{flex:none;cursor:pointer}
+.ta-raya{flex:none;width:1px;height:20px;background:var(--l2);margin:0 4px}
+.ta-cal{padding:14px 12px}
+.ta-sem,.ta-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.ta-sem span{text-align:center;font:400 10px/1 var(--mono);color:var(--t3);padding-bottom:6px}
+.ta-dia{min-height:46px;border-radius:10px;padding:6px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;background:rgba(var(--tinta-rgb),.035)}
+.ta-dia.vacio{background:none;cursor:default}
+.ta-dia b{font:500 13px/1 var(--sans)}
+.ta-dia.hoy{box-shadow:inset 0 0 0 1.5px var(--ambar)}
+.ta-dia.on{background:var(--tinta-f);color:#fff}
+.ta-dia.atras b{color:var(--rojo)}
+.ta-dia.on.atras b{color:#fff}
+.ta-pts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;min-height:7px}
+.ta-pts i{width:6px;height:6px;border-radius:50%;display:block}
+.ta-dia.on .ta-pts i{box-shadow:0 0 0 1px rgba(255,255,255,.6)}
+.ta-pts em{font:500 9px/1 var(--sans);font-style:normal;opacity:.7}
+.ta-sug{padding:10px 12px;border-radius:12px;background:rgba(var(--tinta-rgb),.045);margin-top:6px;cursor:pointer}
+.ta-sug b{display:block;font:600 14px/1.25 var(--sans)}
+.ta-sug small{display:block;font:400 12px/1.3 var(--sans);color:var(--t2);margin-top:2px}
+.ta-puesto{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(var(--tinta-rgb),.045)}
+.ta-puesto small{display:block;font:400 11px/1 var(--mono);color:var(--t3);margin-bottom:4px}
+.ta-puesto b{display:block;font:600 14px/1.25 var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ag-tarea{display:flex;align-items:center;gap:12px;padding:13px 14px;background:var(--blanco);border-radius:16px;box-shadow:var(--sh);margin-bottom:8px;cursor:pointer}
 .ag-tarea .dot{width:10px;height:10px;flex:none}
 .ag-tarea b{display:block;font:600 15px/1.25 var(--sans)}
@@ -612,7 +654,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.5'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.6'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1647,7 +1689,7 @@ A.salir = () => {
   V.view = 'login'; render();
   sysAuth.logout().catch(() => {});
 };
-A.ir = (v) => { if (/^p[123]$/.test(V.view) && !/^p[123]$/.test(v)) limpiarBorradorParte(); V.volverPila = []; V.volverA = null; V.view = v; render(); if (v === 'legalizaciones' && LEGALIZACIONES) A.cargarLegalizaciones(); if (v === 'presupuestos') A.cargarPresupuestos(); if (v === 'estudios') esCargarLista(); if (v === 'facturas') facCargarLista(); if (v === 'visitas') A.cargarVisitas(); if (AG_VISTAS.includes(v)) A.cargarAgenda(); if (v === 'ajustes' && verCRM() && !V.crm.cargado) A.crmEstado(); if (v === 'ajustes' && esAdmin() && !V.copias.cargado) A.copiasEstado(); if (['hoy', 'obras', 'obra', 'partes', 'horas'].includes(v)) refrescarDatos().then(render); };
+A.ir = (v) => { if (/^p[123]$/.test(V.view) && !/^p[123]$/.test(v)) limpiarBorradorParte(); V.volverPila = []; V.volverA = null; V.view = v; render(); if (v === 'legalizaciones' && LEGALIZACIONES) A.cargarLegalizaciones(); if (v === 'presupuestos') A.cargarPresupuestos(); if (v === 'tareas') { A.cargarTareas(); A.cargarAgenda(); if (!V.presuLista.cargado) A.cargarPresupuestos(); } if (v === 'estudios') esCargarLista(); if (v === 'facturas') facCargarLista(); if (v === 'visitas') A.cargarVisitas(); if (AG_VISTAS.includes(v)) A.cargarAgenda(); if (v === 'ajustes' && verCRM() && !V.crm.cargado) A.crmEstado(); if (v === 'ajustes' && esAdmin() && !V.copias.cargado) A.copiasEstado(); if (['hoy', 'obras', 'obra', 'partes', 'horas'].includes(v)) refrescarDatos().then(render); };
 A.verObra = (id) => {
   V.obraId = id; V.obraRango = 'total'; V.view = 'obra'; render();
   // El total de una obra se cuenta desde que se abrió, que puede ser de antes
@@ -4783,7 +4825,7 @@ function render() {
   // Legalizaciones apagadas: quien llegue a esas vistas (un enlace viejo) vuelve a su sitio.
   if (!LEGALIZACIONES && ['legalizaciones', 'legalizacion'].includes(V.view)) V.view = esPresupuestos() ? 'agenda' : 'ajustes';
   // Ramón entra directo a sus visitas: ninguna pantalla de fichar, obras ni partes.
-  if (V.user && esPresupuestos() && !VISITA_VISTAS.includes(V.view) && !(!esColaborador() && ['legalizaciones', 'legalizacion', 'obras', 'obra', 'alta', 'costesPersonal', 'precios', 'facturas', 'informes', 'planificacion'].includes(V.view))) {
+  if (V.user && esPresupuestos() && !VISITA_VISTAS.includes(V.view) && !(!esColaborador() && ['legalizaciones', 'legalizacion', 'obras', 'obra', 'alta', 'costesPersonal', 'precios', 'facturas', 'informes', 'planificacion', 'tareas'].includes(V.view))) {
     V.view = 'agenda';
     if (!V.agenda.cargado) A.cargarAgenda();
   }
@@ -4810,6 +4852,7 @@ function render() {
   else if (v === 'importar' && esAdmin()) html = vImportar();
   else if (v === 'ajustes') html = vAjustes();
   else if (v === 'presupuestos' && verMotor()) html = vPresupuestos();
+  else if (v === 'tareas' && verTareas()) html = vTareas();
   else if (v === 'estudios' && verEstudio()) html = vEstudios();
   else if (v === 'estudio' && verEstudio()) html = vEstudio();
   else if (v === 'legalizaciones' && verLegalizaciones()) html = vLegalizaciones();
@@ -7576,6 +7619,7 @@ function recordarOrigen() {
   else if (V.view === 'visita' && V.visitaVer && V.visitaVer.visita) o = { view: 'visita', id: V.visitaVer.visita.id, label: 'Visita' };
   else if (V.view === 'citaVer' && V.citaVerId) o = { view: 'citaVer', id: V.citaVerId, label: 'Cita' };
   else if (V.view === 'presupuestoVer' && V.presuVer && V.presuVer.id) o = { view: 'presupuestoVer', id: V.presuVer.id, label: 'Presupuesto' };
+  else if (V.view === 'tareas') o = { view: 'tareas', label: 'Tareas' };
   if (o) V.volverPila.push(o); else V.volverPila = [];
   V.volverA = V.volverPila[V.volverPila.length - 1] || null;
 }
@@ -14005,6 +14049,7 @@ function vPresupuestoVer() {
     </div>
     ${seguimientoHTML(d)}
     ${facPresuHTML(d)}
+    ${d && !V.presuEdit ? tareasDeHTML('presupuesto', d.id) : ''}
     <button class="btn" data-a="presuBorrar" data-id="${d.id}" style="margin-top:14px;border-radius:99px;background:none;color:var(--rojo);box-shadow:inset 0 0 0 1.5px var(--rojo)">Borrar presupuesto</button>
     <div class="tiny" style="text-align:center;margin-top:8px">Para pruebas y duplicados. Si ya está en Teamleader, se borra también la oferta de allí.</div>` : ''}
   </div>`;
@@ -14500,6 +14545,345 @@ A.agContactado = async (id, estado) => {
     if (estado !== 'quitar') anotar(id, 'llamada', estado === 'contactado' ? 'Contactado por teléfono' : 'Llamada sin respuesta (no cogió)');
   } catch (e) { avisar(/contacto_|schema cache/i.test(msgError(e)) ? 'Falta ejecutar sql/etapa56 en Supabase.' : 'No se pudo guardar: ' + msgError(e)); }
 };
+
+/* =============================================================================
+ * TAREAS de la oficina (V37.6, sql/etapa152)
+ *
+ * Enzo, 18-12-2026: «Quiero un apartado de tareas, donde pueda anotar lo que se pone
+ * en el contacto como aplazado, o cualquier cosa que comentemos en reuniones anotarlo
+ * ahí, como un calendario… y poder designarlo como visita, presupuesto, cosas
+ * pendientes, materiales, obras… algo general para organizarnos.» Y después: «al
+ * tocarla, que lleve a la ficha del cliente o al presupuesto mismo: enlazar algo con algo».
+ *
+ * · Una tarea: qué, de qué tipo, para cuándo, de quién y a qué va enlazada (cliente,
+ *   presupuesto, obra). Se apunta rápido arriba (texto e Intro) y se completa después.
+ * · Lista por fechas o calendario del mes.
+ * · Los aplazados y las próximas acciones de los clientes salen aquí también, leídos
+ *   de la ficha del cliente (no se copian): se cambian en la ficha, no aquí.
+ * · Las ven Presupuestos y Administración.
+ * ============================================================================= */
+const TAREA_TIPOS = [['pendiente', 'Pendiente', 'var(--t3)'], ['visita', 'Visita', 'var(--azul)'], ['presupuesto', 'Presupuesto', 'var(--verde)'], ['material', 'Materiales', 'var(--ambar)'], ['obra', 'Obra', 'var(--tinta)']];
+const tareaTipo = (k) => TAREA_TIPOS.find((t) => t[0] === k) || TAREA_TIPOS[0];
+const verTareas = () => ['presupuestos', 'admin'].includes(rol());
+const faltaEtapa152 = (e) => /public\.tareas|relation .*tareas|schema cache|PGRST205/i.test(typeof e === 'string' ? e : msgError(e));
+/** A quién se le puede poner una tarea: la gente de la oficina que la ve. */
+const tareasGente = () => S.users.filter((u) => u.activo !== false && u.empId && ['presupuestos', 'admin'].includes(u.rol));
+V.tareas = { cargado: false, cargando: false, error: null, filas: [], quien: 'todas', tipo: '', mes: null, dia: null, verHechas: false, rapida: '',
+  vista: (() => { try { return localStorage.getItem('tareas_vista') === 'calendario' ? 'calendario' : 'lista'; } catch (_) { return 'lista'; } })() };
+
+A.cargarTareas = async () => {
+  const t = V.tareas; if (t.cargando || !verTareas()) return;
+  t.cargando = true;
+  try { t.filas = await visitasDB.listarTareas(); t.error = null; }
+  catch (e) { t.error = faltaEtapa152(e) ? 'Falta ejecutar sql/etapa152 en Supabase.' : msgError(e); }
+  t.cargando = false; t.cargado = true;
+  // Con una hoja abierta o un presupuesto a medio modificar no se repinta: se perdería el cursor.
+  if (['tareas', 'agenda', 'clienteVer', 'presupuestoVer'].includes(V.view) && !V.sheet && !V.presuEdit) render();
+};
+/** Desde las pantallas que las enseñan de paso: se piden una vez, fuera del pintado. */
+function tareasPedir() { const t = V.tareas; if (verTareas() && !t.cargado && !t.cargando) Promise.resolve().then(() => A.cargarTareas()); }
+
+/** Lo que sale de la ficha de los clientes: los aplazados (el día que vuelven) y las próximas acciones. */
+function tareasDeClientes() {
+  const hoy = hoyISO(), out = [];
+  (V.agenda.clientes || []).forEach((c) => {
+    if (c.aplazado_hasta && c.aplazado_hasta >= hoy) out.push({ id: 'apl:' + c.id, de: 'aplazado', tipo: 'pendiente', titulo: 'Retomar a ' + (c.nombre || 'cliente'),
+      notas: c.aplazado_motivo ? 'Aplazado · ' + c.aplazado_motivo : 'Aplazado', fecha: c.aplazado_hasta, para: null, cliente_id: c.id });
+    if (c.proxima_accion && c.proxima_accion_at) out.push({ id: 'acc:' + c.id, de: 'accion', tipo: 'pendiente', titulo: c.proxima_accion,
+      notas: '', fecha: c.proxima_accion_at, para: c.proxima_accion_por || null, cliente_id: c.id });
+  });
+  return out;
+}
+/** Las tareas con los filtros de arriba puestos (de quién y de qué tipo). «cliente» = solo lo que sale de las fichas. */
+function tareasFiltradas() {
+  const t = V.tareas, yoId = miEmpId();
+  const mia = (x) => t.quien !== 'mias' || !x.para || x.para === yoId;
+  const propias = t.tipo === 'cliente' ? [] : (t.filas || []).filter((x) => (!t.tipo || x.tipo === t.tipo) && mia(x));
+  const deFichas = !t.tipo || t.tipo === 'cliente' ? tareasDeClientes().filter(mia) : [];
+  return propias.concat(deFichas);
+}
+/** Por cuándo tocan. Las de fecha, por fecha; las sin fecha, lo último apuntado arriba. */
+function tareasGrupos(lista) {
+  const hoy = hoyISO(), en7 = agSumaDias(hoy, 7);
+  const g = { atrasadas: [], hoy: [], semana: [], despues: [], sinfecha: [], hechas: [] };
+  lista.forEach((x) => { (x.hecha_at ? g.hechas : !x.fecha ? g.sinfecha : x.fecha < hoy ? g.atrasadas : x.fecha === hoy ? g.hoy : x.fecha <= en7 ? g.semana : g.despues).push(x); });
+  const porFecha = (a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
+  ['atrasadas', 'hoy', 'semana', 'despues'].forEach((k) => g[k].sort(porFecha));
+  g.sinfecha.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  g.hechas.sort((a, b) => String(b.hecha_at || '').localeCompare(String(a.hecha_at || '')));
+  return g;
+}
+const TAREA_GRUPOS = [['atrasadas', 'Atrasadas', 'var(--rojo)'], ['hoy', 'Hoy', 'var(--ambar-o)'], ['semana', 'Esta semana', ''], ['despues', 'Más adelante', ''], ['sinfecha', 'Sin fecha', '']];
+function tareaFechaTxt(fecha) {
+  const hoy = hoyISO();
+  if (fecha === hoy) return 'Hoy';
+  if (fecha === agSumaDias(hoy, 1)) return 'Mañana';
+  if (fecha === agSumaDias(hoy, -1)) return 'Ayer';
+  const d = new Date(fecha + 'T12:00');
+  return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + fechaCorta(fecha + 'T12:00') + (fecha.slice(0, 4) !== hoy.slice(0, 4) ? ' ' + fecha.slice(0, 4) : '');
+}
+/** A qué va enlazada: [{ k, id, txt }], del más concreto al más general. */
+function tareaEnlaces(x) {
+  const out = [];
+  if (x.presupuesto_id) { const p = (V.presuLista.filas || []).find((q) => q.id === x.presupuesto_id); out.push({ k: 'presupuesto', id: x.presupuesto_id, txt: 'Presupuesto' + (p ? ' · ' + ((p.tl_numero ? 'Nº ' + p.tl_numero + ' ' : '') + (p.titulo || nombreCatDe(p) || '')).trim() : '') }); }
+  if (x.obra_id) { const o = S.obras.find((q) => q.id === x.obra_id); out.push({ k: 'obra', id: x.obra_id, txt: 'Obra' + (o ? ' · ' + nombreObra(o) : '') }); }
+  if (x.cliente_id) { const c = agCliente(x.cliente_id); out.push({ k: 'cliente', id: x.cliente_id, txt: c && c.nombre ? c.nombre : 'Cliente' }); }
+  return out;
+}
+/** Una tarea en la lista. Tocarla la abre; el círculo la da por hecha; cada enlace lleva a su ficha.
+ *  Las que salen de la ficha de un cliente no se editan aquí: tocarlas lleva a esa ficha. */
+function tareaCardHTML(x, sinEnlace) {
+  const tp = tareaTipo(x.tipo), hoy = hoyISO(), deFicha = !!x.de;
+  const atrasada = !x.hecha_at && x.fecha && x.fecha < hoy;
+  const quien = x.para ? agNombreEmp(x.para) : '';
+  const enlaces = tareaEnlaces(x).filter((e) => e.k !== sinEnlace);
+  const etiqueta = deFicha ? `<span class="ta-tipo"><i style="background:var(--ambar-o)"></i>${x.de === 'aplazado' ? 'Aplazado' : 'Próxima acción'}</span>`
+    : `<span class="ta-tipo"><i style="background:${tp[2]}"></i>${tp[1]}</span>`;
+  const sub = [etiqueta, x.fecha ? `<span${atrasada ? ' style="color:var(--rojo);font-weight:600"' : ''}>${esc(tareaFechaTxt(x.fecha))}</span>` : '', quien ? esc(quien) : ''].filter(Boolean).join('<span class="ta-sep">·</span>');
+  return `<div class="ta-card${x.hecha_at ? ' hecha' : ''}" ${deFicha ? `data-a="tareaIr" data-k="cliente" data-id="${esc(x.cliente_id)}"` : `data-a="tareaAbrir" data-id="${esc(x.id)}"`}>
+    ${deFicha ? '<span class="ta-chk ficha" title="Sale de la ficha del cliente: se cambia allí">›</span>'
+      : `<span class="ta-chk${x.hecha_at ? ' on' : ''}" data-a="tareaHecha" data-id="${esc(x.id)}" role="checkbox" aria-checked="${x.hecha_at ? 'true' : 'false'}" title="${x.hecha_at ? 'Volver a dejarla pendiente' : 'Darla por hecha'}">${x.hecha_at ? '✓' : ''}</span>`}
+    <div class="grow" style="min-width:0">
+      <div class="ta-tit">${esc(x.titulo)}</div>
+      <div class="ta-sub">${sub}</div>
+      ${x.notas ? `<div class="ta-notas">${esc(x.notas)}</div>` : ''}
+      ${enlaces.length ? `<div class="ta-enl">${enlaces.map((e) => `<span class="ta-ir" data-a="tareaIr" data-k="${e.k}" data-id="${esc(e.id)}">${esc(e.txt)} ›</span>`).join('')}</div>` : ''}
+    </div>
+  </div>`;
+}
+function tareasListaHTML(lista) {
+  const t = V.tareas, g = tareasGrupos(lista);
+  let h = TAREA_GRUPOS.map(([k, nombre, color]) => (g[k].length ? `<div class="lbl ta-grupo"${color ? ` style="color:${color}"` : ''}>${nombre} · ${g[k].length}</div>${g[k].map((x) => tareaCardHTML(x)).join('')}` : '')).join('');
+  if (!h) h = `<div class="card"><div class="h2">${t.tipo || t.quien === 'mias' ? 'Nada pendiente con ese filtro' : 'No hay nada pendiente'}</div>
+      <div class="sub" style="margin-top:6px">Escribe arriba lo que haya que hacer y pulsa Intro; después la abres para ponerle fecha, de quién es y a qué cliente o presupuesto va.</div></div>`;
+  if (g.hechas.length) h += `<div class="tiny ta-ver" data-a="tareasVerHechas">${t.verHechas ? 'Ocultar las hechas' : 'Ver las ' + g.hechas.length + ' hechas en los últimos 30 días'}</div>${t.verHechas ? g.hechas.map((x) => tareaCardHTML(x)).join('') : ''}`;
+  return h;
+}
+function tareasCalendarioHTML(lista) {
+  const t = V.tareas, hoy = hoyISO(), mes = /^\d{4}-\d{2}$/.test(t.mes || '') ? t.mes : hoy.slice(0, 7);
+  const y = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7));
+  const dias = new Date(y, m, 0).getDate(), hueco = (new Date(y, m - 1, 1, 12).getDay() + 6) % 7;   // la semana empieza en lunes
+  const porDia = {};
+  lista.forEach((x) => { if (x.fecha && x.fecha.slice(0, 7) === mes) (porDia[x.fecha] = porDia[x.fecha] || []).push(x); });
+  const dia = t.dia && t.dia.slice(0, 7) === mes ? t.dia : (hoy.slice(0, 7) === mes ? hoy : null);
+  const nombreMes = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][m - 1] + ' ' + y;
+  let celdas = ''; for (let i = 0; i < hueco; i++) celdas += '<span class="ta-dia vacio"></span>';
+  for (let n = 1; n <= dias; n++) {
+    const f = mes + '-' + String(n).padStart(2, '0'), del = porDia[f] || [], pend = del.filter((x) => !x.hecha_at);
+    celdas += `<span class="ta-dia${f === hoy ? ' hoy' : ''}${f === dia ? ' on' : ''}${f < hoy && pend.length ? ' atras' : ''}" data-a="tareasDia" data-d="${f}">
+      <b>${n}</b><span class="ta-pts">${pend.slice(0, 4).map((x) => `<i style="background:${x.de ? 'var(--ambar-o)' : tareaTipo(x.tipo)[2]}"></i>`).join('')}${pend.length > 4 ? `<em>+${pend.length - 4}</em>` : ''}</span></span>`;
+  }
+  const g = tareasGrupos(lista), delDia = dia ? (porDia[dia] || []).slice().sort((a, b) => (a.hecha_at ? 1 : 0) - (b.hecha_at ? 1 : 0)) : [];
+  return `<div class="card ta-cal">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span class="pill" data-a="tareasMes" data-n="-1" style="padding:9px 14px">‹</span>
+        <b style="font:600 17px/1 var(--cond)" data-a="tareasMes" data-n="0" title="Volver a este mes">${nombreMes}</b>
+        <span class="pill" data-a="tareasMes" data-n="1" style="padding:9px 14px">›</span>
+      </div>
+      <div class="ta-sem">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<span>${d}</span>`).join('')}</div>
+      <div class="ta-mes">${celdas}</div>
+    </div>
+    ${dia ? `<div class="row" style="justify-content:space-between;align-items:center;margin:16px 0 10px"><div class="lbl">${esc(tareaFechaTxt(dia))} · ${delDia.length ? delDia.length : 'nada'}</div>
+        <span class="pill" data-a="tareaNueva" data-d="${dia}" style="padding:8px 12px">+ Para ese día</span></div>${delDia.map((x) => tareaCardHTML(x)).join('')}` : ''}
+    ${g.atrasadas.length || g.sinfecha.length ? `<div class="tiny ta-ver" data-a="tareasVista" data-v="lista">${[g.atrasadas.length ? g.atrasadas.length + (g.atrasadas.length === 1 ? ' atrasada' : ' atrasadas') : '', g.sinfecha.length ? g.sinfecha.length + ' sin fecha' : ''].filter(Boolean).join(' y ')}: verlas en la lista</div>` : ''}`;
+}
+function vTareas() {
+  const t = V.tareas, cal = t.vista === 'calendario', lista = tareasFiltradas();
+  const chip = (on, attrs, txt) => `<span class="chip${on ? ' on' : ''}" ${attrs} style="padding:8px 11px;font-size:12.5px">${txt}</span>`;
+  return `<div class="hdr">
+    ${marcaSysefen(false)}
+    <div class="row" style="justify-content:space-between">
+      <div class="h1">Tareas</div>
+      <div class="row g8">
+        <button class="pill" data-a="tareasVista" data-v="${cal ? 'lista' : 'calendario'}" style="padding:8px 12px;background:var(--l1);color:var(--tinta)">${cal ? 'Lista' : 'Calendario'}</button>
+        <button class="pill" data-a="tareaNueva" style="background:var(--tinta-f);color:#fff">+ Nueva</button>
+      </div>
+    </div>
+    <div class="row g8" style="margin-top:14px">
+      <input class="inp grow" id="tarea-rapida" data-f="tareaRapida" value="${esc(t.rapida || '')}" maxlength="300" placeholder="Anota algo y pulsa Intro…" autocomplete="off" enterkeyhint="done" style="min-width:0">
+      <button class="pill" data-a="tareaRapida" style="flex:none;align-self:stretch;padding:0 16px;border-radius:14px;background:var(--verde);color:#fff">Anotar</button>
+    </div>
+    <div class="ta-filtros">
+      ${chip(t.quien !== 'mias', 'data-a="tareasQuien" data-q="todas"', 'De todos')}${chip(t.quien === 'mias', 'data-a="tareasQuien" data-q="mias"', 'Mías')}
+      <span class="ta-raya"></span>
+      ${chip(!t.tipo, 'data-a="tareasTipo" data-t=""', 'Todo')}${TAREA_TIPOS.map(([k, n]) => chip(t.tipo === k, `data-a="tareasTipo" data-t="${k}"`, n)).join('')}${chip(t.tipo === 'cliente', 'data-a="tareasTipo" data-t="cliente"', 'De clientes')}
+    </div>
+  </div>
+  <div class="scroll pad pb-nav">
+    ${t.error ? `<div class="card" style="background:var(--rojo-cl)"><div class="sub" style="color:var(--rojo)">${esc(t.error)}</div></div>` : ''}
+    ${!t.cargado ? '<div class="tiny">Cargando…</div>' : cal ? tareasCalendarioHTML(lista) : tareasListaHTML(lista)}
+  </div>`;
+}
+/** Las tareas pendientes de un cliente o de un presupuesto, en su ficha, con «+ Tarea». */
+function tareasDeHTML(k, id) {
+  if (!verTareas() || !id) return '';
+  tareasPedir();
+  const campo = k === 'presupuesto' ? 'presupuesto_id' : 'cliente_id';
+  const suyas = tareasGrupos((V.tareas.filas || []).filter((x) => x[campo] === id && !x.hecha_at));
+  const lista = suyas.atrasadas.concat(suyas.hoy, suyas.semana, suyas.despues, suyas.sinfecha);
+  return `<div class="row" style="justify-content:space-between;align-items:center;margin:18px 0 10px"><div class="lbl">Tareas${lista.length ? ' · ' + lista.length : ''}</div>
+      <span class="pill" data-a="tareaNueva" data-k="${k}" data-id="${esc(id)}" style="padding:8px 12px">+ Tarea</span></div>
+    ${lista.map((x) => tareaCardHTML(x, k)).join('')}`;
+}
+
+A.tareasVista = (v) => { const t = V.tareas; t.vista = v === 'calendario' ? 'calendario' : 'lista'; try { localStorage.setItem('tareas_vista', t.vista); } catch (_) { /* sin almacén */ } render(); };
+A.tareasQuien = (q) => { V.tareas.quien = q === 'mias' ? 'mias' : 'todas'; render(); };
+A.tareasTipo = (k) => { V.tareas.tipo = k || ''; render(); };
+A.tareasVerHechas = () => { V.tareas.verHechas = !V.tareas.verHechas; render(); };
+A.tareasDia = (d) => { V.tareas.dia = d; render(); };
+A.tareasMes = (n) => {
+  const t = V.tareas, hoy = hoyISO(); n = Number(n) || 0;
+  if (!n) { t.mes = hoy.slice(0, 7); t.dia = hoy; return render(); }
+  const mes = /^\d{4}-\d{2}$/.test(t.mes || '') ? t.mes : hoy.slice(0, 7), d = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1 + n, 1, 12);
+  t.mes = fechaLocal(d).slice(0, 7); t.dia = null; render();
+};
+/** Lo que se escribe arriba y se manda con Intro: una tarea sin más, para completarla luego. */
+A.tareaRapida = async () => {
+  const t = V.tareas, titulo = String(t.rapida || '').trim();
+  if (!titulo || t.anotando) return;
+  if (!navigator.onLine) { avisar('Sin conexión: la tarea no se ha apuntado.'); return; }
+  t.anotando = true;
+  const fila = { titulo, tipo: TAREA_TIPOS.some((x) => x[0] === t.tipo) ? t.tipo : 'pendiente', fecha: t.vista === 'calendario' && t.dia ? t.dia : null, para: t.quien === 'mias' ? miEmpId() : null };
+  try {
+    const nueva = await visitasDB.guardarTarea(fila);
+    t.filas = [nueva].concat(t.filas || []); t.rapida = '';
+    render();
+    const caja = document.getElementById('tarea-rapida'); if (caja) caja.focus();   // en una reunión se apuntan varias seguidas
+  } catch (e) { avisar(faltaEtapa152(e) ? 'Falta ejecutar sql/etapa152 en Supabase.' : 'No se pudo apuntar: ' + msgError(e)); }
+  t.anotando = false;
+};
+/** La hoja de una tarea: nueva (con lo que venga puesto: un día, un cliente, un presupuesto) o una que ya existe. */
+A.tareaNueva = (d) => {
+  d = d || {};
+  const s = { tipo: 'tarea', id: null, titulo: '', notas: '', ttipo: TAREA_TIPOS.some((x) => x[0] === V.tareas.tipo) ? V.tareas.tipo : 'pendiente', fecha: d.d || '', para: V.tareas.quien === 'mias' ? miEmpId() : null,
+    cliente_id: null, presupuesto_id: null, obra_id: null, cli: '', busy: false, borrar: false };
+  if (d.k === 'cliente' && d.id) s.cliente_id = d.id;
+  if (d.k === 'presupuesto' && d.id) {
+    s.presupuesto_id = d.id; s.ttipo = 'presupuesto';
+    const p = (V.presuVer && V.presuVer.id === d.id && V.presuVer.datos) || (V.presuLista.filas || []).find((q) => q.id === d.id);
+    if (p) s.cliente_id = p.cliente_id || (p.cliente && p.cliente.id) || null;
+  }
+  V.sheet = s; render();
+  const caja = document.querySelector('[data-f="tarea:titulo"]'); if (caja) caja.focus();
+};
+A.tareaAbrir = (id) => {
+  const x = (V.tareas.filas || []).find((q) => q.id === id); if (!x) return;
+  V.sheet = { tipo: 'tarea', id: x.id, titulo: x.titulo || '', notas: x.notas || '', ttipo: x.tipo || 'pendiente', fecha: x.fecha || '', para: x.para || null,
+    cliente_id: x.cliente_id || null, presupuesto_id: x.presupuesto_id || null, obra_id: x.obra_id || null, cli: '', hecha: !!x.hecha_at, busy: false, borrar: false };
+  render();
+};
+A.tareaSet = (k, v) => {
+  const s = V.sheet; if (!s || s.tipo !== 'tarea' || s.busy) return;
+  if (!['ttipo', 'fecha', 'para', 'cliente_id', 'presupuesto_id', 'obra_id'].includes(k)) return;
+  s[k] = k === 'ttipo' || k === 'fecha' ? (v || (k === 'fecha' ? '' : 'pendiente')) : (v || null);
+  if (k === 'cliente_id') {
+    s.cli = '';
+    // Un presupuesto de otro cliente deja de tener sentido al cambiar de cliente.
+    const p = s.presupuesto_id && (V.presuLista.filas || []).find((q) => q.id === s.presupuesto_id);
+    if (p && p.cliente_id && p.cliente_id !== s.cliente_id) s.presupuesto_id = null;
+  }
+  s.borrar = false; render();
+};
+A.tareaGuardar = async () => {
+  const s = V.sheet; if (!s || s.tipo !== 'tarea' || s.busy) return;
+  const titulo = String(s.titulo || '').trim();
+  if (!titulo) { avisar('Escribe qué hay que hacer.'); return; }
+  if (!navigator.onLine) { avisar('Sin conexión: la tarea no se ha guardado.'); return; }
+  s.busy = true; render();
+  const fila = { titulo, notas: String(s.notas || '').trim() || null, tipo: s.ttipo || 'pendiente', fecha: s.fecha || null, para: s.para || null,
+    cliente_id: s.cliente_id || null, presupuesto_id: s.presupuesto_id || null, obra_id: s.obra_id || null };
+  if (s.id) fila.id = s.id;
+  try {
+    const g = await visitasDB.guardarTarea(fila), t = V.tareas;
+    t.filas = s.id ? (t.filas || []).map((x) => (x.id === g.id ? g : x)) : [g].concat(t.filas || []);
+    if (V.sheet === s) V.sheet = null;
+    toast(s.id ? 'Tarea guardada.' : 'Tarea apuntada.'); render();
+  } catch (e) { s.busy = false; avisar(faltaEtapa152(e) ? 'Falta ejecutar sql/etapa152 en Supabase.' : 'No se pudo guardar: ' + msgError(e)); render(); }
+};
+/** Hecha o pendiente otra vez. Se ve al momento; si no se puede guardar, vuelve a como estaba. */
+A.tareaHecha = async (id) => {
+  const t = V.tareas, x = (t.filas || []).find((q) => q.id === id); if (!x || x._guardando) return;
+  if (!navigator.onLine) { avisar('Sin conexión: no se ha cambiado.'); return; }
+  const antes = { hecha_at: x.hecha_at || null, hecha_por: x.hecha_por || null };
+  const cambios = x.hecha_at ? { hecha_at: null, hecha_por: null } : { hecha_at: new Date().toISOString(), hecha_por: miEmpId() };
+  Object.assign(x, cambios); x._guardando = true;
+  if (V.sheet && V.sheet.tipo === 'tarea' && V.sheet.id === id) V.sheet = null;
+  render();
+  try { await visitasDB.guardarTarea(Object.assign({ id }, cambios)); }
+  catch (e) { Object.assign(x, antes); avisar('No se pudo guardar: ' + msgError(e)); }
+  delete x._guardando; render();
+};
+A.tareaBorrar = async () => {
+  const s = V.sheet; if (!s || s.tipo !== 'tarea' || !s.id || s.busy) return;
+  if (!s.borrar) { s.borrar = true; return render(); }   // se pide dos veces: no hay papelera
+  s.busy = true; render();
+  try {
+    await visitasDB.borrarTarea(s.id);
+    V.tareas.filas = (V.tareas.filas || []).filter((x) => x.id !== s.id);
+    if (V.sheet === s) V.sheet = null;
+    toast('Tarea borrada.'); render();
+  } catch (e) { s.busy = false; avisar('No se pudo borrar: ' + msgError(e)); render(); }
+};
+/** De la tarea a lo que lleva enlazado. Al volver, se vuelve a donde se estaba. */
+A.tareaIr = (k, id) => {
+  if (!id) return;
+  if (V.sheet && V.sheet.tipo === 'tarea') V.sheet = null;
+  if (k === 'cliente') {
+    if (V.view === 'clienteVer' && V.clienteVerId === id) return render();
+    recordarOrigen();
+    V.clienteVerId = id; V.agenda.ultimoCliente = id; V.view = 'clienteVer'; scrollMemo.clienteVer = 0; render();
+    cargarVisitasCliente(id); A.cargarDocsCliente(id);
+    return A.cargarAgenda();
+  }
+  if (k === 'presupuesto') { if (V.view === 'presupuestoVer' && V.presuVer && V.presuVer.id === id) return render(); return A.presuAbrir(id); }
+  if (k === 'obra') return A.verObra(id);
+};
+/** Los clientes que casan con lo que se va escribiendo en la hoja (se refresca sin repintar: no se pierde el cursor). */
+function tareaClientesHTML(s) {
+  const q = sinTildes(s.cli || '');
+  if (q.length < 2) return '';
+  const hay = (V.agenda.clientes || []).filter((c) => sinTildes(c.nombre).includes(q)).slice(0, 6);
+  return hay.length ? hay.map((c) => `<div class="ta-sug" data-a="tareaSet" data-k="cliente_id" data-v="${esc(c.id)}"><b>${esc(c.nombre || '')}</b>${c.poblacion ? `<small>${esc(c.poblacion)}</small>` : ''}</div>`).join('')
+    : '<div class="tiny" style="padding:8px 2px">No hay ningún cliente con ese nombre.</div>';
+}
+function tareaSheetHTML(s) {
+  const hoy = hoyISO(), c = s.cliente_id ? agCliente(s.cliente_id) : null;
+  const chip = (on, attrs, txt) => `<span class="chip${on ? ' on' : ''}" ${attrs} style="cursor:pointer;padding:8px 11px;font-size:12.5px">${txt}</span>`;
+  const fechas = [[hoy, 'Hoy'], [agSumaDias(hoy, 1), 'Mañana'], [agSumaDias(hoy, 7), 'En una semana'], ['', 'Sin fecha']];
+  // Los presupuestos del cliente elegido (los últimos) y, si la tarea ya lleva uno que no está entre ellos, ese también.
+  const presus = (V.presuLista.filas || []).filter((p) => (s.cliente_id && p.cliente_id === s.cliente_id) || p.id === s.presupuesto_id).slice(0, 8);
+  const obras = S.obras.filter((o) => !obraTerminada(o) || o.id === s.obra_id);
+  return `<div class="sheet"><div>
+      <div style="font:600 23px/1.15 var(--cond)">${s.id ? 'Tarea' : 'Tarea nueva'}</div>
+      <input class="inp" data-f="tarea:titulo" value="${esc(s.titulo || '')}" maxlength="300" placeholder="Qué hay que hacer" style="margin-top:12px">
+      <div class="lbl" style="margin:14px 0 6px">Qué es</div>
+      <div class="wrap">${TAREA_TIPOS.map(([k, n]) => chip(s.ttipo === k, `data-a="tareaSet" data-k="ttipo" data-v="${k}"`, n)).join('')}</div>
+      <div class="lbl" style="margin:14px 0 6px">Para cuándo</div>
+      <div class="wrap">${fechas.map(([f, n]) => chip((s.fecha || '') === f, `data-a="tareaSet" data-k="fecha" data-v="${f}"`, n)).join('')}</div>
+      <input class="inp" type="date" data-f="tarea:fecha" value="${esc(s.fecha || '')}" style="margin-top:8px">
+      <div class="lbl" style="margin:14px 0 6px">De quién es</div>
+      <div class="wrap">${chip(!s.para, 'data-a="tareaSet" data-k="para" data-v=""', 'De todos')}${tareasGente().map((u) => chip(s.para === u.empId, `data-a="tareaSet" data-k="para" data-v="${esc(u.empId)}"`, esc(u.nombre))).join('')}</div>
+      <div class="lbl" style="margin:14px 0 6px">A qué va enlazada</div>
+      ${s.cliente_id ? `<div class="ta-puesto"><span class="grow" style="min-width:0"><small>Cliente</small><b>${esc(c && c.nombre ? c.nombre : 'Cliente')}</b></span>
+          <span class="pill" data-a="tareaIr" data-k="cliente" data-id="${esc(s.cliente_id)}" style="padding:8px 11px">Abrir ›</span><span class="pill" data-a="tareaSet" data-k="cliente_id" data-v="" style="padding:8px 11px" title="Quitar el cliente">✕</span></div>`
+        : `<input class="inp" type="search" data-f="tarea:cli" value="${esc(s.cli || '')}" placeholder="Cliente: escribe su nombre…" autocomplete="off"><div id="tarea-cli-sug">${tareaClientesHTML(s)}</div>`}
+      ${presus.length ? `<div class="tiny" style="margin:10px 0 6px">Presupuesto${s.cliente_id ? ' de este cliente' : ''}</div><div class="wrap">${presus.map((p) => chip(s.presupuesto_id === p.id, `data-a="tareaSet" data-k="presupuesto_id" data-v="${s.presupuesto_id === p.id ? '' : esc(p.id)}"`, esc(((p.tl_numero ? 'Nº ' + p.tl_numero + ' · ' : '') + (p.titulo || nombreCatDe(p) || 'Presupuesto')).slice(0, 60)))).join('')}</div>`
+        : s.presupuesto_id ? '<div class="tiny" style="margin-top:10px">Va con un presupuesto.</div>' : ''}
+      ${s.presupuesto_id ? `<div class="tiny" data-a="tareaIr" data-k="presupuesto" data-id="${esc(s.presupuesto_id)}" style="margin-top:8px;cursor:pointer;text-decoration:underline">Abrir el presupuesto ›</div>` : ''}
+      ${obras.length || s.obra_id ? `<select class="inp" data-f="tarea:obra" style="margin-top:10px;min-height:48px"><option value="">Obra: ninguna</option>${obras.map((o) => `<option value="${esc(o.id)}"${s.obra_id === o.id ? ' selected' : ''}>${esc(nombreObra(o))}</option>`).join('')}</select>` : ''}
+      ${s.obra_id ? `<div class="tiny" data-a="tareaIr" data-k="obra" data-id="${esc(s.obra_id)}" style="margin-top:8px;cursor:pointer;text-decoration:underline">Abrir la obra ›</div>` : ''}
+      <div class="lbl" style="margin:14px 0 6px">Notas</div>
+      <textarea class="inp" data-f="tarea:notas" rows="3" maxlength="4000" placeholder="Lo que se habló, lo que falta…">${esc(s.notas || '')}</textarea>
+      <div class="row g8" style="margin-top:18px">
+        <button class="btn btn-gris" data-a="cerrarSheet" style="border-radius:99px">Cancelar</button>
+        <button class="btn btn-verde" data-a="tareaGuardar" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Guardando…' : 'Guardar'}</button>
+      </div>
+      ${s.id ? `<div class="row g8" style="margin-top:10px">
+        <button class="btn btn-gris" data-a="tareaHecha" data-id="${esc(s.id)}" style="border-radius:99px" ${s.busy ? 'disabled' : ''}>${s.hecha ? 'Dejarla pendiente' : '✓ Hecha'}</button>
+        <button class="btn btn-gris" data-a="tareaBorrar" style="border-radius:99px;color:var(--rojo)" ${s.busy ? 'disabled' : ''}>${s.borrar ? '¿Seguro? Borrar' : 'Borrar'}</button>
+      </div>` : ''}
+    </div></div>`;
+}
 
 /* ---------- seguimiento por cliente: bitácora, próxima acción, aplazar (sql/etapa71) ----------
  * La bitácora la escribe la app sola en cada paso (llamada, cita, presupuesto…)
@@ -16062,6 +16446,14 @@ function vAgenda() {
     } else if (!pl.cargando) { A.cargarPresupuestos(); }
   }
   if (sinCita) tarea('var(--rojo)', sinCita === 1 ? '1 cliente sin cita' : sinCita + ' clientes sin cita', 'Falta ponerles día', 'Ver', 'data-a="ag_sinCita"');
+  // Tareas de la oficina (V37.6): las mías y las de todos que tocan hoy o se han pasado.
+  if (verTareas()) {
+    tareasPedir();
+    const yoId = miEmpId(), mias = (V.tareas.filas || []).filter((x) => !x.hecha_at && x.fecha && x.fecha <= hoy && (!x.para || x.para === yoId));
+    const atras = mias.filter((x) => x.fecha < hoy).length, deHoy = mias.length - atras;
+    if (mias.length) tarea(atras ? 'var(--rojo)' : 'var(--ambar)', mias.length === 1 ? esc(mias[0].titulo) : mias.length + ' tareas pendientes',
+      [deHoy ? deHoy + ' para hoy' : '', atras ? atras + (atras === 1 ? ' atrasada' : ' atrasadas') : ''].filter(Boolean).join(' · '), 'Ver', 'data-a="ir" data-v="tareas"');
+  }
   // Seguimiento (etapa 71): acciones de hoy o vencidas, y aplazados que vuelven esta semana.
   const enSiete = agSumaDias(hoy, 7);
   ag.clientes.filter((c) => c.proxima_accion && c.proxima_accion_at && c.proxima_accion_at <= hoy)
@@ -16582,7 +16974,7 @@ function vClienteVer() {
   };
 
   return `<div class="hdr-dark">
-    <div class="row" style="justify-content:space-between;align-items:center">${V.volverA && V.volverA.view === 'presupuestoVer' ? volverHTML('') : '<div class="volver" data-a="ag_volver" data-v="clientes">‹ Clientes</div>'}${abrirAparteIcono(true)}</div>
+    <div class="row" style="justify-content:space-between;align-items:center">${V.volverA && ['presupuestoVer', 'tareas'].includes(V.volverA.view) ? volverHTML('') : '<div class="volver" data-a="ag_volver" data-v="clientes">‹ Clientes</div>'}${abrirAparteIcono(true)}</div>
     <div style="font:600 27px/1.1 var(--cond)">${esc(c.nombre)}</div>
     <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${esc([agTipoNombre(c), c.poblacion, c.telefono].filter(Boolean).join(' · '))}</div>
     <div style="margin-top:14px">${caminoHTML(c, true)}</div>
@@ -16651,6 +17043,7 @@ function vClienteVer() {
       <div class="lbl" style="color:var(--ambar-o)">${origenEsWeb(c) ? 'Qué pidió por la web' : 'Qué pidió · ' + esc(origenNombre(c))}</div>
       <div style="font:500 14px/1.45 var(--sans);margin-top:6px;white-space:pre-wrap">${esc(c.motivo_web)}</div>
     </div>` : ''}
+    ${tareasDeHTML('cliente', c.id)}
     ${docsClienteHTML(c)}
     ${agCarpetaHTML(c)}
     ${agCRMHTML(c)}
@@ -17680,9 +18073,9 @@ function nav(v) {
   const items = esColaborador()
     ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['ajustes', 'Perfil', '99px']]
     : esPresupuestos()
-    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : []), ['ajustes', 'Perfil', '99px']]
+    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : []), ['ajustes', 'Perfil', '99px']]
     : esAdmin()
-    ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Citas', '6px'], ['ajustes', 'Ajustes', '99px']]
+    ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Citas', '6px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['ajustes', 'Ajustes', '99px']]
     : puedeCrear()
     ? [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['ajustes', 'Ajustes', '99px']]
     : [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['horas', 'Horas', '2px'], ['ajustes', 'Perfil', '99px']];
@@ -18334,6 +18727,7 @@ function sheet() {
       </div>
     </div></div>`;
   }
+  if (s.tipo === 'tarea') return tareaSheetHTML(s);
   if (s.tipo === 'presuEditSalir') {
     return `<div class="sheet"><div>
       <div style="font:600 23px/1.15 var(--cond)">Tienes cambios sin guardar</div>
@@ -18925,6 +19319,11 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Backspace') { e.preventDefault(); A.pinTecla('del'); }
   else if (e.key === 'Escape') { e.preventDefault(); const b = document.querySelector('[data-a="volverLogin"]'); if (b) b.click(); }
 });
+// Tareas: Intro en la casilla de arriba apunta la tarea (en una reunión se apuntan varias seguidas).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || !e.target || !e.target.dataset) return;
+  if (e.target.dataset.f === 'tareaRapida') { e.preventDefault(); V.tareas.rapida = e.target.value; A.tareaRapida(); }
+});
 // El visor de fotos: flechas del teclado y deslizar con el dedo.
 document.addEventListener('keydown', (e) => {
   const s = V.sheet; if (!s || s.tipo !== 'fotoVisor') return;
@@ -19115,6 +19514,20 @@ document.addEventListener('click', (e) => {
   if (a === 'presuNuevo') return A.presuNuevo();
   if (a === 'presuAbrir') return A.presuAbrir(d.id);
   if (a === 'presuVista') return A.presuVista();
+  if (a === 'tareasVista') return A.tareasVista(d.v);
+  if (a === 'tareasQuien') return A.tareasQuien(d.q);
+  if (a === 'tareasTipo') return A.tareasTipo(d.t);
+  if (a === 'tareasVerHechas') return A.tareasVerHechas();
+  if (a === 'tareasDia') return A.tareasDia(d.d);
+  if (a === 'tareasMes') return A.tareasMes(d.n);
+  if (a === 'tareaRapida') return A.tareaRapida();
+  if (a === 'tareaNueva') return A.tareaNueva(d);
+  if (a === 'tareaAbrir') return A.tareaAbrir(d.id);
+  if (a === 'tareaSet') return A.tareaSet(d.k, d.v);
+  if (a === 'tareaGuardar') return A.tareaGuardar();
+  if (a === 'tareaHecha') return A.tareaHecha(d.id);
+  if (a === 'tareaBorrar') return A.tareaBorrar();
+  if (a === 'tareaIr') return A.tareaIr(d.k, d.id);
   if (a === 'presuEditSalirGuardar') return A.presuEditSalirGuardar();
   if (a === 'presuEditSalirDescartar') return A.presuEditSalirDescartar();
   if (a === 'presuIrCliente') return A.presuIrCliente();
@@ -19507,6 +19920,16 @@ document.addEventListener('input', (e) => {
   }
   if (f === 'elegirObraBuscar') { if (V.sheet) { V.sheet.buscar = t.value; const box = document.getElementById('elegir-obras'); if (box) box.innerHTML = elegirObraListaHTML(V.sheet); } return; }
   if (f === 'presuTituloTxt') { if (V.sheet) V.sheet.texto = t.value; return; }
+  if (f === 'tareaRapida') { V.tareas.rapida = t.value; return; }
+  if (f.startsWith('tarea:')) {
+    const s = V.sheet; if (!s || s.tipo !== 'tarea') return;
+    const k = f.slice(6);
+    if (k === 'titulo' || k === 'notas') s[k] = t.value;
+    else if (k === 'fecha') { s.fecha = t.value || ''; render(); }
+    else if (k === 'obra') s.obra_id = t.value || null;
+    else if (k === 'cli') { s.cli = t.value; const box = document.getElementById('tarea-cli-sug'); if (box) box.innerHTML = tareaClientesHTML(s); }
+    return;
+  }
   if (f === 'presuCatTexto') { if (V.sheet) { V.sheet.texto = t.value; const b = document.querySelector('[data-a="presuCatDe"][data-cat="otro"]'); if (b) b.textContent = 'Guardar como «' + (t.value.trim() || 'Otro') + '»'; } return; }
   if (f === 'presuObsTxt') { if (V.sheet) V.sheet.texto = t.value; return; }
   if (f === 'presuObs') { V.presu.observaciones = t.value; V.presu.obsDe = presuObsContexto(); return; }

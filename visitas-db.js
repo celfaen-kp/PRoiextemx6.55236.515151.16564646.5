@@ -595,6 +595,21 @@ export async function listarBitacoraReciente() {
 export async function anotarBitacora(fila) {
   return unwrap(await supabase.from('cliente_bitacora').insert(fila).select().single());
 }
+/* --- Tareas de la oficina (sql/etapa152) --- */
+/** Las pendientes y las hechas en los últimos 30 días. */
+export async function listarTareas() {
+  const desde = new Date(Date.now() - 30 * 86400000).toISOString();
+  return unwrap(await supabase.from('tareas').select('*').or('hecha_at.is.null,hecha_at.gte.' + desde).order('created_at', { ascending: false }).limit(2000)) || [];
+}
+/** Con id, cambia esa tarea (solo lo que venga); sin id, la crea. Devuelve la fila. */
+export async function guardarTarea(fila) {
+  const { id, ...resto } = fila;
+  if (id) return unwrap(await supabase.from('tareas').update(resto).eq('id', id).select().single());
+  return unwrap(await supabase.from('tareas').insert(resto).select().single());
+}
+export async function borrarTarea(id) {
+  return unwrap(await supabase.from('tareas').delete().eq('id', id).select('id'));
+}
 export async function borrarBitacora(id) {
   return unwrap(await supabase.from('cliente_bitacora').delete().eq('id', id).select('id'));
 }
