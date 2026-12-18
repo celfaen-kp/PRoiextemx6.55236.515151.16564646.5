@@ -855,7 +855,12 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 </div>
 
 <h3 id="pres-asistente">Asistente</h3>
-<p>El <b>Asistente</b> es una inteligencia artificial (Claude, de Anthropic) metida en la app: le escribes lo que necesitas con tus palabras, como a un compañero, y lo busca o lo deja preparado. Está arriba, en la cabecera de todas tus pantallas (<span class="btn gris">✦ Asistente</span>). Lo tienen <b>Presupuestos y Administración</b>.</p>
+<p>El <b>Asistente</b> es una inteligencia artificial (Claude, de Anthropic) metida en la app: le escribes lo que necesitas con tus palabras, como a un compañero, y lo busca o lo deja preparado. Lo tienen <b>Presupuestos y Administración</b>, y está a mano en varios sitios:</p>
+<ul>
+  <li>En tu <b>pantalla principal</b> (la Agenda; en Administración, la portada): una barra, «Pregunta o pide algo al asistente…», con su <b>micrófono</b> al lado.</li>
+  <li>En la <b>cabecera</b> de las demás pantallas: <span class="btn gris">✦ Asistente</span> (en Clientes, la estrella junto al título).</li>
+  <li>En la <b>ficha</b> de un cliente, de un presupuesto, de una cita y de una obra: el mismo botón, arriba a la derecha. Abierto desde ahí, ya sabe de qué le hablas.</li>
+</ul>
 <div class="pantalla">
   <img src="img/pres-asistente.png" alt="El asistente: una pregunta sobre un cliente y su respuesta, con enlaces a las fichas">
   <div class="txt">
@@ -865,8 +870,24 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>Mirar</b>: «¿qué citas hay mañana?», «¿qué tengo pendiente esta semana?», «¿cómo va el presupuesto de Talleres Pons?», «¿qué se habló la última vez con este cliente?».</li>
       <li><b>Apuntar</b>: una <b>tarea</b> («apúntame llamarla el lunes»), una <b>cita</b> («ponle una visita el martes a las 10 con Ramón»), una <b>nota</b> en el historial de un cliente, o <b>aplazar</b> un cliente hasta una fecha.</li>
     </ul>
-    <p>Los nombres que salen en verde son <b>enlaces</b>: tocas uno y vas a esa ficha, con <b>‹ Asistente</b> arriba para volver a la conversación. Se le puede <b>dictar</b> con el micrófono del teclado del móvil. En el ordenador, <b>Intro</b> manda y <b>Mayús + Intro</b> salta de línea.</p>
+    <p>Los nombres que salen en verde son <b>enlaces</b>: tocas uno y vas a esa ficha, con <b>‹ Asistente</b> arriba para volver a la conversación. En el ordenador, <b>Intro</b> manda y <b>Mayús + Intro</b> salta de línea.</p>
     <div class="nota">Contesta con lo que hay en la app en ese momento. Si un dato no está, lo dice: no se lo inventa. Aun así, antes de dar por bueno un importe o un teléfono importante, compruébalo en su ficha.</div>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/pres-asistente-ficha.png" alt="El asistente abierto desde la ficha de un cliente: abajo dice de quién se habla y está el micrófono">
+  <div class="txt">
+    <h4>Hablarle</h4>
+    <p>Toca el <b>micrófono</b> y dilo: lo que vas diciendo sale en la caja y, al callar, <b>se manda solo</b>. Un segundo toque al micrófono deja de escuchar y manda lo dicho. Si entendió mal un nombre, lo busca por parecido y, si duda, pregunta.</p>
+    <ul>
+      <li>El micrófono de la barra de la pantalla principal abre el asistente y se pone a escuchar con el mismo toque.</li>
+      <li>La primera vez el navegador pide permiso para usar el micrófono.</li>
+      <li>Con una tarjeta de «Confirmar» delante, <b>decir «confirmar» no confirma</b>: guardar sigue siendo cosa del botón. Decir un cambio («mejor a las once») sí vale.</li>
+      <li>Si en tu aparato no sale el micrófono, es que su navegador no lo permite desde la app: dicta con el micrófono del teclado, que hace lo mismo.</li>
+    </ul>
+    <h4>Desde una ficha</h4>
+    <p>Abierto desde la ficha de un cliente (o de un presupuesto, una cita o una obra), abajo pone <b>«Sobre este cliente: …»</b> y basta con decir «ponle una visita el martes a las 10» o «¿qué se habló la última vez?», sin nombrarlo. El aspa lo quita para hablar en general.</p>
+    <div class="nota">La voz la pasa a texto el reconocimiento del propio navegador o del sistema (el de Google en Chrome, el de Apple en Safari), no la app: el audio va a ese servicio. A la app y al asistente solo les llega el texto.</div>
   </div>
 </div>
 <div class="pantalla">
@@ -1196,7 +1217,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>Ubicación al fichar</b>, <b>aviso de fichaje</b> y si los <b>operarios ven importes</b>.</li>
       <li><b>Fases por categoría</b> y <b>Costes de personal</b>.</li>
       <li><b>Tareas</b>: en tu barra de abajo, la misma pestaña que tiene presupuestos (ver <a href="#pres-tareas">tareas</a>). Lo que apuntes lo ven ellos, y al revés.</li>
-      <li><b>Asistente</b>: el mismo que tiene presupuestos, arriba en la cabecera (ver <a href="#pres-asistente">asistente</a>). Poner citas solo puede Presupuestos, también con el asistente.</li>
+      <li><b>Asistente</b>: el mismo que tiene presupuestos, con su barra en tu portada (ver <a href="#pres-asistente">asistente</a>). Poner citas solo puede Presupuestos, también con el asistente.</li>
       <li><b>Facturas</b>: la misma pantalla que tiene presupuestos en su pestaña (ver <a href="#pres-facturas">facturas</a>), con el paquete para la gestoría.</li>
       <li><b>Precios</b>: los de la base de datos (ver <a href="#pres-precios">precios</a>).</li>
       <li><b>Fallos</b>: lo que ha fallado en los móviles, y cada aviso rojo que le ha salido a alguien, para revisarlo.</li>
@@ -1236,7 +1257,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 37.8 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 37.9 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

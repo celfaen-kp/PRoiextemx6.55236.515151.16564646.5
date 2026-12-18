@@ -57,6 +57,8 @@ const ASIS_SISTEMA = `Eres el asistente de la oficina de Sysefen, una instalador
 Cómo trabajas
 - Los datos salen siempre de las herramientas. No des de memoria ni supongas un teléfono, una dirección, un importe o una fecha: si no lo has leído en esta conversación, búscalo; si no está, dilo.
 - Cada mensaje de la persona empieza con una línea entre corchetes que pone la app: la fecha y la hora de ahora, quién te habla y, la primera vez, quién hay en el equipo. Úsala para entender «mañana», «el lunes» o «mías». Esa línea no la escribe la persona.
+- A veces esa línea dice además qué ficha tiene abierta la persona en la app (un cliente, un presupuesto, una cita o una obra). Entonces «este cliente», «ponle», «apúntale» o «aquí» se refieren a ella: no preguntes de quién habla. Sus datos se leen con las herramientas, como los de cualquier otro.
+- Si la línea dice que el mensaje se dictó por voz, los nombres propios pueden venir mal transcritos: búscalos por aproximación (prueba con una parte del nombre) y, si no queda claro quién es, pregunta.
 - Si lo que piden puede referirse a más de un cliente, o a ninguno, enseña los candidatos y pregunta cuál antes de apuntar nada.
 - Las herramientas que escriben (crear_tarea, cambiar_tarea, crear_cita, apuntar_nota, aplazar_cliente) no se ejecutan al llamarlas: la app enseña a la persona en una tarjeta lo que se va a hacer y espera a que pulse «Confirmar». No le pidas permiso por escrito antes: llama a la herramienta con lo que has entendido y deja que la tarjeta haga de confirmación. Cuando vuelva el resultado, di en una frase lo que ha quedado hecho, o que no se ha hecho si no lo confirmó.
 - Al guardar una cita, el cliente recibe un correo con el día y la hora. Si falta el cliente, el día o la hora, pregúntalo en vez de suponerlo.
@@ -127,10 +129,38 @@ function asInstante(fecha, hora) {
   return new Date(t).toISOString();
 }
 /** La línea que la app pone delante de cada mensaje: cuándo es y quién habla. */
-function asContexto(ahora, yo, equipo, primera) {
-  const l = asLocal(ahora);
+function asContexto(ahora, yo, equipo, primera, extra) {
+  const l = asLocal(ahora), x = extra || {};
   return '[Ahora: ' + asFechaLarga(l.fecha) + ' (' + l.fecha + '), ' + l.hora + ', hora de Baleares. Te habla ' + asTxt(yo.nombre) + ' (' + yo.rol + ').'
-    + (primera ? ' Equipo: ' + equipo.map((e) => asTxt(e.nombre) + ' (' + e.rol + ')').join(', ') + '.' : '') + ']';
+    + (primera ? ' Equipo: ' + equipo.map((e) => asTxt(e.nombre) + ' (' + e.rol + ')').join(', ') + '.' : '')
+    + (x.sobre ? ' Ficha abierta en la app: ' + x.sobre + '.' : '')
+    + (x.voz ? ' Mensaje dictado por voz.' : '') + ']';
+}
+const ASIS_SOBRE = ['cliente', 'presupuesto', 'cita', 'obra'];
+/** La ficha desde la que se abrió el asistente (V37.9), en una frase para la línea de contexto. Se lee con la
+ *  sesión de quien habla: si no la puede ver o ya no existe, no se dice nada. De la app solo llegan el tipo y el
+ *  id; el nombre se saca de la base. Los corchetes se quitan para que un nombre no pueda cerrar la línea. */
+async function asSobre(sb, sobre) {
+  const tipo = asTxt(sobre && sobre.tipo), id = asTxt(sobre && sobre.id).toLowerCase();
+  if (!ASIS_SOBRE.includes(tipo) || !asUuid(id)) return '';
+  const lim = (s) => asCorto(asTxt(s).replace(/[\[\]\s]+/g, ' '), 120);
+  try {
+    const nombreDe = async (cid) => { if (!asUuid(cid)) return ''; const c = asDatos(await sb.from('clientes_cache').select('id, nombre').eq('id', cid).maybeSingle()); return c ? lim(c.nombre) : ''; };
+    if (tipo === 'cliente') { const n = await nombreDe(id); return n ? 'el cliente «' + n + '» (id ' + id + ')' : ''; }
+    if (tipo === 'presupuesto') {
+      const f = asDatos(await sb.from('presupuestos').select('id, titulo, tl_numero, cliente_id').eq('id', id).maybeSingle()); if (!f) return '';
+      const n = await nombreDe(f.cliente_id);
+      return 'el presupuesto ' + (f.tl_numero ? 'Nº ' + lim(f.tl_numero) + ' ' : '') + '«' + lim(f.titulo || 'sin título') + '» (id ' + id + ')' + (n ? ', del cliente «' + n + '» (id ' + f.cliente_id + ')' : ', sin cliente');
+    }
+    if (tipo === 'cita') {
+      const f = asDatos(await sb.from('citas').select('id, cliente_id, inicio').eq('id', id).maybeSingle()); if (!f) return '';
+      const n = await nombreDe(f.cliente_id), l = f.inicio ? asLocal(f.inicio) : null;
+      return 'la cita ' + (l ? 'del ' + l.fecha + ' a las ' + l.hora : 'sin fecha') + ' (id ' + id + ')' + (n ? ', con el cliente «' + n + '» (id ' + f.cliente_id + ')' : '');
+    }
+    const f = asDatos(await sb.from('obras').select('id, numero, nombre, cliente_id').eq('id', id).maybeSingle()); if (!f) return '';
+    const n = await nombreDe(f.cliente_id);
+    return 'la obra ' + lim([f.numero, f.nombre].filter(Boolean).join(' · ') || 'sin nombre') + ' (id ' + id + ')' + (n ? ', del cliente «' + n + '» (id ' + f.cliente_id + ')' : '');
+  } catch (e) { return ''; }
 }
 /** Alguien del equipo por su nombre. «yo» y parecidos son quien habla. */
 function asEmpleado(equipo, yo, nombre) {
@@ -547,7 +577,7 @@ Deno.serve(async (req) => {
 
   let r: any;
   try {
-    r = await asTurno({ conv, entrada: { texto, decision }, ctx, contexto: asContexto(ahora, yo, equipo, !mensajes.length), llamar, guardar, registrar });
+    r = await asTurno({ conv, entrada: { texto, decision }, ctx, contexto: asContexto(ahora, yo, equipo, !mensajes.length, { sobre: texto ? await asSobre(comoUsuario, b.sobre) : '', voz: b.voz === true }), llamar, guardar, registrar });
   } catch (e) {
     return json({ error: 'El asistente ha fallado: ' + String((e as Error).message || e).slice(0, 300), conversacion_id: fila.id }, 500);
   }

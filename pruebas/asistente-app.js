@@ -14,6 +14,8 @@ V.agenda.citas = [{ id: X1, cliente_id: C1, inicio: hoyISO() + 'T10:00:00Z', dur
 V.presuLista.cargado = true; V.presuLista.filas = [];
 V.tareas.cargado = true; V.tareas.filas = [{ id: T1, titulo: 'Llamar a Marina', tipo: 'pendiente', fecha: null, para: 'e0', notas: null, cliente_id: C1, presupuesto_id: null, obra_id: null, hecha_at: null, created_at: hoyISO() + 'T09:00:00Z' }];
 var pedidos = [], respuestas = [], avisadas = [], cargas = { tareas: 0, agenda: 0 };
+var avisos = [], recs = [], falloAlAbrir = false;
+toast = function (m) { avisos.push(String(m)); };
 visitasDB = {
   asistente: function (c) { pedidos.push(JSON.parse(JSON.stringify(c))); var r = respuestas.shift(); return r instanceof Error ? Promise.reject(r) : Promise.resolve(r); },
   avisarCita: function (id) { avisadas.push(id); return Promise.resolve({ enviados: 1, tipo: 'nueva' }); },
@@ -26,6 +28,7 @@ var limpio = function () { yoSoy(); V.sheet = null; V.presuEdit = null; V.volver
 limpio();
 
 titulo('quién lo tiene');
+V.view = 'presupuestos';   // en la Agenda (y en la portada de Administración) va la barra, no el botón: se prueba más abajo
 comprueba('Presupuestos lo ve en la cabecera de sus pantallas', verAsistente() && marcaSysefen(false).indexOf('data-a="asisAbrir"') > -1 && /Asistente<\/span>/.test(marcaSysefen(false)));
 comprueba('también en las cabeceras oscuras', marcaSysefen(true).indexOf('as-boton osc') > -1);
 yoSoy('u1'); comprueba('Administración también', verAsistente() && marcaSysefen(false).indexOf('asisAbrir') > -1);
@@ -210,6 +213,149 @@ var todo = Promise.resolve().then(function () {
 }).then(function () {
   yoSoy();
   igual('un presupuesto', V.view + '|' + (V.volverA && V.volverA.label), 'presupuestoVer|Asistente');
+
+  // ----------------------------------------------------------------- V37.9: hablarle y tenerlo en más sitios
+  titulo('la ficha de la que se le habla');
+  limpio(); V.view = 'clienteVer'; V.clienteVerId = C1;
+  comprueba('en la ficha del cliente hay un acceso que lleva su id y su nombre', asisAquiHTML('cliente', C1, 'Marina Coll', true).indexOf('data-a="asisAbrir" data-k="cliente" data-id="' + C1 + '" data-n="Marina Coll"') > -1);
+  comprueba('y la ficha lo pinta', vClienteVer().indexOf('data-a="asisAbrir" data-k="cliente" data-id="' + C1 + '"') > -1);
+  comprueba('el nombre no puede romper la pantalla', asisAquiHTML('cliente', C1, '"><img src=x>', true).indexOf('<img') < 0);
+  yoSoy('u2'); igual('quien no tiene asistente no ve el acceso', asisAquiHTML('cliente', C1, 'Marina Coll', true), ''); yoSoy();
+  A.asisAbrir('cliente', C1, 'Marina Coll');
+  igual('se abre sabiendo de quién se habla', V.view + '|' + JSON.stringify(V.asis.sobre) + '|' + V.asis.desde, 'asistente|{"tipo":"cliente","id":"' + C1 + '","nombre":"Marina Coll"}|clienteVer');
+  var hs = vAsistente();
+  comprueba('lo dice encima de la caja, con su aspa para quitarlo', /class="as-sobre"><span>Sobre este cliente:<\/span><b>Marina Coll<\/b><i data-a="asisSinSobre"/.test(hs));
+  comprueba('y propone cosas de un cliente', /¿Qué se habló la última vez\?/.test(hs) && /Ponle una visita el…/.test(hs) && !/¿Qué citas hay mañana\?/.test(hs));
+  V.asis.borrador = 'ponle una nota: llamar por la tarde';
+  respuestas = [{ conversacion_id: 'conv-9', texto: 'Vale.', pendiente: null, hechos: [] }];
+  return A.asisEnviar();
+}).then(function () {
+  yoSoy();
+  igual('al servidor van el tipo y el id, nunca el nombre', JSON.stringify(pedidos[pedidos.length - 1]), '{"texto":"ponle una nota: llamar por la tarde","sobre":{"tipo":"cliente","id":"' + C1 + '"}}');
+  A.asisSinSobre();
+  comprueba('con el aspa se habla en general', V.asis.sobre === null && vAsistente().indexOf('as-sobre') < 0);
+  A.asisCerrar(); V.view = 'agenda'; A.asisAbrir();
+  comprueba('desde la cabecera o la barra se abre en general', V.asis.sobre === null);
+  A.asisCerrar(); A.asisAbrir('cliente', 'c5', 'Uno sin id de verdad');
+  comprueba('sin un id de verdad no se dice de quién se habla', V.asis.sobre === null && V.view === 'asistente');
+  A.asisCerrar(); A.asisAbrir('empleado', C1, 'Otra cosa');
+  comprueba('ni con un tipo que no es una ficha', V.asis.sobre === null);
+  A.asisCerrar(); V.view = 'presupuestoVer'; A.asisAbrir('presupuesto', P1, 'Nº 2026/641 · Aerotermia');
+  comprueba('abrirlo desde otra ficha no borra la conversación que había', V.asis.hilo.length === 2);
+  A.asisNueva();
+  igual('un presupuesto', V.asis.sobre.tipo + '|' + /Sobre este presupuesto:/.test(vAsistente()) + '|' + /¿Cómo va este presupuesto\?/.test(vAsistente()), 'presupuesto|true|true');
+  V.view = 'asistente';
+  return A.asisIr('cliente', C1);
+}).then(function () {
+  yoSoy(); A.volverA();
+  comprueba('ir a una ficha desde el hilo y volver no cambia de qué se hablaba', V.view === 'asistente' && V.asis.sobre && V.asis.sobre.tipo === 'presupuesto');
+  A.asisNueva();
+  comprueba('ni empezar una conversación nueva', V.asis.sobre && V.asis.sobre.tipo === 'presupuesto');
+
+  titulo('en la pantalla principal y en más sitios');
+  limpio();
+  comprueba('la barra del asistente, para Presupuestos', /class="as-barra"><div class="caja" data-a="asisAbrir">/.test(asisBarraHTML(false)) && /Pregunta o pide algo al asistente…/.test(asisBarraHTML(false)));
+  comprueba('está en la Agenda, que es su pantalla principal', vAgenda().indexOf('class="as-barra"') > -1);
+  comprueba('y junto al título de Clientes', /<div class="h1">Clientes<\/div><span class="as-boton solo" data-a="asisAbrir"/.test(vClientes()));
+  V.view = 'agenda'; comprueba('donde está la barra no se repite el botón de la cabecera', marcaSysefen(false).indexOf('asisAbrir') < 0); V.view = 'tareas'; comprueba('en las demás pantallas sigue', marcaSysefen(false).indexOf('asisAbrir') > -1);
+  yoSoy('u1'); comprueba('Administración la tiene en su portada', vHoyAdmin(yo()).indexOf('class="as-barra osc"') > -1);
+  yoSoy('u2'); igual('un jefe de obra no la ve', asisBarraHTML(false), '');
+  yoSoy();
+
+  titulo('hablarle');
+  limpio(); V.view = 'asistente';
+  delete window.SpeechRecognition; delete window.webkitSpeechRecognition;
+  comprueba('donde el navegador no reconoce la voz no sale el micrófono', !asisVozHay() && vAsistente().indexOf('data-a="asisVoz"') < 0 && asisBarraHTML(false).indexOf('asisVozAbrir') < 0 && /placeholder="Escribe o dicta…"/.test(vAsistente()));
+  A.asisVoz();
+  comprueba('y si se intenta, lo dice y no pasa nada', !V.asis.oyendo && /no deja hablarle/.test(avisos.join('|')));
+  window.webkitSpeechRecognition = function () { var yo2 = this; recs.push(this);
+    this.start = function () { if (falloAlAbrir) throw new Error('no'); yo2.abierto = true; };
+    this.stop = function () { yo2.parado = true; if (yo2.onend) yo2.onend(); };
+    this.abort = function () { yo2.abortado = true; }; };
+  comprueba('donde sí, sale en la caja y en la barra', asisVozHay() && /class="mic" data-a="asisVoz"/.test(vAsistente()) && /class="mic" data-a="asisVozAbrir"/.test(asisBarraHTML(false)) && /placeholder="Escribe o háblame…"/.test(vAsistente()));
+  A.asisVoz();
+  var r1 = recs[recs.length - 1];
+  igual('al tocarlo se pone a escuchar, en español', r1.abierto + '|' + r1.lang + '|' + r1.interimResults + '|' + V.asis.oyendo, 'true|es-ES|true|true');
+  comprueba('y se ve que escucha', /class="mic oye" data-a="asisVoz"/.test(vAsistente()) && /placeholder="Te escucho…"/.test(vAsistente()));
+  r1.onresult({ results: [[{ transcript: 'qué citas ' }]] });
+  igual('lo que va oyendo sale en la caja, sin mandarse', V.asis.borrador + '|' + pedidos.length, 'qué citas|0');
+  r1.onresult({ results: [[{ transcript: 'qué citas hay ' }], [{ transcript: ' mañana' }]] });
+  igual('y se va completando', V.asis.borrador, 'qué citas hay mañana');
+  respuestas = [{ conversacion_id: 'conv-v', texto: 'Dos.', pendiente: null, hechos: [] }];
+  r1.onend();
+  return new Promise(function (ok) { setTimeout(ok, 0); });
+}).then(function () {
+  yoSoy();
+  igual('al callar se manda solo, diciendo que fue de viva voz', JSON.stringify(pedidos[pedidos.length - 1]) + '|' + V.asis.oyendo, '{"texto":"qué citas hay mañana","voz":true}|false');
+  igual('y llega la respuesta', V.asis.hilo.map(function (m) { return m.de; }).join(), 'yo,as');
+
+  V.asis.borrador = 'apúntame';
+  A.asisVoz(); var r2 = recs[recs.length - 1];
+  r2.onresult({ results: [[{ transcript: 'llamar a Marina' }]] });
+  igual('lo dicho se añade a lo que ya había escrito', V.asis.borrador, 'apúntame llamar a Marina');
+  respuestas = [{ conversacion_id: 'conv-v', texto: 'Vale.', pendiente: null, hechos: [] }];
+  A.asisVoz();
+  comprueba('un segundo toque deja de escuchar', r2.parado === true);
+  return new Promise(function (ok) { setTimeout(ok, 0); });
+}).then(function () {
+  yoSoy();
+  igual('y manda lo dicho', pedidos[pedidos.length - 1].texto + '|' + pedidos[pedidos.length - 1].voz, 'apúntame llamar a Marina|true');
+
+  var n0 = pedidos.length;
+  A.asisVoz(); var r3 = recs[recs.length - 1];
+  r3.onerror({ error: 'no-speech' }); r3.onend();
+  igual('si no se dice nada, no se manda nada', (pedidos.length - n0) + '|' + V.asis.oyendo, '0|false');
+
+  V.asis.pendiente = [{ titulo: 'Poner una cita', lineas: ['x'] }]; avisos = [];
+  A.asisVoz(); var r4 = recs[recs.length - 1];
+  r4.onresult({ results: [[{ transcript: ' Sí, confirmar. ' }]] }); r4.onend();
+  comprueba('con una tarjeta delante, decir «confirmar» no confirma: sigue haciendo falta el botón', pedidos.length === n0 && V.asis.pendiente && V.asis.borrador === '' && /pulsa «Confirmar»/.test(avisos.join('|')));
+  A.asisVoz(); var r5 = recs[recs.length - 1];
+  r5.onresult({ results: [[{ transcript: 'cancela' }]] }); r5.onend();
+  comprueba('ni «cancela» cancela', pedidos.length === n0 && !!V.asis.pendiente);
+  respuestas = [{ conversacion_id: 'conv-v', texto: '', pendiente: [{ titulo: 'Poner una cita', lineas: ['a las 11'] }], hechos: [] }];
+  A.asisVoz(); var r6 = recs[recs.length - 1];
+  r6.onresult({ results: [[{ transcript: 'mejor a las once' }]] }); r6.onend();
+  return new Promise(function (ok) { setTimeout(ok, 0); });
+}).then(function () {
+  yoSoy();
+  igual('un cambio de viva voz sí se manda, como si se escribiera', pedidos[pedidos.length - 1].texto + '|' + V.asis.pendiente[0].lineas[0], 'mejor a las once|a las 11');
+  V.asis.pendiente = null;
+
+  var n1 = pedidos.length;
+  A.asisVoz(); var r7 = recs[recs.length - 1];
+  r7.onresult({ results: [[{ transcript: 'esto no debe salir' }]] });
+  A.asisCerrar();
+  r7.onend();
+  comprueba('salir del asistente mientras escucha corta el micrófono y no manda nada', r7.abortado === true && pedidos.length === n1 && !V.asis.oyendo);
+
+  V.view = 'asistente'; V.asis.borrador = '';
+  A.asisVoz(); var r8 = recs[recs.length - 1];
+  r8.onresult({ results: [[{ transcript: 'busca a Pons' }]] });
+  respuestas = [{ conversacion_id: 'conv-v', texto: 'Aquí está.', pendiente: null, hechos: [] }];
+  var pe = A.asisEnviar();
+  r8.onend();
+  return pe;
+}).then(function () {
+  yoSoy();
+  var ult = pedidos[pedidos.length - 1];
+  comprueba('si se le da a «Enviar» mientras escucha, se manda una sola vez y deja de escuchar', ult.texto === 'busca a Pons' && pedidos.filter(function (p) { return p.texto === 'busca a Pons'; }).length === 1 && recs[recs.length - 1].abortado === true);
+
+  avisos = [];
+  A.asisVoz(); var r9 = recs[recs.length - 1];
+  r9.onerror({ error: 'not-allowed' }); r9.onend();
+  comprueba('si el aparato niega el micrófono, se dice y el botón deja de salir', V.asis.sinVoz === true && /no está permitido/.test(avisos.join('|')) && vAsistente().indexOf('data-a="asisVoz"') < 0 && asisBarraHTML(false).indexOf('asisVozAbrir') < 0);
+  V.asis.sinVoz = false; falloAlAbrir = true; avisos = [];
+  A.asisVoz();
+  comprueba('si el micrófono no abre, no se queda escuchando en falso', !V.asis.oyendo && /No se ha podido abrir el micrófono/.test(avisos.join('|')));
+  falloAlAbrir = false;
+
+  A.asisCerrar(); V.view = 'agenda';
+  A.asisVozAbrir();
+  comprueba('el micrófono de la barra abre el asistente y se pone a escuchar con el mismo toque', V.view === 'asistente' && V.asis.oyendo && recs[recs.length - 1].abierto === true && V.asis.sobre === null);
+  A.asisCerrar();
+  comprueba('con un presupuesto a medio modificar, ese micrófono también pregunta antes por los cambios', PRESU_EDIT_SALEN.indexOf('asisVozAbrir') > -1);
+  delete window.webkitSpeechRecognition;
   V.user = null; V.view = 'login'; V.sheet = null; V.volverPila = []; V.volverA = null; V.presuVer = null;
   resultado();
 }).catch(function (e) { print('ERROR: ' + e + '\n' + (e.stack || '')); });

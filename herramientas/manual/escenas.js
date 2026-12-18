@@ -235,6 +235,8 @@
     { id: 'f21', obra_id: 'o2', categoria: 'FV', orden: 120, nombre: 'Montaje de paneles', pct: 100, no_aplica: false },
     { id: 'f22', obra_id: 'o2', categoria: 'FV', orden: 160, nombre: 'Puesta en marcha', pct: 50, no_aplica: false },
   ];
+  /** Como en un navegador que reconoce la voz: así salen los micrófonos del asistente. */
+  function conVoz() { window.webkitSpeechRecognition = window.webkitSpeechRecognition || function () {}; }
   function base(userId) {
     S.users = USERS.map((u) => Object.assign({}, u));
     S.obras = OBRAS.map((o) => Object.assign({}, o));
@@ -308,7 +310,7 @@
         { id: 'pl5', fecha: f(2), empleado_id: 'e4', obra_id: 'o3', empleado: 'Marta', codigo: 'OB-140', cliente: 'Ana Ferrer', obra: 'Piso Blanquerna', direccion: 'Blanquerna 41', poblacion: 'Palma', categorias: ['AC'], obra_estado: 'planificada', hora_prevista: '09:00:00', nota: null },
       ] }; V.view = 'planificacion'; },
     // --- presupuestos (Ramón) -------------------------------------------------------
-    'pres-agenda': () => { base('u5'); V.view = 'agenda'; },
+    'pres-agenda': () => { base('u5'); conVoz(); V.view = 'agenda'; },
     'pres-agenda-mes': () => { base('u5'); V.view = 'agenda'; V.agenda.verMes = true; },
     'pres-cita': () => { base('u5'); V.view = 'citaVer'; V.citaVerId = 'x1'; },
     'pres-clientes': () => { base('u5'); V.view = 'clientes'; },
@@ -374,15 +376,22 @@
     'pres-tareas-calendario': () => { ESCENAS['pres-tareas'](); V.tareas.vista = 'calendario'; },
     'pres-tarea-hoja': () => { ESCENAS['pres-tareas'](); A.tareaAbrir('t2'); },
     'pres-cliente-tareas': () => { ESCENAS['pres-tareas'](); V.view = 'clienteVer'; V.clienteVerId = 'c5'; window.__scrollTxt = 'Tareas ·'; },
+    // (conVoz: el micrófono del asistente solo sale donde el navegador reconoce la voz; aquí se da por bueno para enseñarlo.)
     // El asistente: una conversación de ejemplo (lo que diría con estos datos inventados) y la tarjeta de confirmar.
     'pres-asistente': () => {
-      base('u5');
+      base('u5'); conVoz();
       V.asis = { conv: 'x', enviando: false, borrador: '', error: '', desde: 'agenda', pendiente: null, hilo: [
         { de: 'yo', texto: '¿Qué teléfono y qué dirección tiene Marina Coll?' },
         { de: 'as', texto: '[[cliente:11111111-1111-4111-8111-111111111111|Marina Coll]]\n- Teléfono: 600 111 222\n- Dirección: Carrer de la Mar 14, Sóller' },
         { de: 'yo', texto: '¿Y qué tiene pendiente?' },
         { de: 'as', texto: 'Tiene un presupuesto enviado y sin contestar: [[presupuesto:55555555-5555-4555-8555-555555555555|Nº 2026/641 · Aerotermia y depósito]], de 9.840,50 € sin IVA, válido hasta el 10 de enero.\n\nY una tarea tuya para hoy: [[tarea:66666666-6666-4666-8666-666666666666|Mandar el presupuesto corregido]].' },
       ] };
+      V.view = 'asistente';
+    },
+    // Abierto desde la ficha de un cliente: sabe de quién se le habla y propone cosas de un cliente.
+    'pres-asistente-ficha': () => {
+      base('u5'); conVoz();
+      V.asis = { conv: null, hilo: [], pendiente: null, enviando: false, borrador: '', error: '', desde: 'clienteVer', sobre: { tipo: 'cliente', id: '11111111-1111-4111-8111-111111111111', nombre: 'Marina Coll' } };
       V.view = 'asistente';
     },
     'pres-asistente-confirmar': () => {

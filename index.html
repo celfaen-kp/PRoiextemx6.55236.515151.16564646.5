@@ -454,6 +454,7 @@ body.con-captcha #captcha{display:block}
 /* Tareas de la oficina (V37.6) */
 .as-boton{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--sans);padding:6px 10px;border-radius:99px;background:var(--verde-cl2);color:var(--tinta);cursor:pointer;white-space:nowrap}
 .as-boton.osc{background:rgba(255,255,255,.14);color:#fff}
+.as-boton.solo{margin-left:0;flex:none;width:32px;height:32px;padding:0;justify-content:center}
 .as-hilo{display:flex;flex-direction:column;gap:10px;padding-bottom:18px}
 .as-msg{max-width:88%;padding:11px 14px;border-radius:18px;font:400 15px/1.45 var(--sans);overflow-wrap:anywhere}
 .as-msg.yo{align-self:flex-end;background:var(--tinta-f);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
@@ -476,6 +477,19 @@ body.con-captcha #captcha{display:block}
 .as-pie textarea{flex:1;min-width:0;resize:none;max-height:140px;min-height:46px;background:var(--papel);border:1px solid var(--l2);border-radius:16px;padding:12px 14px;font:400 16px/1.35 var(--sans);color:var(--tinta)}
 .as-pie button{flex:none;height:46px;padding:0 18px;border:none;border-radius:16px;background:var(--verde);color:#fff;font:600 11px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;cursor:pointer}
 .as-pie button:disabled{opacity:.45}
+.as-pie button.mic{width:46px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:var(--papel);color:var(--tinta);border:1px solid var(--l2)}
+.as-pie button.mic.oye,.as-barra .mic.oye{background:var(--rojo);border-color:var(--rojo);color:#fff;animation:asOir 1.1s infinite ease-in-out}
+@keyframes asOir{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.as-sobre{flex:none;display:flex;align-items:center;gap:8px;padding:8px 16px 0;background:var(--blanco);border-top:1px solid var(--l1);font:500 12.5px/1.3 var(--sans);color:var(--t2)}
+.as-sobre b{font-weight:600;color:var(--tinta);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-sobre span{flex:none}.as-sobre i{flex:none;font-style:normal;margin-left:auto;padding:2px 8px;border-radius:99px;background:var(--l1);color:var(--t2);cursor:pointer}
+.as-sobre+.as-pie{border-top:none}
+.as-barra{display:flex;gap:8px;align-items:stretch;margin-top:14px}
+.as-barra .caja{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:46px;padding:0 14px;border-radius:16px;background:var(--verde-cl2);color:var(--tinta);font:500 14.5px/1.2 var(--sans);cursor:pointer}
+.as-barra .caja span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.72}
+.as-barra .caja svg{flex:none}
+.as-barra .mic{flex:none;width:46px;height:46px;border:none;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;background:var(--verde);color:#fff;cursor:pointer}
+.as-barra.osc .caja{background:rgba(255,255,255,.12);color:#fff}
 .as-vacio{margin:auto 0;text-align:center;padding:10px 6px}
 .as-vacio .chip{display:inline-block;margin:4px 3px;line-height:1.25;white-space:normal;text-align:left}
 .ta-card{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;background:var(--blanco);border-radius:16px;box-shadow:var(--sh);margin-bottom:8px;cursor:pointer}
@@ -680,7 +694,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '37.8'; // versión visible de la app (única fuente)
+const APP_VERSION = '37.9'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -5197,6 +5211,7 @@ function vHoyAdmin(u) {
     </div>
     <div style="font:600 44px/1.05 var(--cond);margin-top:14px;color:#fff">${dentroN} <span style="font:400 16px var(--sans);color:rgba(255,255,255,.5)">de ${equipo().length} fichados ahora</span></div>
     <div style="font:400 13px/1.4 var(--sans);margin-top:8px;color:rgba(255,255,255,.55)">Gestión. No necesitas fichar. Puedes consultar y corregir los fichajes del equipo.</div>
+    ${asisBarraHTML(true)}
   </div>
   <div class="hoja"><div class="hoja-contenido">
     <div class="lbl" style="font-weight:600;font-size:12px;color:var(--t2);margin-bottom:10px">Equipo ahora</div>
@@ -5316,7 +5331,7 @@ function vObra() {
     .sort((a, b) => b.m - a.m);
   const total = filas.reduce((t, f) => t + f.m, 0) || 1;
   return `<div class="hdr-dark">
-    <div class="back" data-a="ir" data-v="obras">‹ Obras</div>
+    <div class="row" style="justify-content:space-between;align-items:center"><div class="back" data-a="ir" data-v="obras">‹ Obras</div>${asisAquiHTML('obra', o.id, [codigoObra(o), o.nombre || o.cliente || o.titulo].filter(Boolean).join(' · '), true)}</div>
     <div class="row g8" style="align-items:center;flex-wrap:wrap"><span style="font:600 27px/1.1 var(--cond)">${esc(codigoObra(o) || o.titulo)}</span>${chipsCategorias(o, true)}<span class="grow"></span><span class="tiny" style="color:rgba(255,255,255,.55)">${esc(estadoObraTxt(o))}</span></div>
     ${codigoObra(o) ? `<div style="font:600 17px/1.3 var(--sans);margin-top:8px">${esc((o.nombre && o.nombre !== o.cliente ? o.nombre : '') || o.cliente || o.titulo)}</div>${o.nombre && o.nombre !== o.cliente && o.cliente ? `<div class="sub" style="color:rgba(255,255,255,.55);margin-top:2px">${esc(o.cliente)}</div>` : ''}` : (o.cliente ? `<div style="font:600 17px/1.3 var(--sans);margin-top:8px">${esc(o.cliente)}</div>` : '')}
     <div style="font:400 15px/1.35 var(--sans);color:rgba(255,255,255,.7);margin-top:4px">${esc(direccionObra(o) || 'Sin dirección')}</div>
@@ -13231,7 +13246,7 @@ A.presuEditarCancelar = () => { V.presuEdit = null; V.presuAlDia = null; render(
  * descartan o se sigue modificando. Sin cambios, se sale sin preguntar y «Modificar» se
  * cierra, para que no se quede abierto a la vuelta.
  * --------------------------------------------------------------------------------------- */
-const PRESU_EDIT_SALEN = ['ir', 'volverA', 'presuCambiarDatos', 'presuAbrir', 'presuNuevo', 'presuIrCliente', 'verVisita', 'asisAbrir'];
+const PRESU_EDIT_SALEN = ['ir', 'volverA', 'presuCambiarDatos', 'presuAbrir', 'presuNuevo', 'presuIrCliente', 'verVisita', 'asisAbrir', 'asisVozAbrir'];
 const presuEditSinGuardar = () => V.view === 'presupuestoVer' && !!V.presuEdit && !!V.presuVer && presuEditPendiente(V.presuVer.datos, V.presuEdit);
 /** ¿Se para este toque? Lo decide antes de que la acción haga nada. */
 function presuEditGuardia(a, d) {
@@ -13254,6 +13269,7 @@ function presuEditSeguir(p) {
   if (p.a === 'presuIrCliente') return A.presuIrCliente();
   if (p.a === 'verVisita') return A.verVisita(p.id);
   if (p.a === 'asisAbrir') return A.asisAbrir();
+  if (p.a === 'asisVozAbrir') return A.asisAbrir();
   return render();
 }
 A.presuEditSalirDescartar = () => {
@@ -14020,7 +14036,7 @@ function vPresupuestoVer() {
   const incOculto = d ? incrementoDe(lineas) : null;
   const editando = !!V.presuEdit;
   return `<div class="hdr-dark">
-    <div class="row" style="justify-content:space-between;align-items:center">${volverHTML('<div class="back" data-a="ir" data-v="presupuestos">‹ Presupuestos</div>')}${abrirAparteIcono(true)}</div>
+    <div class="row" style="justify-content:space-between;align-items:center">${volverHTML('<div class="back" data-a="ir" data-v="presupuestos">‹ Presupuestos</div>')}<span class="row" style="gap:6px;align-items:center;flex:none">${d && !editando ? asisAquiHTML('presupuesto', d.id, [d.tl_numero ? 'Nº ' + d.tl_numero : '', d.titulo || (d.cliente && d.cliente.nombre) || ''].filter(Boolean).join(' · '), true) : ''}${abrirAparteIcono(true)}</span></div>
     <div ${d ? 'data-a="presuTituloAbrir" style="font:600 27px/1.1 var(--cond);cursor:pointer" title="Cambiar el nombre"' : 'style="font:600 27px/1.1 var(--cond)"'}>${esc((d && (d.titulo || (d.cliente && d.cliente.nombre))) || 'Presupuesto')}${d ? ' <span style="font-size:15px;opacity:.5;vertical-align:middle">✎</span>' : ''}</div>
     <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${d ? `<span data-a="presuCatAbrir" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" title="Cambiar la categoría">${esc(nombreCatDe(d) || d.categoria)}</span> · ${fechaCorta(d.created_at)}` : v.cargando ? 'Cargando…' : ''}</div>
     ${d && d.cliente && (d.cliente_id || d.cliente.id) && !editando && verAgenda() ? `<div style="margin-top:12px"><span class="presu-cli" data-a="presuIrCliente" title="Abrir la ficha del cliente"><span style="opacity:.6;flex:none">Cliente</span><b>${esc(d.cliente.nombre)}</b><span style="flex:none">›</span></span></div>` : ''}
@@ -14605,13 +14621,39 @@ const tareaTipo = (k) => TAREA_TIPOS.find((t) => t[0] === k) || TAREA_TIPOS[0];
  * enseña una tarjeta con lo que haría y espera el «Confirmar». Lo que puede
  * hacer es una lista cerrada en el servidor, con los permisos de quien habla.
  * Solo Presupuestos y Administración (sin confirmar por Enzo).
+ * V37.9 (Enzo, 18-12-2026: «quiero poder hablarle, y que el asistente esté en la
+ * main y en varios lugares»): micrófono para hablarle (el reconocimiento de voz
+ * del navegador; lo dicho se manda solo al callar), una barra del asistente en
+ * la pantalla principal y un acceso desde las fichas (cliente, presupuesto,
+ * cita, obra) que le dice de qué ficha se le habla (V.asis.sobre).
  * ========================================================================== */
 const verAsistente = () => ['presupuestos', 'admin'].includes(rol());
-V.asis = { conv: null, hilo: [], pendiente: null, enviando: false, borrador: '', error: '', desde: null };
-const asisBotonHTML = (oscuro) => (V.user && verAsistente() && V.view !== 'asistente'
+V.asis = { conv: null, hilo: [], pendiente: null, enviando: false, borrador: '', error: '', desde: null, sobre: null, oyendo: false, sinVoz: false };
+const asisBotonHTML = (oscuro) => (V.user && verAsistente() && V.view !== 'asistente' && V.view !== 'agenda' && !(V.view === 'hoy' && esAdmin())   // en la pantalla principal va la barra
   ? `<span class="as-boton${oscuro ? ' osc' : ''}" data-a="asisAbrir" title="Pregúntale o pídele algo al asistente"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l1.7 4.6a2.8 2.8 0 0 0 1.7 1.7L16 8l-4.6 1.7a2.8 2.8 0 0 0-1.7 1.7L8 16l-1.7-4.6a2.8 2.8 0 0 0-1.7-1.7L0 8l4.6-1.7a2.8 2.8 0 0 0 1.7-1.7z"/></svg>Asistente</span>`
   : '');
+const ASIS_ESTRELLA = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l1.7 4.6a2.8 2.8 0 0 0 1.7 1.7L16 8l-4.6 1.7a2.8 2.8 0 0 0-1.7 1.7L8 16l-1.7-4.6a2.8 2.8 0 0 0-1.7-1.7L0 8l4.6-1.7a2.8 2.8 0 0 0 1.7-1.7z"/></svg>';
+const ASIS_MICRO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>';
+const ASIS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ASIS_SOBRE = { cliente: 'este cliente', presupuesto: 'este presupuesto', cita: 'esta cita', obra: 'esta obra' };
+/** ¿Se le puede hablar? Solo donde el navegador trae reconocimiento de voz y no lo ha negado ya en esta sesión. */
+const asisVozHay = () => !V.asis.sinVoz && typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+/** El asistente en la pantalla principal: una barra para abrirlo y, donde se puede, el micrófono para hablarle sin más. */
+const asisBarraHTML = (oscuro) => (V.user && verAsistente()
+  ? `<div class="as-barra${oscuro ? ' osc' : ''}"><div class="caja" data-a="asisAbrir">${ASIS_ESTRELLA}<span>Pregunta o pide algo al asistente…</span></div>${asisVozHay() ? `<button class="mic" data-a="asisVozAbrir" title="Hablarle al asistente" aria-label="Hablarle al asistente">${ASIS_MICRO}</button>` : ''}</div>`
+  : '');
+/** El asistente desde una ficha: se abre sabiendo de qué cliente, presupuesto, cita u obra se le habla. */
+const asisAquiHTML = (k, id, nombre, oscuro) => (V.user && verAsistente() && id
+  ? `<span class="as-boton${oscuro ? ' osc' : ''}" data-a="asisAbrir" data-k="${k}" data-id="${esc(id)}" data-n="${esc(nombre || '')}" title="Pregúntale o pídele algo sobre ${ASIS_SOBRE[k] || 'esto'}">${ASIS_ESTRELLA.replace('width="14" height="14"', 'width="12" height="12"')}Asistente</span>`
+  : '');
 const ASIS_EJEMPLOS = ['¿Qué tengo pendiente esta semana?', '¿Qué citas hay mañana?', 'Busca el teléfono y la dirección de…', 'Apúntame una tarea para el lunes: …'];
+const ASIS_EJEMPLOS_DE = {
+  cliente: ['¿Qué se habló la última vez?', '¿Qué tiene pendiente?', 'Ponle una visita el…', 'Apúntame llamarle el…'],
+  presupuesto: ['¿Cómo va este presupuesto?', '¿Qué más tiene este cliente?', 'Apúntame revisarlo el…'],
+  cita: ['¿Qué sabemos de este cliente?', '¿Qué presupuestos tiene?', 'Apúntame una tarea para después de la visita: …'],
+  obra: ['¿Qué tareas hay de esta obra?', 'Apúntame pedir material para el…'],
+};
+const asisEjemplos = () => (V.asis.sobre && ASIS_EJEMPLOS_DE[V.asis.sobre.tipo]) || ASIS_EJEMPLOS;
 const ASIS_ENLACE = /\[\[(cliente|presupuesto|tarea|cita|obra):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\|([^\]\n]{1,200})\]\]/gi;
 /** Lo que dice el asistente, a HTML: todo escapado; sus enlaces [[tipo:id|texto]] pasan a botones y las líneas «- » a lista. */
 function asisTextoHTML(texto) {
@@ -14654,7 +14696,7 @@ function vAsistente() {
     ${vacio ? `<div class="as-vacio">
       <div style="font:600 17px/1.3 var(--sans);margin-bottom:6px">Pregúntame o pídeme algo</div>
       <div class="tiny" style="line-height:1.45;margin-bottom:14px">Busco clientes y sus datos, miro la agenda, las tareas, los presupuestos y las obras, y te apunto tareas, citas y notas. Antes de guardar nada te enseño lo que voy a hacer.</div>
-      ${ASIS_EJEMPLOS.map((e, i) => `<span class="chip" data-a="asisEjemplo" data-i="${i}">${esc(e)}</span>`).join('')}
+      ${asisEjemplos().map((e, i) => `<span class="chip" data-a="asisEjemplo" data-i="${i}">${esc(e)}</span>`).join('')}
     </div>` : ''}
     ${s.hilo.map((m) => (m.de === 'yo' ? `<div class="as-msg yo">${esc(m.texto)}</div>`
       : m.de === 'nota' ? `<div class="as-nota${m.ok ? ' ok' : ''}">${esc(m.texto)}</div>`
@@ -14663,8 +14705,10 @@ function vAsistente() {
     ${s.enviando ? '<div class="as-puntos"><i></i><i></i><i></i></div>' : ''}
     ${s.error ? `<div class="as-nota" style="color:var(--rojo)">${esc(s.error)}</div>` : ''}
   </div>
+  ${s.sobre ? `<div class="as-sobre"><span>Sobre ${ASIS_SOBRE[s.sobre.tipo] || 'esto'}:</span><b>${esc(s.sobre.nombre || '')}</b><i data-a="asisSinSobre" title="Hablar en general, sin esta ficha">✕</i></div>` : ''}
   <div class="as-pie">
-    <textarea id="as-caja" data-f="asisTexto" rows="1" maxlength="4000" placeholder="${s.pendiente ? 'O escribe el cambio…' : 'Escribe o dicta…'}" enterkeyhint="send">${esc(s.borrador || '')}</textarea>
+    <textarea id="as-caja" data-f="asisTexto" rows="1" maxlength="4000" placeholder="${s.oyendo ? 'Te escucho…' : s.pendiente ? 'O escribe el cambio…' : asisVozHay() ? 'Escribe o háblame…' : 'Escribe o dicta…'}" enterkeyhint="send">${esc(s.borrador || '')}</textarea>
+    ${asisVozHay() || s.oyendo ? `<button class="mic${s.oyendo ? ' oye' : ''}" data-a="asisVoz" ${s.enviando ? 'disabled' : ''} title="${s.oyendo ? 'Parar y mandarlo' : 'Hablarle'}" aria-label="${s.oyendo ? 'Parar y mandarlo' : 'Hablarle'}">${ASIS_MICRO}</button>` : ''}
     <button data-a="asisEnviar" ${s.enviando ? 'disabled' : ''}>Enviar</button>
   </div>`;
 }
@@ -14676,19 +14720,71 @@ function asisTrasPintar() {
   if (V.asis.enfocar) { V.asis.enfocar = false; try { caja.focus(); caja.setSelectionRange(caja.value.length, caja.value.length); } catch (e) { /* sin cursor no pasa nada */ } }
 }
 function asisCrecer(caja) { if (!caja || !caja.style) return; caja.style.height = 'auto'; caja.style.height = Math.min(140, Math.max(46, caja.scrollHeight || 0)) + 'px'; }
-A.asisAbrir = () => {
+/** Se abre encima de donde se estaba. Desde una ficha (k, id, nombre) se le dice de qué se le habla; desde
+ *  la cabecera o la barra de la pantalla principal se abre en general. */
+A.asisAbrir = (k, id, nombre) => {
   if (!verAsistente()) return;
-  if (V.view !== 'asistente') V.asis.desde = V.view;
+  if (V.view !== 'asistente') {
+    V.asis.desde = V.view;
+    V.asis.sobre = ASIS_SOBRE[k] && ASIS_UUID.test(String(id || '')) ? { tipo: k, id: String(id).toLowerCase(), nombre: String(nombre || '').trim().slice(0, 120) || ASIS_SOBRE[k] } : null;
+  }
   V.asis.enfocar = window.innerWidth >= 600;   // en el móvil el teclado sale al tocar la caja, no solo
   V.view = 'asistente'; render();
 };
-A.asisCerrar = () => { const a = V.asis.desde; V.asis.desde = null; V.view = a && a !== 'asistente' ? a : 'agenda'; render(); };
-A.asisNueva = () => { if (V.asis.enviando) return; Object.assign(V.asis, { conv: null, hilo: [], pendiente: null, error: '', borrador: '', enfocar: true }); render(); };
-A.asisEjemplo = (i) => { const e = ASIS_EJEMPLOS[Number(i)]; if (!e) return; if (/…$/.test(e)) { V.asis.borrador = e.replace(/…$/, ''); V.asis.enfocar = true; render(); } else { V.asis.borrador = e; A.asisEnviar(); } };
+A.asisSinSobre = () => { V.asis.sobre = null; render(); };
+A.asisCerrar = () => { asisVozFuera(); const a = V.asis.desde; V.asis.desde = null; V.view = a && a !== 'asistente' ? a : 'agenda'; render(); };
+A.asisNueva = () => { if (V.asis.enviando) return; asisVozFuera(); Object.assign(V.asis, { conv: null, hilo: [], pendiente: null, error: '', borrador: '', enfocar: true }); render(); };
+
+/* --- Hablarle (V37.9). El reconocimiento de voz es el del navegador (Web Speech): el audio lo transcribe el
+ * servicio del navegador o del sistema, no la app; a la app solo le llega el texto, que va a la caja mientras
+ * se habla y se manda solo al callar. Un segundo toque al micrófono para de oír y manda lo dicho. Con una
+ * tarjeta delante, decir «confirmar» NO confirma: guardar sigue siendo cosa del botón. */
+let asisRec = null;
+const ASIS_VOZ_DECIDE = /^(si|vale|ok|okay|de acuerdo|confirmar?|confirmalo|confirmado|si confirmar?|cancelar?|cancelalo|no)$/;
+function asisVozFuera() { const r = asisRec; if (!r) return; r.fuera = true; asisRec = null; V.asis.oyendo = false; try { r.abort(); } catch (e) { /* ya estaba parado */ } }
+A.asisVoz = () => {
+  const s = V.asis;
+  if (asisRec) { try { asisRec.stop(); } catch (e) { asisVozFuera(); render(); } return; }
+  if (s.enviando || !verAsistente() || V.view !== 'asistente') return;
+  const Rec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  if (!Rec) { avisar('Este navegador no deja hablarle desde la app. Usa el micrófono del teclado para dictar.'); return; }
+  if (!navigator.onLine) { avisar('Sin conexión: el asistente necesita internet.'); return; }
+  let rec;
+  try { rec = new Rec(); } catch (e) { s.sinVoz = true; avisar('Este navegador no deja hablarle desde la app. Usa el micrófono del teclado para dictar.'); render(); return; }
+  rec.lang = 'es-ES'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  const antes = String(s.borrador || '').trim();
+  let dicho = '', fallo = '';
+  rec.onresult = (ev) => {
+    if (rec.fuera) return;
+    let todo = ''; for (let i = 0; i < ev.results.length; i++) todo += ev.results[i][0].transcript;
+    dicho = todo.replace(/\s+/g, ' ').trim();
+    s.borrador = (antes && dicho ? antes + ' ' : antes) + dicho;
+    const caja = document.getElementById('as-caja'); if (caja) { caja.value = s.borrador; asisCrecer(caja); }
+  };
+  rec.onerror = (ev) => { fallo = (ev && ev.error) || 'error'; };
+  rec.onend = () => {
+    if (rec.fuera) return;
+    asisRec = null; s.oyendo = false;
+    if (fallo === 'not-allowed' || fallo === 'service-not-allowed') { s.sinVoz = true; avisar('El micrófono no está permitido para la app en este aparato. Dale permiso en el navegador o dicta con el micrófono del teclado.'); }
+    else if (fallo === 'network') avisar('No he podido oírte: el reconocimiento de voz necesita internet.');
+    else if (fallo && fallo !== 'no-speech' && fallo !== 'aborted') avisar('No te he podido oír. Prueba otra vez o escríbelo.');
+    if (V.view !== 'asistente') return;
+    if (!dicho || (fallo && fallo !== 'no-speech')) return render();
+    const llano = dicho.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (s.pendiente && ASIS_VOZ_DECIDE.test(llano)) { s.borrador = antes; avisar('Para guardarlo, pulsa «Confirmar» (o «Cancelar»). De viva voz no se confirma.'); return render(); }
+    A.asisEnviar(null, true);
+  };
+  try { rec.start(); } catch (e) { avisar('No se ha podido abrir el micrófono. Prueba otra vez o escríbelo.'); return; }
+  asisRec = rec; s.oyendo = true; render();
+};
+/** De la barra de la pantalla principal: abrir el asistente y ponerse a escuchar, todo con el mismo toque. */
+A.asisVozAbrir = () => { A.asisAbrir(); if (V.view === 'asistente') A.asisVoz(); };
+A.asisEjemplo = (i) => { const e = asisEjemplos()[Number(i)]; if (!e) return; if (/…$/.test(e)) { V.asis.borrador = e.replace(/…$/, ''); V.asis.enfocar = true; render(); } else { V.asis.borrador = e; A.asisEnviar(); } };
 /** Manda lo escrito, o la respuesta a la tarjeta («confirmar» / «cancelar»). */
-A.asisEnviar = async (decision) => {
+A.asisEnviar = async (decision, porVoz) => {
   const s = V.asis; if (s.enviando || !verAsistente()) return;
   decision = decision === 'confirmar' || decision === 'cancelar' ? decision : null;
+  asisVozFuera();   // si se manda a mano mientras escuchaba, deja de escuchar: lo dicho ya está en la caja
   // Por si el teclado dictó algo sin avisar: lo que hay en la caja manda sobre lo apuntado.
   const caja = document.getElementById('as-caja'); if (caja && !decision && typeof caja.value === 'string' && caja.value.trim()) s.borrador = caja.value;
   const texto = decision ? '' : String(s.borrador || '').trim();
@@ -14703,7 +14799,8 @@ A.asisEnviar = async (decision) => {
   if (texto) { s.hilo.push({ de: 'yo', texto }); s.borrador = ''; }
   s.enviando = true; s.error = ''; render();
   try {
-    const r = await visitasDB.asistente(decision ? { conversacion_id: s.conv, decision } : { conversacion_id: s.conv || undefined, texto });
+    const r = await visitasDB.asistente(decision ? { conversacion_id: s.conv, decision }
+      : { conversacion_id: s.conv || undefined, texto, sobre: s.sobre ? { tipo: s.sobre.tipo, id: s.sobre.id } : undefined, voz: porVoz === true ? true : undefined });
     s.conv = (r && r.conversacion_id) || s.conv;
     if (r && r.reiniciada) s.hilo.splice(antes, 0, { de: 'nota', texto: 'La conversación anterior ya no estaba abierta: sigo en una nueva.' });
     if (r && r.texto) s.hilo.push({ de: 'as', texto: r.texto });
@@ -14733,6 +14830,7 @@ function asisHechos(hechos) {
 /** Del hilo a lo que nombra: la ficha del cliente, el presupuesto, la cita, la obra o la tarea. Al volver, se vuelve al hilo. */
 A.asisIr = async (k, id) => {
   if (!id) return;
+  asisVozFuera();
   if (k === 'cliente' || k === 'presupuesto' || k === 'obra') return A.tareaIr(k, id);
   if (k === 'cita') {
     if (!V.agenda.cargado || !agCita(id)) await A.cargarAgenda();
@@ -16683,6 +16781,7 @@ function vAgenda() {
       <span class="tiny" data-a="ag_mesToggle" style="cursor:pointer;text-decoration:underline">${ag.verMes ? 'Ocultar el mes' : 'Ver el mes entero'}</span>
       ${puedeCitar() ? `<span class="tiny">${[['todas', 'Todas'], ['mias', 'Mías']].map(([k, l]) => `<span data-a="ag_filtro" data-f="${k}" style="cursor:pointer;padding:4px 6px;${ag.filtro === k ? 'color:var(--tinta);font-weight:600;text-decoration:underline' : ''}">${l}</span>`).join('')}</span>` : ''}
     </div>
+    ${asisBarraHTML(false)}
   </div>
   <div class="scroll pad pb-nav sin-marca">
     ${agAvisoHTML()}
@@ -16741,7 +16840,7 @@ function vClientes() {
   const filtros = [['todos', 'Todos'], ['sin_contactar', 'Sin contactar'], ['sin_cita', 'Sin cita'], ['citado', 'Citados'], ['visitado', 'Visitados'], ['aplazado', 'Aplazados'], ['sin_cita_ok', 'Sin cita · resueltos'], ['presupuestado', 'Presup. por revisar o enviar'], ['esperando', 'Esperando respuesta'], ['aceptado', 'Aceptados'], ['rechazado', 'Rechazados']];
   return `<div class="hdr">
     <div class="row" style="justify-content:space-between;align-items:center">
-      <div class="h1">Clientes</div>
+      <div class="row g8" style="align-items:center;min-width:0"><div class="h1">Clientes</div>${V.user && verAsistente() ? `<span class="as-boton solo" data-a="asisAbrir" title="Pregúntale o pídele algo al asistente" aria-label="Asistente">${ASIS_ESTRELLA}</span>` : ''}</div>
       <div class="row g8">
         ${puedeCitar() ? `<button class="pill" data-a="ag_vista" style="padding:8px 12px;background:${ag.vista === 'tablero' ? 'var(--verde)' : 'var(--l1)'};color:${ag.vista === 'tablero' ? '#fff' : 'var(--tinta)'}">${ag.vista === 'tablero' ? 'Lista' : 'Tablero'}</button>` : ''}
         ${esAdmin() || rol() === 'presupuestos' ? `<button class="pill" data-a="tlSincronizar" style="padding:8px 12px;background:var(--l1);color:var(--tinta)" ${V.tlSyncBusy ? 'disabled' : ''} title="Traer de Teamleader lo enviado, aceptado o rechazado">${V.tlSyncBusy ? '…' : '↻'}</button>` : ''}
@@ -16990,7 +17089,7 @@ function vCitaVer() {
   }
 
   return `<div class="hdr-dark">
-    ${volverHTML('<div class="volver" data-a="ag_volver" data-v="agenda">‹ Agenda</div>')}
+    <div class="row" style="justify-content:space-between;align-items:center">${volverHTML('<div class="volver" data-a="ag_volver" data-v="agenda">‹ Agenda</div>')}${asisAquiHTML('cita', x.id, (c.nombre || 'Cliente') + ' · ' + cuando, true)}</div>
     <div class="lbl" style="color:${pendiente ? 'var(--ambar)' : 'rgba(255,255,255,.5)'};margin-top:4px">${esc(cuando)}${pendiente ? '' : ' · ' + esc(AG_ESTADOS[x.estado] || x.estado)}</div>
     <div style="font:600 27px/1.1 var(--cond);margin-top:8px">${esc(c.nombre || 'Cliente')}</div>
     <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${esc(dir || 'Sin dirección')}</div>
@@ -17156,7 +17255,7 @@ function vClienteVer() {
   };
 
   return `<div class="hdr-dark">
-    <div class="row" style="justify-content:space-between;align-items:center">${V.volverA && ['presupuestoVer', 'tareas'].includes(V.volverA.view) ? volverHTML('') : '<div class="volver" data-a="ag_volver" data-v="clientes">‹ Clientes</div>'}${abrirAparteIcono(true)}</div>
+    <div class="row" style="justify-content:space-between;align-items:center">${V.volverA && ['presupuestoVer', 'tareas'].includes(V.volverA.view) ? volverHTML('') : '<div class="volver" data-a="ag_volver" data-v="clientes">‹ Clientes</div>'}<span class="row" style="gap:6px;align-items:center;flex:none">${asisAquiHTML('cliente', c.id, c.nombre, true)}${abrirAparteIcono(true)}</span></div>
     <div style="font:600 27px/1.1 var(--cond)">${esc(c.nombre)}</div>
     <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">${esc([agTipoNombre(c), c.poblacion, c.telefono].filter(Boolean).join(' · '))}</div>
     <div style="margin-top:14px">${caminoHTML(c, true)}</div>
@@ -19708,7 +19807,10 @@ document.addEventListener('click', (e) => {
   if (a === 'tareasDia') return A.tareasDia(d.d);
   if (a === 'tareasMes') return A.tareasMes(d.n);
   if (a === 'tareaRapida') return A.tareaRapida();
-  if (a === 'asisAbrir') return A.asisAbrir();
+  if (a === 'asisAbrir') return A.asisAbrir(d.k, d.id, d.n);
+  if (a === 'asisVoz') return A.asisVoz();
+  if (a === 'asisVozAbrir') return A.asisVozAbrir();
+  if (a === 'asisSinSobre') return A.asisSinSobre();
   if (a === 'asisCerrar') return A.asisCerrar();
   if (a === 'asisNueva') return A.asisNueva();
   if (a === 'asisEjemplo') return A.asisEjemplo(d.i);
