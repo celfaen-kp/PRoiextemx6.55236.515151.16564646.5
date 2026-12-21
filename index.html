@@ -499,6 +499,9 @@ body.con-captcha #captcha{display:block}
 .as-barra .caja .as-masc{width:32px;height:32px;margin-left:-6px}
 .as-vivo{flex:none;position:relative;border-radius:50%;background:var(--masc);width:190px;height:190px;margin:0 auto 14px}
 .as-vivo.p{width:76px;height:76px;margin:0}
+/* La presentación de Sysi al abrir el chat: un bocadillo debajo del muñeco, que está saludando. */
+.as-hola{position:relative;display:inline-block;margin:2px auto 12px;padding:12px 18px;border-radius:18px;background:var(--blanco);box-shadow:var(--sh);font:600 17px/1.35 var(--sans);color:var(--tinta)}
+.as-hola:before{content:'';position:absolute;left:50%;top:-7px;width:14px;height:14px;margin-left:-7px;background:var(--blanco);transform:rotate(45deg);border-radius:3px}
 .as-vivo.b{width:44px;height:44px;margin:0 0 0 -11px;overflow:hidden}
 .as-vivo img,.as-vivo canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .as-vivo.vivo img{display:none}
@@ -707,7 +710,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.5'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.6'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -7721,7 +7724,7 @@ function recordarOrigen() {
   else if (V.view === 'citaVer' && V.citaVerId) o = { view: 'citaVer', id: V.citaVerId, label: 'Cita' };
   else if (V.view === 'presupuestoVer' && V.presuVer && V.presuVer.id) o = { view: 'presupuestoVer', id: V.presuVer.id, label: 'Presupuesto' };
   else if (V.view === 'tareas') o = { view: 'tareas', label: 'Tareas' };
-  else if (V.view === 'asistente') o = { view: 'asistente', label: 'Asistente' };
+  else if (V.view === 'asistente') o = { view: 'asistente', label: ASIS_NOMBRE };
   if (o) V.volverPila.push(o); else V.volverPila = [];
   V.volverA = V.volverPila[V.volverPila.length - 1] || null;
 }
@@ -14725,9 +14728,12 @@ const tareaTipo = (k) => TAREA_TIPOS.find((t) => t[0] === k) || TAREA_TIPOS[0];
  * ========================================================================== */
 const verAsistente = () => ['presupuestos', 'admin'].includes(rol());
 V.asis = { conv: null, hilo: [], pendiente: null, enviando: false, borrador: '', error: '', desde: null, sobre: null, oyendo: false, sinVoz: false };
+// V38.6 (Enzo, 21-12-2026): el asistente se llama Sysi. «Preséntalo, o que se presente, como Sysi al abrir el
+// asistente: "hola, soy Sysi, pídeme lo que necesites".» El nombre, en un solo sitio.
+const ASIS_NOMBRE = 'Sysi';
 // V38.5 (Enzo, 21-12-2026): «en las otras pestañas que no diga Asistente, que esté solo el muñequito».
 const asisBotonHTML = (oscuro, junto) => (V.user && verAsistente() && V.view !== 'asistente' && V.view !== 'agenda' && !(V.view === 'hoy' && esAdmin())   // en la pantalla principal va la barra
-  ? `<span class="as-boton${junto ? ' junto' : ''}" data-a="asisAbrir" title="Pregúntale o pídele algo al asistente" aria-label="Asistente">${asisIcono()}</span>`
+  ? `<span class="as-boton${junto ? ' junto' : ''}" data-a="asisAbrir" title="Pregúntale o pídele algo a ${ASIS_NOMBRE}" aria-label="${ASIS_NOMBRE}, el asistente">${asisIcono()}</span>`
   : '');
 /** La cara del asistente en los botones: la mascota (el logo con ojos y cables), en pequeño. */
 const asisIcono = () => '<span class="as-masc"><img src="mascota-icono.png" alt=""></span>';
@@ -14740,11 +14746,11 @@ const ASIS_SOBRE = { cliente: 'este cliente', presupuesto: 'este presupuesto', c
 const asisVozHay = () => !V.asis.sinVoz && typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 /** El asistente en la pantalla principal: una barra para abrirlo y, donde se puede, el micrófono para hablarle sin más. */
 const asisBarraHTML = (oscuro) => (V.user && verAsistente()
-  ? `<div class="as-barra${oscuro ? ' osc' : ''}"><div class="caja" data-a="asisAbrir"><div class="as-vivo b" id="as-vivo"><img src="mascota-icono.png" alt=""></div><span>Pregunta o pide algo al asistente…</span></div>${asisVozHay() ? `<button class="mic" data-a="asisVozAbrir" title="Hablarle al asistente" aria-label="Hablarle al asistente">${ASIS_MICRO}</button>` : ''}</div>`
+  ? `<div class="as-barra${oscuro ? ' osc' : ''}"><div class="caja" data-a="asisAbrir"><div class="as-vivo b" id="as-vivo"><img src="mascota-icono.png" alt=""></div><span>Pregunta o pide algo a ${ASIS_NOMBRE}…</span></div>${asisVozHay() ? `<button class="mic" data-a="asisVozAbrir" title="Hablarle a ${ASIS_NOMBRE}" aria-label="Hablarle a ${ASIS_NOMBRE}">${ASIS_MICRO}</button>` : ''}</div>`
   : '');
 /** El asistente desde una ficha: se abre sabiendo de qué cliente, presupuesto, cita u obra se le habla. */
 const asisAquiHTML = (k, id, nombre, oscuro) => (V.user && verAsistente() && id
-  ? `<span class="as-boton" data-a="asisAbrir" data-k="${k}" data-id="${esc(id)}" data-n="${esc(nombre || '')}" title="Pregúntale o pídele algo sobre ${ASIS_SOBRE[k] || 'esto'}" aria-label="Asistente">${asisIcono()}</span>`
+  ? `<span class="as-boton" data-a="asisAbrir" data-k="${k}" data-id="${esc(id)}" data-n="${esc(nombre || '')}" title="Pregúntale a ${ASIS_NOMBRE} o pídele algo sobre ${ASIS_SOBRE[k] || 'esto'}" aria-label="${ASIS_NOMBRE}, el asistente">${asisIcono()}</span>`
   : '');
 const ASIS_EJEMPLOS = ['¿Qué tengo pendiente esta semana?', '¿Qué citas hay mañana?', 'Busca el teléfono y la dirección de…', 'Apúntame una tarea para el lunes: …'];
 const ASIS_EJEMPLOS_DE = {
@@ -14793,14 +14799,14 @@ function vAsistente() {
           <div class="volver" data-a="asisCerrar" style="margin:0">‹ Volver</div>
           ${vacio ? '' : '<button class="pill" data-a="asisNueva" style="padding:8px 12px;background:var(--l1);color:var(--tinta)">Conversación nueva</button>'}
         </div>
-        <div class="h1" style="margin-top:10px">Asistente</div>
+        <div class="h1" style="margin-top:10px">${ASIS_NOMBRE}</div>
       </div>
     </div>
   </div>
   <div class="scroll pad as-hilo" id="as-hilo">
     ${vacio ? `<div class="as-vacio">
       ${asisVivoHTML('')}
-      <div style="font:600 17px/1.3 var(--sans);margin-bottom:6px">Pregúntame o pídeme algo</div>
+      <div class="as-hola">¡Hola! Soy ${ASIS_NOMBRE}.<br>Pídeme lo que necesites.</div>
       <div class="tiny" style="line-height:1.45;margin-bottom:14px">Busco clientes y sus datos, miro la agenda, las tareas, los presupuestos y las obras, y te apunto tareas, citas y notas. Antes de guardar nada te enseño lo que voy a hacer.</div>
       ${asisEjemplos().map((e, i) => `<span class="chip" data-a="asisEjemplo" data-i="${i}">${esc(e)}</span>`).join('')}
     </div>` : ''}
@@ -14896,7 +14902,7 @@ A.asisVoz = () => {
   if (s.enviando || !verAsistente() || V.view !== 'asistente') return;
   const Rec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
   if (!Rec) { avisar('Este navegador no deja hablarle desde la app. Usa el micrófono del teclado para dictar.'); return; }
-  if (!navigator.onLine) { avisar('Sin conexión: el asistente necesita internet.'); return; }
+  if (!navigator.onLine) { avisar('Sin conexión: ' + ASIS_NOMBRE + ' necesita internet.'); return; }
   let rec;
   try { rec = new Rec(); } catch (e) { s.sinVoz = true; avisar('Este navegador no deja hablarle desde la app. Usa el micrófono del teclado para dictar.'); render(); return; }
   rec.lang = 'es-ES'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
@@ -14937,7 +14943,7 @@ A.asisEnviar = async (decision, porVoz) => {
   const caja = document.getElementById('as-caja'); if (caja && !decision && typeof caja.value === 'string' && caja.value.trim()) s.borrador = caja.value;
   const texto = decision ? '' : String(s.borrador || '').trim();
   if (decision ? !s.pendiente : !texto) return;
-  if (!navigator.onLine) { avisar('Sin conexión: el asistente necesita internet.'); return; }
+  if (!navigator.onLine) { avisar('Sin conexión: ' + ASIS_NOMBRE + ' necesita internet.'); return; }
   const tarjetas = s.pendiente, antes = s.hilo.length;
   if (tarjetas) {
     const que = tarjetas.map((t) => t.titulo).join(' · ');

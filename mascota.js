@@ -4,13 +4,13 @@
 // «Vamos a producción dentro de la app, en el asistente: que sea el muñequito
 // del logotipo y que esté dentro del chat también.»
 //
-// Es el logo de Sysefen (el aro verde con la S) hecho muñeco en 3D: ojos
+// Es el logo de Sysefen (el aro verde con la S) hecho muñeco en 3D: ojos y cejas
 // encima, dos pies y, por brazos, dos cables de cargador con su pistola de
 // carga en cada mano. Se dibuja con three.js (lo carga la app bajo demanda) en
 // un lienzo de fondo transparente.
 //
 // ACCIONES (pose(estado, t) las define todas; al cambiar de una a otra se mezclan):
-//   reposo       respira, parpadea, los cables cuelgan
+//   reposo       respira, parpadea, los cables cuelgan con su pistola de carga (Tipo 2) en cada mano
 //   saludo       levanta una pistola y saluda
 //   escribiendo  teclea con las dos pistolas en un teclado que aparece delante
 //   pensando     mira arriba, se rasca junto al ojo y le saltan tres puntos encima
@@ -95,6 +95,18 @@
     }
     const ojos = [ojo(-0.225), ojo(0.225)];
 
+    // --- las cejas (Enzo, 21-12-2026: «hazle cejas») --------------------------------------
+    // Un arco oscuro encima de cada ojo. No van dentro del ojo, para que no se aplasten al parpadear;
+    // suben, bajan y se inclinan con cada acción (cyI/cyD y ctI/ctD de la pose).
+    function ceja(x) {
+      const g = new T.Group(), R = 0.2, a = 1.25;
+      const arco = new T.Mesh(new T.TorusGeometry(R, 0.036, 10, 24, a), NEGRO); arco.rotation.z = Math.PI / 2 - a / 2; g.add(arco);
+      [-1, 1].forEach((k) => { const punta = new T.Mesh(new T.SphereGeometry(0.036, 10, 8), NEGRO); punta.position.set(R * Math.sin(k * a / 2), R * Math.cos(a / 2), 0); g.add(punta); });
+      const base = V(x, 1.17 + 0.1, 0.13); g.position.copy(base); cuerpo.add(g);
+      return { g, base };
+    }
+    const cejas = [ceja(-0.225), ceja(0.225)];
+
     // --- los pies --------------------------------------------------------------------
     [-0.34, 0.34].forEach((x) => {
       const pie = new T.Mesh(new T.SphereGeometry(0.26, 32, 20), OSCURO);
@@ -102,14 +114,31 @@
     });
 
     // --- los brazos: cable y pistola de carga -------------------------------------------
+    // La mano es una pistola de carga de coche como las de verdad (Tipo 2): mango claro que se curva hacia
+    // delante, cabezal negro con la parte de arriba plana y sus siete contactos, y la goma negra por donde
+    // entra el cable. (Enzo, 21-12-2026, con una foto de conectores: «y más manos de Sysi que sean así».)
+    // En sus coordenadas: el cable entra por abajo (0, -0.47, 0) y el cabezal mira hacia delante y arriba.
+    const CUERPO = mat(0xf3f5ee, 0.42), CONTACTO = mat(0xb9c2b4, 0.35, { metalness: 0.35 });
+    const cabezal = new T.Shape();
+    { const R = 0.17, a = 0.72; cabezal.absarc(0, 0, R, Math.PI / 2 - a, Math.PI / 2 + a, true); cabezal.closePath(); }   // un círculo con el techo plano
+    const geoCabezal = new T.ExtrudeGeometry(cabezal, { depth: 0.2, curveSegments: 40, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 3 });
+    const geoMango = new T.TubeGeometry(new T.CatmullRomCurve3([V(0, -0.4, 0), V(0, -0.24, 0), V(0, -0.09, 0.025), V(0, 0.0, 0.1), V(0, 0.03, 0.14)], false, 'catmullrom', 0.5), 24, 0.098, 16, false);
+    const MANO = 1.18, LARGO = 0.47 * MANO;   // el tamaño de la mano y lo que mide del cable al centro del cabezal
     function pistola() {
       const g = new T.Group();
-      const cabeza = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.17, 40), OSCURO); cabeza.rotation.x = Math.PI / 2; cabeza.castShadow = true; g.add(cabeza);
-      const frente = new T.Mesh(new T.CylinderGeometry(0.145, 0.145, 0.02, 40), CLARO); frente.rotation.x = Math.PI / 2; frente.position.z = 0.085; g.add(frente);
-      [[-0.05, 0.065], [0.05, 0.065], [-0.08, 0], [0, 0], [0.08, 0], [-0.04, -0.065], [0.04, -0.065]].forEach(([x, y]) => {
-        const pin = new T.Mesh(new T.CylinderGeometry(0.024, 0.024, 0.02, 12), OSCURO); pin.rotation.x = Math.PI / 2; pin.position.set(x, y, 0.097); g.add(pin);
+      const mango = new T.Mesh(geoMango, CUERPO); mango.castShadow = true; g.add(mango);
+      const goma = new T.Mesh(new T.CylinderGeometry(0.105, 0.07, 0.13, 20), OSCURO); goma.position.y = -0.42; goma.castShadow = true; g.add(goma);
+      const agarre = new T.Mesh(new T.SphereGeometry(0.1, 16, 12), OSCURO); agarre.scale.set(0.62, 1.25, 0.5); agarre.position.set(0, -0.2, -0.075); g.add(agarre);
+      const cab = new T.Group(); cab.position.set(0, 0.0, 0.1); cab.rotation.x = -0.7; g.add(cab);   // el cabezal, doblado hacia delante
+      const cuello = new T.Mesh(new T.CylinderGeometry(0.125, 0.105, 0.07, 28), OSCURO); cuello.rotation.x = Math.PI / 2; cuello.position.z = 0.03; cab.add(cuello);
+      const cabeza = new T.Mesh(geoCabezal, OSCURO); cabeza.position.z = 0.06; cabeza.castShadow = true; cab.add(cabeza);
+      const pestillo = new T.Mesh(new T.BoxGeometry(0.075, 0.04, 0.15), NEGRO); pestillo.position.set(0, 0.14, 0.13); cab.add(pestillo);
+      // los siete contactos: dos arriba (más pequeños), tres en medio y dos abajo
+      [[-0.052, 0.066, 0.024], [0.052, 0.066, 0.024], [-0.095, -0.012, 0.031], [0, -0.012, 0.031], [0.095, -0.012, 0.031], [-0.05, -0.092, 0.031], [0.05, -0.092, 0.031]].forEach(([x, y, r]) => {
+        const aro = new T.Mesh(new T.CylinderGeometry(r, r, 0.014, 16), CONTACTO); aro.rotation.x = Math.PI / 2; aro.position.set(x, y, 0.276); cab.add(aro);
+        const hoyo = new T.Mesh(new T.CylinderGeometry(r * 0.55, r * 0.55, 0.016, 12), NEGRO); hoyo.rotation.x = Math.PI / 2; hoyo.position.set(x, y, 0.278); cab.add(hoyo);
       });
-      const mango = new T.Mesh(new T.CylinderGeometry(0.105, 0.09, 0.34, 28), OSCURO); mango.position.y = -0.3; mango.castShadow = true; g.add(mango);
+      g.scale.setScalar(MANO);
       return g;
     }
     // Un brazo: el cable sale del aro, pasa por el codo C y acaba en E apuntando hacia d;
@@ -121,7 +150,7 @@
       const base = new T.Matrix4();
       return (E, d, C, frente) => {
         const y = d.clone().normalize();
-        const curva = new T.CatmullRomCurve3([hombro, salida, C, E.clone().addScaledVector(y, -0.24), E], false, 'catmullrom', 0.5);
+        const curva = new T.CatmullRomCurve3([hombro, salida, C, E.clone().addScaledVector(y, -0.24), E.clone().addScaledVector(y, 0.47 - LARGO)], false, 'catmullrom', 0.5);
         cable.geometry.dispose(); cable.geometry = new T.TubeGeometry(curva, 36, 0.062, 10, false);
         const z = frente.clone().addScaledVector(y, -frente.dot(y));
         if (z.lengthSq() < 1e-4) z.set(0, 1, 0).addScaledVector(y, -y.y);
@@ -173,14 +202,17 @@
       const sube = Math.sin(W * t * 2 / 3);
       const p = {
         y: 0.03 * sube, incl: 0, cab: 0, giro: 0.04 * Math.sin(W * t / 3),
-        EI: V(-1.54, -0.5 + 0.03 * sube, 0.2), dI: V(-0.06, -1, 0), CI: V(-1.43, -0.06, 0.1), fI: V(0, 0, 1),
-        ED: V(1.54, -0.56 - 0.03 * sube, 0.2), dD: V(0.06, -1, 0), CD: V(1.43, -0.18, 0.1), fD: V(0, 0, 1),
+        EI: V(-1.47, -0.5 + 0.03 * sube, 0.2), dI: V(-0.04, -1, 0), CI: V(-1.4, -0.06, 0.1), fI: V(-0.6, 0, 1),
+        ED: V(1.47, -0.56 - 0.03 * sube, 0.2), dD: V(0.04, -1, 0), CD: V(1.4, -0.18, 0.1), fD: V(0.6, 0, 1),
         mx: 0.12 * Math.sin(W * t / 3), my: 0, ojo: 1, teclado: 0, puntos: 0, ondas: 0,
+        // las cejas: cuánto suben (cy) y cuánto se fruncen (ct: positivo = concentrado, negativo = bonachón)
+        cyI: 0.012 * sube, cyD: 0.012 * sube, ctI: -0.06, ctD: -0.06,
       };
       if (est === 'saludo') {
         const v = Math.sin(W * t * 2);
-        p.EI = V(-1.56 + 0.2 * v, 0.6, 0.26); p.dI = V(0.42 * v - 0.08, 1, 0.05); p.CI = V(-1.46, 0.14, 0.14);
+        p.EI = V(-1.34 + 0.17 * v, 0.5, 0.26); p.dI = V(0.42 * v - 0.02, 1, 0.05); p.CI = V(-1.4, 0.1, 0.14); p.fI = V(-0.35, 0, 1);
         p.y = 0.05 * Math.abs(sube); p.incl = 0.05 + 0.02 * v; p.mx = -0.25; p.my = 0.1; p.ojo = 1.06;
+        p.cyI = p.cyD = 0.07 + 0.015 * v; p.ctI = p.ctD = -0.16;
       }
       if (est === 'escribiendo') {
         // las dos pistolas bajan por turnos a las teclas y se pasean por el teclado
@@ -192,20 +224,24 @@
         p.dD = V(-0.55, -0.75, 0.25).normalize(); p.ED = tecla(0.4 + pasea, b, p.dD); p.CD = V(1.22, -0.08, 0.62);
         p.cab = 0.13; p.y = 0.015 * Math.sin(W * t * 4); p.giro = 0;
         p.mx = 0.3 * Math.sin(W * t * 2 / 3); p.my = -0.62; p.teclado = 1;
+        p.cyI = p.cyD = -0.035; p.ctI = p.ctD = 0.26;
       }
       if (est === 'pensando') {
         p.ED = V(1.0, 0.93 + 0.05 * Math.sin(W * t * 3), 0.5); p.dD = V(-0.5, 0.8, -0.1); p.CD = V(1.56, 0.25, 0.3);
         p.incl = 0.07; p.mx = 0.38 + 0.14 * Math.cos(W * t * 2 / 3); p.my = 0.5 + 0.14 * Math.sin(W * t * 2 / 3); p.puntos = 1;
+        p.cyI = -0.03; p.ctI = 0.24; p.cyD = 0.085 + 0.015 * Math.sin(W * t * 2 / 3); p.ctD = -0.14;   // una fruncida y la otra levantada
       }
       if (est === 'curioso') {
         // En ciclos de 6 s: gira el cuerpo a un lado y a otro, se ladea y, una vez por ciclo, da un saltito.
         const lado = Math.sin(W * t / 6), salto = Math.max(0, Math.sin(W * t / 6 * 2 - 1)) ** 6;
         p.giro = 0.42 * lado; p.incl = 0.07 * Math.sin(W * t / 3); p.y = 0.03 * sube + 0.16 * salto;
         p.mx = 0.5 * Math.sin(W * t / 6 + 0.6); p.my = 0.18 * Math.sin(W * t / 3) + 0.3 * salto; p.ojo = 1.05 + 0.1 * salto;
+        p.cyI = 0.03 + 0.05 * Math.max(0, -lado) + 0.07 * salto; p.cyD = 0.03 + 0.05 * Math.max(0, lado) + 0.07 * salto; p.ctI = p.ctD = -0.1;
       }
       if (est === 'escuchando') {
         p.ED = V(1.06, 0.7, 0.25); p.dD = V(-0.22, 1, 0); p.CD = V(1.56, 0.2, 0.2); p.fD = V(1, 0, 0.35);
         p.incl = -0.09 + 0.015 * sube; p.mx = 0.5; p.my = 0.1; p.ojo = 1.12; p.ondas = 1;
+        p.cyI = p.cyD = 0.085; p.ctI = p.ctD = -0.12;
       }
       return p;
     }
@@ -221,6 +257,10 @@
       brazoI(p.EI, p.dI, p.CI, p.fI); brazoD(p.ED, p.dD, p.CD, p.fD);
       const tt = t % 3, parpadeo = tt > 1.9 && tt < 2.04 ? 0.1 : 1;
       ojos.forEach((q) => { q.mirada.rotation.y = p.mx * 0.62; q.mirada.rotation.x = -p.my * 0.62; q.g.scale.set(p.ojo, p.ojo * parpadeo, p.ojo); });
+      // las cejas acompañan al ojo cuando se agranda y bajan un pelo al parpadear
+      const guino = parpadeo < 1 ? -0.02 : 0;
+      cejas[0].g.position.y = cejas[0].base.y + p.cyI + (p.ojo - 1) * 0.21 + guino; cejas[0].g.rotation.z = -p.ctI;
+      cejas[1].g.position.y = cejas[1].base.y + p.cyD + (p.ojo - 1) * 0.21 + guino; cejas[1].g.rotation.z = p.ctD;
       teclado.visible = p.teclado > 0.02; teclado.scale.setScalar(Math.max(0.001, p.teclado));
       puntos.forEach((m, k) => {
         m.visible = p.puntos > 0.02; m.scale.setScalar(Math.max(0.001, p.puntos));

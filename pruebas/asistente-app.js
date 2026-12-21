@@ -29,7 +29,7 @@ limpio();
 
 titulo('quién lo tiene');
 V.view = 'presupuestos';   // en la Agenda (y en la portada de Administración) va la barra, no el botón: se prueba más abajo
-comprueba('Presupuestos lo ve en la cabecera de sus pantallas', verAsistente() && marcaSysefen(false).indexOf('data-a="asisAbrir"') > -1 && /aria-label="Asistente"/.test(marcaSysefen(false)));
+comprueba('Presupuestos lo ve en la cabecera de sus pantallas', verAsistente() && marcaSysefen(false).indexOf('data-a="asisAbrir"') > -1 && /aria-label="Sysi, el asistente"/.test(marcaSysefen(false)));
 comprueba('también en las cabeceras oscuras', marcaSysefen(true).indexOf('class="as-boton"') > -1);
 yoSoy('u1'); comprueba('Administración también', verAsistente() && marcaSysefen(false).indexOf('asisAbrir') > -1);
 yoSoy('u2'); comprueba('un jefe de obra no', !verAsistente() && marcaSysefen(false).indexOf('asisAbrir') < 0);
@@ -42,7 +42,7 @@ titulo('abrir y cerrar');
 V.view = 'clientes'; A.asisAbrir();
 igual('se abre encima de donde se estaba', V.view + '|' + V.asis.desde, 'asistente|clientes');
 var h = vAsistente();
-comprueba('vacío: explica qué hace y propone ejemplos', /Pregúntame o pídeme algo/.test(h) && /Antes de guardar nada te enseño lo que voy a hacer/.test(h) && (h.match(/data-a="asisEjemplo"/g) || []).length === 4);
+comprueba('vacío: explica qué hace y propone ejemplos', /Soy Sysi\./.test(h) && /Pídeme lo que necesites\./.test(h) && /Antes de guardar nada te enseño lo que voy a hacer/.test(h) && (h.match(/data-a="asisEjemplo"/g) || []).length === 4);
 comprueba('con su caja y su botón de enviar', /id="as-caja" data-f="asisTexto"/.test(h) && /data-a="asisEnviar"/.test(h));
 comprueba('dentro del asistente no sale su propio botón', marcaSysefen(false).indexOf('asisAbrir') < 0);
 comprueba('vacío no ofrece «Conversación nueva»', h.indexOf('asisNueva') < 0);
@@ -192,13 +192,13 @@ var todo = Promise.resolve().then(function () {
   return A.asisIr('cliente', C1);
 }).then(function () {
   yoSoy();
-  igual('abre la ficha del cliente', V.view + '|' + V.clienteVerId + '|' + V.volverA.label, 'clienteVer|' + C1 + '|Asistente');
+  igual('abre la ficha del cliente', V.view + '|' + V.clienteVerId + '|' + V.volverA.label, 'clienteVer|' + C1 + '|Sysi');
   A.volverA();
   igual('y «‹ Asistente» vuelve al hilo, que sigue ahí', V.view + '|' + V.asis.hilo.length, 'asistente|2');
   return A.asisIr('cita', X1);
 }).then(function () {
   yoSoy();
-  igual('una cita', V.view + '|' + V.citaVerId + '|' + V.volverA.label, 'citaVer|' + X1 + '|Asistente');
+  igual('una cita', V.view + '|' + V.citaVerId + '|' + V.volverA.label, 'citaVer|' + X1 + '|Sysi');
   A.volverA();
   return A.asisIr('tarea', T1);
 }).then(function () {
@@ -212,7 +212,7 @@ var todo = Promise.resolve().then(function () {
   return A.asisIr('presupuesto', P1);
 }).then(function () {
   yoSoy();
-  igual('un presupuesto', V.view + '|' + (V.volverA && V.volverA.label), 'presupuestoVer|Asistente');
+  igual('un presupuesto', V.view + '|' + (V.volverA && V.volverA.label), 'presupuestoVer|Sysi');
 
   // ----------------------------------------------------------------- V37.9: hablarle y tenerlo en más sitios
   titulo('la ficha de la que se le habla');
@@ -254,7 +254,7 @@ var todo = Promise.resolve().then(function () {
 
   titulo('en la pantalla principal y en más sitios');
   limpio();
-  comprueba('la barra del asistente, para Presupuestos', /class="as-barra"><div class="caja" data-a="asisAbrir">/.test(asisBarraHTML(false)) && /Pregunta o pide algo al asistente…/.test(asisBarraHTML(false)));
+  comprueba('la barra del asistente, para Presupuestos', /class="as-barra"><div class="caja" data-a="asisAbrir">/.test(asisBarraHTML(false)) && /Pregunta o pide algo a Sysi…/.test(asisBarraHTML(false)));
   comprueba('está en la Agenda, que es su pantalla principal', vAgenda().indexOf('class="as-barra"') > -1);
   V.view = 'clientes'; comprueba('y junto al título de Clientes', /<div class="h1">Clientes<\/div><span class="as-boton junto" data-a="asisAbrir"/.test(vClientes())); V.view = 'agenda';
   V.view = 'agenda'; comprueba('donde está la barra no se repite el botón de la cabecera', marcaSysefen(false).indexOf('asisAbrir') < 0); V.view = 'tareas'; comprueba('en las demás pantallas sigue', marcaSysefen(false).indexOf('asisAbrir') > -1);
