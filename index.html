@@ -694,7 +694,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.0'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.1'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1436,12 +1436,13 @@ const puedeCrear = () => ['admin', 'jefe'].includes(rol());
 const esColaborador = () => rol() === 'colaborador';
 const esPresupuestos = () => ['presupuestos', 'colaborador'].includes(rol());
 const esComercial = () => ['presupuestos', 'jefe', 'admin'].includes(rol());
-// Legalizaciones fotovoltaicas: APAGADAS (Enzo, 11-11-2026: «saquemos el apartado
-// de legalizaciones por ahora»). El apartado entero sigue en este archivo (pantallas,
-// PDF, envío a Drive y correo) y sus datos en la base; solo se esconden sus entradas:
-// la pestaña, la tarjeta y los datos fijos de Ajustes y el botón de la obra.
-// Para volver a enseñarlo: poner true aquí. Lo demás, en legalizacion/LEEME.md.
-const LEGALIZACIONES = false;
+// Legalizaciones fotovoltaicas: ENCENDIDAS otra vez (Enzo, 21-12-2026: «la quiero de
+// regreso tal como estaba, con posibilidad de exportar y todo»). Estuvieron apagadas
+// de la V32.0 a la V38.0 (11-11-2026: «saquemos el apartado de legalizaciones por
+// ahora»). Este interruptor esconde, si hiciera falta otra vez, sus entradas: la
+// pestaña, la tarjeta y los datos fijos de Ajustes y el botón de la obra; el apartado
+// y sus datos se quedan. Lo demás, en legalizacion/LEEME.md.
+const LEGALIZACIONES = true;
 const verLegalizaciones = () => LEGALIZACIONES && esComercial();
 // Quién ve costes (sql/etapa59): Administración y presupuestos. El jefe de
 // obra pone albaranes y gastos, pero no ve el coste del personal ni la

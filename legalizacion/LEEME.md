@@ -1,25 +1,27 @@
-# Legalizaciones fotovoltaicas — apartado apagado
+# Legalizaciones fotovoltaicas
 
-**Estado (11-11-2026, V32.0):** el apartado está fuera de la app por decisión de Enzo
-(«saquemos el apartado de legalizaciones por ahora»). No se ha borrado nada: el código,
-la tabla, la función y la plantilla siguen en su sitio; solo se han escondido las entradas.
+**Estado (21-12-2026, V38.1): ENCENDIDO.** Enzo: «la quiero de regreso tal como estaba, con
+posibilidad de exportar y todo». Estuvo apagado de la V32.0 a la V38.0 (11-11-2026: «saquemos
+el apartado de legalizaciones por ahora»); no se borró nada entonces y ha vuelto igual.
 
-## Volver a encenderlo
+## El interruptor
 
 En `index.html`, junto a `esComercial`:
 
 ```js
-const LEGALIZACIONES = false;   // ← poner true
+const LEGALIZACIONES = true;   // false lo esconde otra vez
 ```
 
-Subir la versión (`APP_VERSION` en `index.html` y `CACHE` en `sw.js`) y publicar. Con eso vuelven:
+Con `true` están:
 
-- la pestaña **Legaliz.** en la barra de abajo de presupuestos;
-- la tarjeta **Legalizaciones fotovoltaicas** en Ajustes / Perfil (jefes y Administración);
+- la pestaña **Legaliz.** en la barra de abajo de presupuestos (no la del colaborador);
+- la tarjeta **Legalizaciones fotovoltaicas** en Ajustes / Perfil (presupuestos, jefes y Administración);
 - el bloque **Legalizaciones · datos fijos** en Ajustes (solo Administración);
 - el botón **Legalización fotovoltaica** en la ficha de cada obra.
 
-Al encenderlo hay que devolver al manual (`manual/index.html`) lo que se quitó; está al final de este archivo.
+Para apagarlo otra vez: `false`, subir versión, volver a poner las dos barras delante de las seis
+escenas de legalización en `herramientas/manual/escenas.js`, quitar del manual lo que hay al final
+de este archivo y cambiar `pruebas/legalizaciones.js` (comprueba que está encendido).
 
 ## Qué hace
 
@@ -37,40 +39,39 @@ dos PDF (el certificado oficial rellenado y una hoja con los datos del 034), se 
 | Lectura y guardado | `visitas-db.js`: `listarLegalizaciones`, `guardarLegalizacion`, `borrarLegalizacion`, `enviarLegalizacion` |
 | Plantilla oficial del certificado | `legalizacion/annex-verificacio-caib.pdf` |
 | Tabla `legalizaciones` y datos fijos en `empresa` | `sql/etapa55_legalizaciones.sql` |
-| Subida a Drive y correo | función `supabase/functions/legalizacion-enviar` (sigue desplegada) |
-| Capturas del manual | `manual/img/pres-legalizaciones.png`, `jefe-legalizaciones.png`, `jefe-legalizacion.png`, `jefe-legalizacion-verif.png`, `admin-ajustes-legalizacion.png` |
-| Escenas de esas capturas | `herramientas/manual/escenas.js`: las cinco escenas de legalización, con dos barras delante |
+| Subida a Drive y correo | función `supabase/functions/legalizacion-enviar` |
+| Capturas del manual | `manual/img/pres-legalizaciones.png`, `jefe-legalizaciones.png`, `jefe-legalizacion.png`, `jefe-legalizacion-verif.png`, `jefe-legalizacion-documentos.png`, `admin-ajustes-legalizacion.png` |
+| Escenas de esas capturas | `herramientas/manual/escenas.js`: las seis escenas de legalización |
 
-## Lo que queda por configurar antes de usarlo
+## Lo que queda por configurar
 
-Comprobado en la base el 11-11-2026:
+Comprobado en la base el 21-12-2026 (igual que el 11-11-2026):
 
 - **Datos fijos del instalador: sin poner.** Razón social, nº de instalador autorizado, nombre,
   NIF, dirección, CP y localidad, teléfono y aparato verificador. Salen en cada certificado; se
-  rellenan en Ajustes → «Legalizaciones · datos fijos» (Administración).
+  rellenan en Ajustes → «Legalizaciones · datos fijos» (Administración). Mientras falten, la ficha
+  lo avisa y esas casillas del certificado salen en blanco.
 - **Correo de legalizaciones: puesto.** Conviene comprobar que sigue siendo el bueno.
-- Hay **1 legalización en borrador** y ninguna enviada. Se conserva.
+- Hay **1 legalización en borrador** y ninguna enviada.
 - Los campos del 034 están en `LEGAL_SECCIONES`: para añadir, quitar o renombrar uno basta tocar esa lista.
-- El envío completo (Drive y correo) no se ha vuelto a probar desde que se apagó.
 
-## Texto que se quitó del manual
+## Qué se comprobó al encenderlo (21-12-2026)
 
-Índice: `<a href="#pres-legalizaciones">Legalizaciones</a>`
+- La función `legalizacion-enviar` sigue desplegada (activa) y existen los secretos que usa
+  (`DRIVE_CARPETA_LEGALIZACIONES`, los tres de Google y `RESEND_API_KEY`).
+- Con datos inventados, en un navegador y sin sesión: el certificado oficial se rellena (las 30
+  casillas de texto que escribe la app existen en la plantilla y guardan su valor; los dos Sí/No se
+  marcan) y la hoja de datos sale en PDF.
+- Pantallas en claro y en oscuro (`capturar.py`), y `pruebas/legalizaciones.js`.
+- **No se probó** el envío de verdad (Drive y correo): manda un correo real a quien legaliza.
 
-Tabla de quién ve qué:
-`Legalizaciones fotovoltaicas | Operarios: — | Jefes: Desde la obra | Presupuestos: Pestaña propia | Administración: Sí, y los datos fijos`
+## Lo que hay en el manual (para quitarlo si se apaga otra vez)
 
-Ficha de la obra: botón «Legalización fotovoltaica» junto a «Nuevo parte» y «Editar».
+En `manual/index.html`:
 
-Sección de presupuestos:
-
-> **Legalizaciones fotovoltaicas · Modelo 034 y certificado.** Tu pestaña **Legaliz.** (los jefes la
-> tienen en Perfil y en cada obra). Una legalización por obra: eliges la obra y el cliente (del CRM,
-> de la lista o nuevo), rellenas los datos del Modelo 034 y, si las tienes, las medidas de la
-> verificación. La app genera el **certificado oficial rellenado** y la **hoja de datos del 034**,
-> los dos en PDF, los sube a Drive (08-Legalizaciones / la obra) y se los manda por correo a quien
-> legaliza en la oficina. Se guarda sola mientras escribes; **Enviar** cuando esté completa. Los
-> datos fijos del instalador los pone Administración en Ajustes.
-
-Ajustes de Administración: «Legalizaciones · datos fijos (razón social, nº de instalador, aparato
-verificador y el correo a donde van los PDF)».
+- Índice: `<a href="#pres-legalizaciones">Legalizaciones</a>`.
+- Tabla «Qué ve cada usuario»: la fila **Legalizaciones fotovoltaicas**.
+- Ficha de la obra (jefe): la frase del botón «Legalización fotovoltaica».
+- Presupuestos: el apartado entero `<h3 id="pres-legalizaciones">`, con sus cuatro pantallas.
+- Jefe, pie de la captura de Ajustes: la mención a las legalizaciones.
+- Administración → Ajustes: la línea de la lista y la pantalla «Legalizaciones · datos fijos».

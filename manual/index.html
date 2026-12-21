@@ -125,6 +125,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <a href="#pres-precios">Precios</a>
   <a href="#pres-solar">Estudio solar</a>
   <a href="#pres-teamleader">Teamleader</a>
+  <a href="#pres-legalizaciones">Legalizaciones</a>
   <a href="#pres-obras">Obras, economía y costes</a>
   <a href="#colaborador">Colaborador</a>
   <h4>Administración</h4>
@@ -184,6 +185,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td><b>Asistente</b> (inteligencia artificial)</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Sí</td></tr>
   <tr><td><b>Facturas</b></td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña propia</td><td class="si">Desde Ajustes</td></tr>
   <tr><td><b>Estudio solar</b> sobre la foto aérea</td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña Solar</td><td class="no">—</td></tr>
+  <tr><td><b>Legalizaciones</b> fotovoltaicas</td><td class="no">—</td><td class="si">Desde la obra y Perfil</td><td class="si">Pestaña propia</td><td class="si">Sí, y los datos fijos</td></tr>
   <tr><td><b>Precios</b> de la base de datos</td><td class="no">—</td><td class="no">—</td><td class="si">Desde Perfil</td><td class="si">Desde Ajustes</td></tr>
   <tr><td><b>Lista de compra</b> de la obra</td><td class="no">—</td><td class="si">Ver</td><td class="si">Sí</td><td class="si">Sí, y a quién llega</td></tr>
   <tr><td><b>Perfil / Ajustes</b></td><td class="si">Perfil</td><td class="si">Ajustes</td><td class="si">Perfil + Teamleader</td><td class="si">Ajustes de la empresa</td></tr>
@@ -316,7 +318,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <div class="txt">
     <h4>La ficha de la obra</h4>
     <ul>
-      <li>Arriba, el código, las categorías, el estado, el cliente y la dirección. <b>Cómo llegar</b> abre el mapa. <span class="btn verde">Nuevo parte</span>, <span class="btn gris">Apuntar horas</span> y <span class="btn gris">Editar</span>.</li>
+      <li>Arriba, el código, las categorías, el estado, el cliente y la dirección. <b>Cómo llegar</b> abre el mapa. <span class="btn verde">Nuevo parte</span>, <span class="btn gris">Apuntar horas</span> y <span class="btn gris">Editar</span>. Debajo, <span class="btn gris">Legalización fotovoltaica</span> empieza la <a href="#pres-legalizaciones">legalización</a> de esa obra.</li>
       <li><b>Comentarios de la obra</b>: lo que haya que saber (accesos, llaves, acuerdos con el cliente, pendientes). Se escriben y se guardan ahí mismo.</li>
       <li><b>Horas por empleado</b>: hoy, semana, mes o total. <span class="btn">Imprimir PDF</span> y <span class="btn gris">Exportar CSV</span> del reparto.</li>
       <li><b>Proyecto</b>: las fases de la obra con su porcentaje (ver más abajo).</li>
@@ -446,7 +448,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 </div>
 <div class="nota">Las horas se imputan en tramos de 15 minutos y solo hasta lo que se fichó. Si alguien echó horas sin fichar, primero corrige el fichaje (Administración) y después imputa.</div>
 <div class="dos">
-  <figure><img src="img/jefe-ajustes.png" alt="Ajustes del jefe"><figcaption><b>Ajustes.</b> PIN, <a href="#aspecto">aspecto claro u oscuro</a>, ubicación al fichar, aviso de la tarde e instalar.</figcaption></figure>
+  <figure><img src="img/jefe-ajustes.png" alt="Ajustes del jefe"><figcaption><b>Ajustes.</b> PIN, <a href="#aspecto">aspecto claro u oscuro</a>, ubicación al fichar, aviso de la tarde, <a href="#pres-legalizaciones">legalizaciones fotovoltaicas</a> e instalar.</figcaption></figure>
 </div>
 
 <!-- ============================================================ PRESUPUESTOS -->
@@ -1094,6 +1096,47 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   </div>
 </div>
 
+<h3 id="pres-legalizaciones">Legalizaciones fotovoltaicas · Modelo 034 y certificado</h3>
+<p>Al acabar una instalación fotovoltaica hay que legalizarla. Aquí se recogen, por obra, los datos del <b>Modelo 034</b> y, si se tienen, las medidas del <b>certificado de verificación</b>, y la app saca los dos documentos en PDF. Presupuestos tiene la pestaña <b>Legaliz.</b>; los jefes de obra y Administración entran por <b>Perfil / Ajustes → Legalizaciones fotovoltaicas</b> o desde la ficha de la obra. Los colaboradores y los operarios no la ven.</p>
+<div class="pantalla">
+  <img src="img/pres-legalizaciones.png" alt="Lista de legalizaciones">
+  <div class="txt">
+    <h4>La lista</h4>
+    <p>Una legalización por obra, las últimas tocadas arriba: en ámbar las que están en <b>borrador</b>, en verde las <b>enviadas</b>, con su fecha. <span class="btn">+ Nueva</span> pregunta de qué obra es (solo salen las obras abiertas; si son muchas, hay buscador). Desde la ficha de la obra, el botón <span class="btn gris">Legalización fotovoltaica</span> hace lo mismo sin preguntar.</p>
+    <p>Nace con lo que la obra ya sabe (cliente y dirección) y con lo más habitual marcado: 230 V, uso doméstico, en cubierta, con excedentes y compensación. Todo se puede cambiar.</p>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/jefe-legalizacion.png" alt="Ficha de una legalización">
+  <div class="txt">
+    <h4>Rellenar los datos</h4>
+    <div class="paso"><b class="n">1</b><div>Seis secciones que se abren al tocarlas, cada una con cuántos datos lleva puestos: <b>Cliente (titular)</b>, <b>Instalación de producción</b> (dirección, referencia catastral, CUPS, CAU, modalidad de autoconsumo, potencia…), <b>Instalación receptora</b>, <b>Instalación fotovoltaica</b> (inversores, paneles, cableado), <b>Previsión anual de energía</b> y <b>Verificación en obra</b>.</div></div>
+    <div class="paso"><b class="n">2</b><div>En el cliente, <span class="btn gris">Elegir de la lista o del CRM</span> trae sus datos de los clientes de la app o de Teamleader; también se puede escribir a mano.</div></div>
+    <div class="paso"><b class="n">3</b><div><b>Se guarda sola</b> un segundo después de dejar de escribir: se puede rellenar a ratos y entre varios. Hace falta conexión.</div></div>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/jefe-legalizacion-verif.png" alt="Verificación en obra">
+  <div class="txt">
+    <h4>Las medidas de la verificación</h4>
+    <p>En <b>Verificación en obra</b>, marca <b>Tengo las medidas del analizador</b> y salen sus casillas: ausencia de retorno de tensión, tiempo de rearme, tensiones, ΔV, cos φ, THD por fase, los <b>armónicos</b> del orden 2 al 25 por fase (con el máximo de cada uno al lado), flicker y desequilibrio.</p>
+    <p>Si no las tienes, no marques nada: el certificado sale con los datos generales y las medidas en blanco, para rellenarlas en la oficina.</p>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/jefe-legalizacion-documentos.png" alt="Los documentos y el envío">
+  <div class="txt">
+    <h4>Los documentos: verlos, descargarlos y enviarlos</h4>
+    <ul>
+      <li><span class="btn gris">Ver certificado</span>: el <b>certificado oficial</b> («Annex de proves de verificació») con sus casillas rellenadas. En el ordenador se descarga el PDF; en el móvil se abre para verlo y compartirlo.</li>
+      <li><span class="btn gris">Ver hoja de datos</span>: una hoja en PDF con todo lo recogido para el Modelo 034, ordenado por secciones, con los datos del instalador.</li>
+      <li><span class="btn verde">Enviar a Drive y a legalizaciones</span>: genera los dos PDF, los sube a Drive (<b>08-Legalizaciones</b> / la obra) y los manda por correo a quien legaliza en la oficina, con copia a ti si tienes correo de avisos. Pide como mínimo el nombre y el DNI del titular, la dirección, el CUPS y la potencia; si falta alguno, dice cuál.</li>
+    </ul>
+    <p>Una legalización <b>enviada</b> queda en verde y ya no se edita ni se borra; se puede <b>volver a enviar</b>. Un borrador se puede borrar, abajo del todo.</p>
+    <div class="nota">El certificado lleva los <b>datos fijos del instalador</b> (razón social, nº de instalador autorizado, aparato verificador…). Los pone Administración una vez, en Ajustes. Mientras falten, la ficha lo avisa arriba y esas casillas salen en blanco.</div>
+  </div>
+</div>
+
 <h3 id="pres-obras">Obras, economía y costes</h3>
 <div class="pantalla">
   <img src="img/pres-obras.png" alt="Obras para presupuestos">
@@ -1221,9 +1264,17 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>Asistente</b>: el mismo que tiene presupuestos, con su barra en tu portada (ver <a href="#pres-asistente">asistente</a>). Poner citas solo puede Presupuestos, también con el asistente.</li>
       <li><b>Facturas</b>: la misma pantalla que tiene presupuestos en su pestaña (ver <a href="#pres-facturas">facturas</a>), con el paquete para la gestoría.</li>
       <li><b>Precios</b>: los de la base de datos (ver <a href="#pres-precios">precios</a>).</li>
+      <li><b>Legalizaciones fotovoltaicas</b>: la lista (ver <a href="#pres-legalizaciones">legalizaciones</a>) y, debajo, <b>Legalizaciones · datos fijos</b>.</li>
       <li><b>Fallos</b>: lo que ha fallado en los móviles, y cada aviso rojo que le ha salido a alguien, para revisarlo.</li>
       <li><b>Empleados</b>, <b>Descargar copia</b> del registro de jornada e <b>Importar CSV</b> con el histórico de fichajes anterior a la app.</li>
     </ul>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/admin-ajustes-legalizacion.png" alt="Ajustes: datos fijos de las legalizaciones">
+  <div class="txt">
+    <h4>Legalizaciones · datos fijos</h4>
+    <p>Lo que sale igual en todos los certificados: <b>razón social</b> de la empresa instaladora, <b>nº de instalador autorizado</b>, nombre y DNI del instalador, dirección, CP y localidad, teléfono y el <b>aparato verificador</b> (marca, modelo y número de serie). Y el <b>correo de legalizaciones</b>: a donde llegan los dos PDF de cada envío. Se rellena una vez y <span class="btn">Guardar</span>.</p>
   </div>
 </div>
 <div class="pantalla">
@@ -1258,7 +1309,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 38.0 (18-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 38.1 (21-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>
