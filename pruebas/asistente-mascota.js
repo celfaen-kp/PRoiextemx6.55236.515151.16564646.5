@@ -9,14 +9,17 @@ var yoSoy = function (u) { V.user = { id: u || 'u0' }; empIdPorNombre = { Fabriz
 var limpio = function () { yoSoy(); V.sheet = null; V.view = 'asistente'; V.asis = { conv: null, hilo: [], pendiente: null, enviando: false, borrador: '', error: '', desde: null, sobre: null, oyendo: false, sinVoz: false }; };
 var veces = function (t, trozo) { return t.split(trozo).length - 1; };
 var C1 = '11111111-1111-4111-8111-111111111111';
+V.agenda.cargado = true; V.agenda.clientes = []; V.agenda.citas = []; V.tareas.cargado = true; V.tareas.filas = [];
 
 titulo('la cara del asistente en los botones es la mascota');
 limpio(); V.view = 'presupuestos';
 var b = asisBotonHTML(false);
-comprueba('el botón de las cabeceras lleva la mascota y ya no la estrella', b.indexOf('mascota-icono.png') > -1 && b.indexOf('<svg') === -1 && /Asistente<\/span>$/.test(b));
+comprueba('el botón de las cabeceras lleva la mascota y ya no la estrella', b.indexOf('mascota-icono.png') > -1 && b.indexOf('<svg') === -1);
+comprueba('y es solo el muñequito, sin la palabra «Asistente» a la vista (V38.5)', />Asistente</.test(b) === false && /aria-label="Asistente"><span class="as-masc"><img src="mascota-icono.png" alt=""><\/span><\/span>$/.test(b));
 comprueba('el de las fichas también', asisAquiHTML('cliente', C1, 'Marina Coll', false).indexOf('<span class="as-masc"><img src="mascota-icono.png"') > -1);
 V.view = 'agenda';
-comprueba('y la barra de la pantalla principal', asisBarraHTML(false).indexOf('<span class="as-masc"><img src="mascota-icono.png"') > -1);
+comprueba('en la barra de la pantalla principal va el hueco del muñeco que se mueve, con su imagen fija de entrada (V38.5)', asisBarraHTML(false).indexOf('<div class="as-vivo b" id="as-vivo"><img src="mascota-icono.png" alt=""></div><span>Pregunta o pide algo') > -1);
+comprueba('ahí curiosea, no hace las acciones del chat', asisMascotaEnBarra() === 'curioso' && veces(vAgenda(), 'id="as-vivo"') === 1);
 yoSoy('u3');
 comprueba('quien no tiene asistente sigue sin ver nada', asisBotonHTML(false) === '' && asisBarraHTML(false) === '');
 

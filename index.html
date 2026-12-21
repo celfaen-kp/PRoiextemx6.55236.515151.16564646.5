@@ -452,8 +452,8 @@ body.con-captcha #captcha{display:block}
 .ag-prox .ag-accion{flex:1;flex-direction:row;justify-content:center;gap:8px;padding:12px;border-radius:14px;background:rgba(var(--tinta-rgb),.06);color:var(--tinta);font:600 14px/1 var(--sans)}
 .ag-prox .ag-accion i{width:auto;height:auto;background:none;color:var(--tinta)}
 /* Tareas de la oficina (V37.6) */
-.as-boton{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--sans);padding:6px 10px;border-radius:99px;background:var(--verde-cl2);color:var(--tinta);cursor:pointer;white-space:nowrap}
-.as-boton.osc{background:rgba(255,255,255,.14);color:#fff}
+.as-boton{margin-left:auto;flex:none;display:inline-flex;width:34px;height:34px;border-radius:50%;cursor:pointer}
+.as-boton.junto{margin-left:0;width:30px;height:30px}
 .as-hilo{display:flex;flex-direction:column;gap:10px;padding-bottom:18px}
 .as-msg{max-width:88%;padding:11px 14px;border-radius:18px;font:400 15px/1.45 var(--sans);overflow-wrap:anywhere}
 .as-msg.yo{align-self:flex-end;background:var(--tinta-f);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
@@ -495,10 +495,11 @@ body.con-captcha #captcha{display:block}
 .as-masc{flex:none;display:inline-block;border-radius:50%;background:var(--masc);overflow:hidden;line-height:0;vertical-align:middle}
 .as-masc img,.as-vivo img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .as-masc img{width:100%;height:100%;display:block}
-.as-boton .as-masc{width:20px;height:20px;margin:-3px 0 -3px -5px}
+.as-boton .as-masc{width:100%;height:100%}
 .as-barra .caja .as-masc{width:32px;height:32px;margin-left:-6px}
 .as-vivo{flex:none;position:relative;border-radius:50%;background:var(--masc);width:190px;height:190px;margin:0 auto 14px}
 .as-vivo.p{width:76px;height:76px;margin:0}
+.as-vivo.b{width:44px;height:44px;margin:0 0 0 -11px;overflow:hidden}
 .as-vivo img,.as-vivo canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .as-vivo.vivo img{display:none}
 .as-fila{align-self:flex-start;display:flex;gap:7px;align-items:flex-end;max-width:94%;min-width:0}
@@ -706,7 +707,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.4'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.5'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1539,12 +1540,13 @@ function avatarHTML(userId, estilo, attrs, clases) {
 const abrirAparteIcono = (oscuro) => (window.innerWidth >= 600 || !enAppInstalada()
   ? `<span data-a="abrirAparte" title="Abrir esta pantalla en otra pestaña" style="display:inline-flex;align-items:center;margin-left:4px;padding:2px 4px;cursor:pointer;color:${oscuro ? 'rgba(255,255,255,.5)' : 'var(--t3)'}"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V10"/><path d="M9.5 2H14v4.5"/><path d="M14 2 7.5 8.5"/></svg></span>`
   : '');
-// V38.4 (Enzo, 21-12-2026): «La foto de perfil debe tener la opción de ir al perfil; debe aparecer en cada página
-// principal de cada pestaña (en Presupuestos, pero no entrando a un presupuesto), y así eliminamos abajo la pestaña
-// de Perfil, que ya tenemos muchas.» La foto va aquí, a la derecha de la marca: esta marca solo la llevan las
-// pantallas principales. Al tocarla se abre el menú del usuario, con «Ir a mi perfil».
-const yoFotoHTML = (oscuro, sola) => (V.user
-  ? avatarHTML(V.user.id, `width:30px;height:30px;font-size:12px;cursor:pointer;${sola ? 'margin-left:auto;' : ''}${oscuro ? 'background:rgba(255,255,255,.16);color:#fff' : 'background:rgba(var(--tinta-rgb),.08);color:var(--tinta)'}`, 'data-a="menuUsuario" title="Tu perfil" aria-label="Tu perfil"')
+// La foto del usuario, para ir a su perfil. V38.4 (Enzo, 21-12-2026): «La foto de perfil debe tener la opción de ir
+// al perfil […] y así eliminamos abajo la pestaña de Perfil, que ya tenemos muchas.» V38.5, el mismo día: «La foto de
+// perfil y perfil déjala solo en la primera pestaña que tenemos en todos los perfiles: Agenda en presupuestos y la
+// que sea de los otros.» Así que solo sale en la primera pestaña de cada uno, y ya nadie tiene Perfil en la barra.
+const primeraPestana = () => (esPresupuestos() ? 'agenda' : 'hoy');
+const yoFotoHTML = (oscuro, sola) => (V.user && V.view === primeraPestana()
+  ? avatarHTML(V.user.id, `width:32px;height:32px;font-size:13px;cursor:pointer;${sola ? 'margin-left:auto;' : ''}${oscuro ? 'background:rgba(255,255,255,.16);color:#fff' : 'background:rgba(var(--tinta-rgb),.08);color:var(--tinta)'}`, 'data-a="menuUsuario" title="Tu perfil" aria-label="Tu perfil"')
   : '');
 const marcaSysefen = (oscuro) => { const asis = asisBotonHTML(oscuro); return `<div class="row g8" style="margin-bottom:9px">
     <img src="icon-512.png?v=2" alt="" style="width:16px;height:16px;border-radius:5px;flex:none">
@@ -5010,6 +5012,7 @@ function render() {
   document.documentElement.style.background = V.user ? '' : v === 'login' ? '#0d1a12' : '#14170f';
   const sc = app.querySelector('.scroll,.hoja'); if (sc && scrollMemo[V.view] != null) sc.scrollTop = scrollMemo[V.view];
   if (v === 'asistente') asisTrasPintar();
+  else if (v === 'agenda' || v === 'hoy') asisMascotaPon();   // la barra del asistente de la pantalla principal: ahí el muñeco también se mueve
   const tbw = app.querySelector('.tb-wrap'); if (tbw && tbMemo[V.view]) { tbw.scrollLeft = tbMemo[V.view][0]; tbw.scrollTop = tbMemo[V.view][1]; }
   if (V.agenda && V.agenda.verUltimo && v === 'clientes') {
     V.agenda.verUltimo = false;
@@ -14722,8 +14725,9 @@ const tareaTipo = (k) => TAREA_TIPOS.find((t) => t[0] === k) || TAREA_TIPOS[0];
  * ========================================================================== */
 const verAsistente = () => ['presupuestos', 'admin'].includes(rol());
 V.asis = { conv: null, hilo: [], pendiente: null, enviando: false, borrador: '', error: '', desde: null, sobre: null, oyendo: false, sinVoz: false };
-const asisBotonHTML = (oscuro) => (V.user && verAsistente() && V.view !== 'asistente' && V.view !== 'agenda' && !(V.view === 'hoy' && esAdmin())   // en la pantalla principal va la barra
-  ? `<span class="as-boton${oscuro ? ' osc' : ''}" data-a="asisAbrir" title="Pregúntale o pídele algo al asistente">${asisIcono()}Asistente</span>`
+// V38.5 (Enzo, 21-12-2026): «en las otras pestañas que no diga Asistente, que esté solo el muñequito».
+const asisBotonHTML = (oscuro, junto) => (V.user && verAsistente() && V.view !== 'asistente' && V.view !== 'agenda' && !(V.view === 'hoy' && esAdmin())   // en la pantalla principal va la barra
+  ? `<span class="as-boton${junto ? ' junto' : ''}" data-a="asisAbrir" title="Pregúntale o pídele algo al asistente" aria-label="Asistente">${asisIcono()}</span>`
   : '');
 /** La cara del asistente en los botones: la mascota (el logo con ojos y cables), en pequeño. */
 const asisIcono = () => '<span class="as-masc"><img src="mascota-icono.png" alt=""></span>';
@@ -14736,11 +14740,11 @@ const ASIS_SOBRE = { cliente: 'este cliente', presupuesto: 'este presupuesto', c
 const asisVozHay = () => !V.asis.sinVoz && typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 /** El asistente en la pantalla principal: una barra para abrirlo y, donde se puede, el micrófono para hablarle sin más. */
 const asisBarraHTML = (oscuro) => (V.user && verAsistente()
-  ? `<div class="as-barra${oscuro ? ' osc' : ''}"><div class="caja" data-a="asisAbrir">${asisIcono()}<span>Pregunta o pide algo al asistente…</span></div>${asisVozHay() ? `<button class="mic" data-a="asisVozAbrir" title="Hablarle al asistente" aria-label="Hablarle al asistente">${ASIS_MICRO}</button>` : ''}</div>`
+  ? `<div class="as-barra${oscuro ? ' osc' : ''}"><div class="caja" data-a="asisAbrir"><div class="as-vivo b" id="as-vivo"><img src="mascota-icono.png" alt=""></div><span>Pregunta o pide algo al asistente…</span></div>${asisVozHay() ? `<button class="mic" data-a="asisVozAbrir" title="Hablarle al asistente" aria-label="Hablarle al asistente">${ASIS_MICRO}</button>` : ''}</div>`
   : '');
 /** El asistente desde una ficha: se abre sabiendo de qué cliente, presupuesto, cita u obra se le habla. */
 const asisAquiHTML = (k, id, nombre, oscuro) => (V.user && verAsistente() && id
-  ? `<span class="as-boton${oscuro ? ' osc' : ''}" data-a="asisAbrir" data-k="${k}" data-id="${esc(id)}" data-n="${esc(nombre || '')}" title="Pregúntale o pídele algo sobre ${ASIS_SOBRE[k] || 'esto'}">${asisIcono()}Asistente</span>`
+  ? `<span class="as-boton" data-a="asisAbrir" data-k="${k}" data-id="${esc(id)}" data-n="${esc(nombre || '')}" title="Pregúntale o pídele algo sobre ${ASIS_SOBRE[k] || 'esto'}" aria-label="Asistente">${asisIcono()}</span>`
   : '');
 const ASIS_EJEMPLOS = ['¿Qué tengo pendiente esta semana?', '¿Qué citas hay mañana?', 'Busca el teléfono y la dirección de…', 'Apúntame una tarea para el lunes: …'];
 const ASIS_EJEMPLOS_DE = {
@@ -14832,6 +14836,7 @@ function asisMascotaEstado() {
   const s = V.asis, ahora = Date.now();
   return s.oyendo ? 'escuchando' : s.enviando ? 'pensando' : ahora - (s.tecleo || 0) < 1300 ? 'escribiendo' : ahora - (s.abierto || 0) < 2800 ? 'saludo' : 'reposo';
 }
+const asisMascotaEnBarra = () => 'curioso';
 let asisMasc = null, asisMascCarga = null;
 function asisMascotaCargar() {
   if (asisMascCarga) return asisMascCarga;
@@ -14852,9 +14857,14 @@ function asisMascotaPon() {
   if (!hueco || !hueco.appendChild || typeof window === 'undefined' || typeof requestAnimationFrame !== 'function' || window.__mascotaQuieta) return;
   asisMascotaCargar().then((m) => {
     const h = document.getElementById('as-vivo');
-    if (!h || V.view !== 'asistente') return m.para();
+    if (!h) return m.para();
     if (m.canvas.parentNode !== h) h.appendChild(m.canvas);
-    m.medida(h.clientWidth || 150); h.classList.add('vivo'); m.anda(asisMascotaEstado);
+    // En el chat, de cuerpo entero y con todas sus acciones; en la barra de la pantalla principal (V38.5, Enzo:
+    // «donde dice pregunta algo al asistente quiero que el asistente esté moviéndose»), de cerca, curioseando
+    // y a menos fotogramas, que ahí está siempre a la vista.
+    const enBarra = V.view !== 'asistente';
+    m.encuadre(enBarra ? 6.1 : 8.6, enBarra ? 0.17 : 0.02); m.giro = enBarra ? -0.18 : -0.3; m.cadaMs = enBarra ? 40 : 0;
+    m.medida(h.clientWidth || (enBarra ? 44 : 150)); h.classList.add('vivo'); m.anda(enBarra ? asisMascotaEnBarra : asisMascotaEstado);
   }).catch(() => { /* se queda la imagen fija */ });
 }
 function asisCrecer(caja) { if (!caja || !caja.style) return; caja.style.height = 'auto'; caja.style.height = Math.min(140, Math.max(46, caja.scrollHeight || 0)) + 'px'; }
@@ -16974,9 +16984,8 @@ function vClientes() {
   const cuenta = (k) => ag.clientes.filter((c) => k === 'sin_contactar' ? (agEstadoCliente(c).k === 'sin_cita' && c.contacto_estado !== 'contactado') : agEstadoCliente(c).k === k).length;
   const filtros = [['todos', 'Todos'], ['sin_contactar', 'Sin contactar'], ['sin_cita', 'Sin cita'], ['citado', 'Citados'], ['visitado', 'Visitados'], ['aplazado', 'Aplazados'], ['sin_cita_ok', 'Sin cita · resueltos'], ['presupuestado', 'Presup. por revisar o enviar'], ['esperando', 'Esperando respuesta'], ['aceptado', 'Aceptados'], ['rechazado', 'Rechazados']];
   return `<div class="hdr">
-    ${marcaSysefen(false)}
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <div class="h1">Clientes</div>
+    <div class="row" style="justify-content:space-between;align-items:center;gap:6px">
+      <div class="row" style="align-items:center;gap:6px;min-width:0"><div class="h1">Clientes</div>${asisBotonHTML(false, true)}</div>
       <div class="row g8">
         ${puedeCitar() ? `<button class="pill" data-a="ag_vista" style="padding:8px 12px;background:${ag.vista === 'tablero' ? 'var(--verde)' : 'var(--l1)'};color:${ag.vista === 'tablero' ? '#fff' : 'var(--tinta)'}">${ag.vista === 'tablero' ? 'Lista' : 'Tablero'}</button>` : ''}
         ${esAdmin() || rol() === 'presupuestos' ? `<button class="pill" data-a="tlSincronizar" style="padding:8px 12px;background:var(--l1);color:var(--tinta)" ${V.tlSyncBusy ? 'disabled' : ''} title="Traer de Teamleader lo enviado, aceptado o rechazado">${V.tlSyncBusy ? '…' : '↻'}</button>` : ''}
@@ -18495,15 +18504,14 @@ function nav(v) {
     : esPresupuestos()
     ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : [])]
     : esAdmin()
-    ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Citas', '6px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['ajustes', 'Ajustes', '99px']]
+    ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Citas', '6px'], ['tareas', 'Tareas', '6px 6px 6px 99px']]
     : puedeCrear()
-    ? [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['ajustes', 'Ajustes', '99px']]
-    : [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['horas', 'Horas', '2px'], ['ajustes', 'Perfil', '99px']];
+    ? [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px']]
+    : [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['horas', 'Horas', '2px']];
+  // El Perfil (Ajustes en Administración y jefes) ya no es pestaña para nadie: se abre desde la foto de la primera pestaña (V38.5).
   const act = (id) => v === id
     || (id === 'obras' && v === 'obra')
     || (id === 'horas' && ['imputar', 'revisarImp', 'resumenImp'].includes(v))
-    || (id === 'ajustes' && !esPresupuestos() && ['errores', 'legalizaciones', 'legalizacion'].includes(v))
-    || (id === 'ajustes' && ['costesPersonal', 'fasesPlantillas', 'precios'].includes(v))
     || (id === 'obras' && ['alta', 'planificacion'].includes(v))
     || (id === 'legalizaciones' && v === 'legalizacion')
     || (id === 'empleados' && (v === 'empleado' || v === 'planilla'))

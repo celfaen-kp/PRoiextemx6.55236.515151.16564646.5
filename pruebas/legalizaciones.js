@@ -39,7 +39,7 @@ comprueba('las dos pantallas llevan la barra de navegación', VISTAS_CON_NAV.ind
 yoSoy('u5');
 comprueba('colaborador: sin pestaña y sin tarjeta', nav('agenda').indexOf('legalizaciones') < 0 && vAjustes().indexOf('abrirLegalizaciones') < 0);
 yoSoy('u3');
-comprueba('jefe: dentro de Legalizaciones sigue marcado su Perfil', nav('legalizaciones').indexOf('class="on" data-a="ir" data-v="ajustes"') > -1);
+comprueba('jefe: Legalizaciones tiene su «‹ Perfil» para volver (ya no hay pestaña de Perfil, V38.5)', nav('legalizaciones').indexOf('data-v="ajustes"') === -1 && /class="volver" data-a="ir" data-v="ajustes">‹ Perfil</.test(vLegalizaciones()));
 comprueba('jefe: tarjeta en su perfil, sin los datos fijos', vAjustes().indexOf('abrirLegalizaciones') > -1 && vAjustes().indexOf('legGuardarEmpresa') < 0);
 V.obraId = 'o1'; V.view = 'obra';
 comprueba('jefe: botón «Legalización fotovoltaica» en la ficha de la obra', /data-a="legNueva" data-id="o1"/.test(vObra()) && vObra().indexOf('Legalización fotovoltaica') > -1);
@@ -96,7 +96,7 @@ Promise.resolve().then(function () { return new Promise(function (ok) { setTimeo
 
   titulo('la barra no se pierde (lección de la V37.8)');
   V.view = 'legalizaciones';
-  comprueba('desde la lista se puede ir a cualquier otra pestaña', ['agenda', 'clientes', 'presupuestos', 'tareas', 'obras'].every(function (v) { return nav('legalizaciones').indexOf('data-v="' + v + '"') > -1; }) && vLegalizaciones().indexOf('data-a="menuUsuario"') > -1);   // y al perfil, por la foto (V38.4)
+  comprueba('desde la lista se puede ir a cualquier otra pestaña', ['agenda', 'clientes', 'presupuestos', 'tareas', 'obras'].every(function (v) { return nav('legalizaciones').indexOf('data-v="' + v + '"') > -1; }));   // (al perfil, por la foto de la Agenda: V38.5)
   V.user = null; V.view = 'login'; V.sheet = null; V.legVer = null; V.legErr = null;
   resultado();
 }).catch(function (e) { print('ERROR: ' + e + '\n' + (e.stack || '')); });

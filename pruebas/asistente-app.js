@@ -29,8 +29,8 @@ limpio();
 
 titulo('quién lo tiene');
 V.view = 'presupuestos';   // en la Agenda (y en la portada de Administración) va la barra, no el botón: se prueba más abajo
-comprueba('Presupuestos lo ve en la cabecera de sus pantallas', verAsistente() && marcaSysefen(false).indexOf('data-a="asisAbrir"') > -1 && /Asistente<\/span>/.test(marcaSysefen(false)));
-comprueba('también en las cabeceras oscuras', marcaSysefen(true).indexOf('as-boton osc') > -1);
+comprueba('Presupuestos lo ve en la cabecera de sus pantallas', verAsistente() && marcaSysefen(false).indexOf('data-a="asisAbrir"') > -1 && /aria-label="Asistente"/.test(marcaSysefen(false)));
+comprueba('también en las cabeceras oscuras', marcaSysefen(true).indexOf('class="as-boton"') > -1);
 yoSoy('u1'); comprueba('Administración también', verAsistente() && marcaSysefen(false).indexOf('asisAbrir') > -1);
 yoSoy('u2'); comprueba('un jefe de obra no', !verAsistente() && marcaSysefen(false).indexOf('asisAbrir') < 0);
 yoSoy('u3'); comprueba('un operario no', !verAsistente() && marcaSysefen(false).indexOf('asisAbrir') < 0);
@@ -256,7 +256,7 @@ var todo = Promise.resolve().then(function () {
   limpio();
   comprueba('la barra del asistente, para Presupuestos', /class="as-barra"><div class="caja" data-a="asisAbrir">/.test(asisBarraHTML(false)) && /Pregunta o pide algo al asistente…/.test(asisBarraHTML(false)));
   comprueba('está en la Agenda, que es su pantalla principal', vAgenda().indexOf('class="as-barra"') > -1);
-  V.view = 'clientes'; comprueba('y en la cabecera de Clientes, como en las demás (V38.4)', /class="as-boton" data-a="asisAbrir"/.test(vClientes()) && vClientes().indexOf('as-boton solo') < 0); V.view = 'agenda';
+  V.view = 'clientes'; comprueba('y junto al título de Clientes', /<div class="h1">Clientes<\/div><span class="as-boton junto" data-a="asisAbrir"/.test(vClientes())); V.view = 'agenda';
   V.view = 'agenda'; comprueba('donde está la barra no se repite el botón de la cabecera', marcaSysefen(false).indexOf('asisAbrir') < 0); V.view = 'tareas'; comprueba('en las demás pantallas sigue', marcaSysefen(false).indexOf('asisAbrir') > -1);
   yoSoy('u1'); comprueba('Administración la tiene en su portada', vHoyAdmin(yo()).indexOf('class="as-barra osc"') > -1);
   yoSoy('u2'); igual('un jefe de obra no la ve', asisBarraHTML(false), '');
