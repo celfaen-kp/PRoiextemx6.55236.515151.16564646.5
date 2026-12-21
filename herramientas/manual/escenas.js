@@ -10,6 +10,8 @@
  * ============================================================================= */
 (function () {
   const m = window.__m;
+  // En las capturas la mascota del asistente sale en su imagen fija: el muñeco en 3D tarda en cargar y no saldría siempre igual.
+  window.__mascotaQuieta = true;
   const { S, V, A } = m;
   const iso = (diasAtras, h, min) => { const d = new Date(); d.setDate(d.getDate() - diasAtras); d.setHours(h, min || 0, 0, 0); return d.toISOString(); };
   const fecha = (diasAtras) => { const d = new Date(); d.setDate(d.getDate() - diasAtras); return d.toISOString().slice(0, 10); };

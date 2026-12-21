@@ -219,7 +219,7 @@ var todo = Promise.resolve().then(function () {
   limpio(); V.view = 'clienteVer'; V.clienteVerId = C1;
   comprueba('en la ficha del cliente hay un acceso que lleva su id y su nombre', asisAquiHTML('cliente', C1, 'Marina Coll', true).indexOf('data-a="asisAbrir" data-k="cliente" data-id="' + C1 + '" data-n="Marina Coll"') > -1);
   comprueba('y la ficha lo pinta', vClienteVer().indexOf('data-a="asisAbrir" data-k="cliente" data-id="' + C1 + '"') > -1);
-  comprueba('el nombre no puede romper la pantalla', asisAquiHTML('cliente', C1, '"><img src=x>', true).indexOf('<img') < 0);
+  comprueba('el nombre no puede romper la pantalla', asisAquiHTML('cliente', C1, '"><img src=x>', true).indexOf('<img src=x') < 0);   // (el único <img> que queda es el de la mascota)
   yoSoy('u2'); igual('quien no tiene asistente no ve el acceso', asisAquiHTML('cliente', C1, 'Marina Coll', true), ''); yoSoy();
   A.asisAbrir('cliente', C1, 'Marina Coll');
   igual('se abre sabiendo de quién se habla', V.view + '|' + JSON.stringify(V.asis.sobre) + '|' + V.asis.desde, 'asistente|{"tipo":"cliente","id":"' + C1 + '","nombre":"Marina Coll"}|clienteVer');
