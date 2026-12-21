@@ -107,6 +107,15 @@ async function subirArchivo(token: string, carpetaId: string, nombre: string, by
   return res as { id: string; name: string; webViewLink?: string };
 }
 
+// El secreto de la carpeta puede venir como el id solo o como el enlace entero
+// copiado del navegador (https://drive.google.com/drive/folders/<id>?hl=es): con
+// el enlace, Drive contestaba «File not found» y no se enviaba nada (21-12-2026).
+const idDeCarpeta = (v: string) => {
+  const t = String(v || '').trim();
+  const m = t.match(/\/folders\/([A-Za-z0-9_-]{10,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  return m ? m[1] : t.replace(/[?#].*$/, '').replace(/\/+$/, '');
+};
+
 const aBytes = (b64: string) => {
   const bin = atob(b64.replace(/^data:[^,]*,/, ''));
   const out = new Uint8Array(bin.length);
@@ -121,7 +130,7 @@ Deno.serve(async (req) => {
   const CLIENT_ID = Deno.env.get('GOOGLE_CLIENT_ID') || '';
   const CLIENT_SECRET = Deno.env.get('GOOGLE_CLIENT_SECRET') || '';
   const REFRESH = Deno.env.get('GOOGLE_REFRESH_TOKEN') || '';
-  const CARPETA = Deno.env.get('DRIVE_CARPETA_LEGALIZACIONES') || '';
+  const CARPETA = idDeCarpeta(Deno.env.get('DRIVE_CARPETA_LEGALIZACIONES') || '');
   const RESEND = Deno.env.get('RESEND_API_KEY') || '';
   if (!CLIENT_ID || !CLIENT_SECRET || !REFRESH) return json({ error: 'Faltan los secretos de Google en Supabase.' }, 500);
   if (!CARPETA) return json({ error: 'Falta el secreto DRIVE_CARPETA_LEGALIZACIONES (el id de la carpeta 08-Legalizaciones).' }, 500);
@@ -185,7 +194,14 @@ Deno.serve(async (req) => {
     certSubido = await subirArchivo(token, carpeta, n1, aBytes(cert));
     const n2 = await nombreLibre(token, carpeta, `${hoy} · Modelo 034 datos · ${nombreCliente || carpetaNombre}.pdf`);
     datosSubido = await subirArchivo(token, carpeta, n2, aBytes(datosPdf));
-  } catch (e) { return json({ error: 'Drive: ' + (e as Error).message }, 502); }
+  } catch (e) {
+    const m = (e as Error).message || '';
+    // «File not found» es que la cuenta de Google de la app no ve esa carpeta.
+    const pista = /not found/i.test(m)
+      ? 'No se encuentra la carpeta 08-Legalizaciones en Drive (o la cuenta de la app no tiene acceso a ella). No se ha enviado nada.'
+      : 'Drive: ' + m.replace(/https?:\/\/\S+/g, '').trim();
+    return json({ error: pista }, 502);
+  }
 
   // --- el correo a quien legaliza ------------------------------------------------
   const asunto = `Legalización fotovoltaica · ${carpetaNombre}`;

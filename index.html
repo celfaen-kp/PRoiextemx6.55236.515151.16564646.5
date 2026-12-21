@@ -694,7 +694,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.1'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.2'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -12475,6 +12475,42 @@ function cargarPdfLib() {
 }
 const legNum = (v) => (v == null || v === '' ? '' : String(v).replace('.', ','));
 
+// pdf.js, también bajo demanda: pinta un PDF ya hecho en imágenes. En el iPhone
+// (y más con la app instalada) un PDF dentro de un marco sale en blanco o no se
+// puede mover, así que el certificado se enseña como el resto: hoja a hoja en
+// imagen. Enzo, 21-12-2026: «no me deja ver la ficha».
+let libPdfJs = null;
+function cargarPdfJs() {
+  if (libPdfJs) return libPdfJs;
+  const base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  libPdfJs = new Promise((ok, mal) => {
+    if (window.pdfjsLib) return ok();
+    const t = document.createElement('script');
+    t.src = base + 'pdf.min.js';
+    t.onload = ok; t.onerror = () => mal(new Error('No se pudo cargar pdf.js'));
+    document.head.appendChild(t);
+  }).then(() => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js'; })
+    .catch((e) => { libPdfJs = null; throw e; });
+  return libPdfJs;
+}
+async function pdfAImagenes(bytes) {
+  await cargarPdfJs();
+  // Una copia: pdf.js se queda con el búfer que se le pasa.
+  const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(bytes).slice() }).promise;
+  const hojas = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const pag = await pdf.getPage(n);
+    const vp = pag.getViewport({ scale: 2 });
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+    await pag.render({ canvasContext: cx, viewport: vp }).promise;
+    hojas.push(c.toDataURL('image/jpeg', 0.9));
+  }
+  return hojas;
+}
+
 /**
  * El certificado oficial (legalizacion/annex-verificacio-caib.pdf) con sus
  * casillas rellenadas. Es un formulario PDF: se escribe en cada campo por su
@@ -12564,8 +12600,13 @@ A.legVerCertificado = async () => {
     if (enMovil()) {
       // El certificado no es una captura: se enseña con el visor del navegador.
       pdfParaCompartir = { archivo: new File([blob], nombre, { type: 'application/pdf' }), title: 'Certificado', text: 'Certificado' };
-      const url = URL.createObjectURL(blob);
-      V.sheet = { tipo: 'vistaPdf', nombre, paginas: [], iframe: url }; render();
+      // Hoja a hoja en imagen; si pdf.js no carga, queda el visor del navegador.
+      let paginas = [];
+      try { paginas = await pdfAImagenes(bytes); } catch (_) { paginas = []; }
+      V.sheet = paginas.length
+        ? { tipo: 'vistaPdf', nombre, paginas }
+        : { tipo: 'vistaPdf', nombre, paginas: [], iframe: URL.createObjectURL(blob) };
+      render();
     } else {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
     }
@@ -12684,7 +12725,7 @@ function vLegalizacion() {
         <button class="pill grow" data-a="legVerCertificado" style="padding:12px;text-align:center">Ver certificado</button>
         <button class="pill grow" data-a="legVerDatos" style="padding:12px;text-align:center">Ver hoja de datos</button>
       </div>
-      ${V.legErr ? `<div class="aviso-rojo" style="margin-top:12px"><span class="ex">!</span><span style="font:400 13px/1.4 var(--sans)">${esc(V.legErr)}</span></div>` : ''}
+      ${V.legErr ? `<div class="aviso-rojo" style="margin-top:12px"><span class="ex">!</span><span style="font:400 13px/1.4 var(--sans);min-width:0;overflow-wrap:anywhere">${esc(V.legErr)}</span></div>` : ''}
       ${V.legOk ? `<div class="tiny" style="margin-top:12px;color:var(--verde-o)">✓ ${esc(V.legOk)}</div>` : ''}
       <button class="btn btn-verde" data-a="legEnviar" style="margin-top:12px" ${V.legBusy ? 'disabled' : ''}>${V.legBusy ? 'Generando y enviando…' : enviada ? 'Volver a enviar' : 'Enviar a Drive y a legalizaciones'}</button>
       <div class="tiny" style="margin-top:8px;text-align:center">Se suben a Drive (08-Legalizaciones / ${esc(o.titulo || 'la obra')}) y van por correo a ${esc(S.leg && S.leg.email_legalizaciones ? S.leg.email_legalizaciones : 'quien legaliza')}.</div>

@@ -65,6 +65,23 @@ Comprobado en la base el 21-12-2026 (igual que el 11-11-2026):
 - Pantallas en claro y en oscuro (`capturar.py`), y `pruebas/legalizaciones.js`.
 - **No se probó** el envío de verdad (Drive y correo): manda un correo real a quien legaliza.
 
+## Lo que falló el primer día y cómo quedó (V38.2, 21-12-2026)
+
+Enzo, desde el iPhone: «no me deja ver la ficha ni enviar ni nada».
+
+- **Enviar:** Drive contestaba «File not found». El secreto `DRIVE_CARPETA_LEGALIZACIONES`
+  guarda el enlace entero de la carpeta (`…/drive/folders/<id>?hl=es`), no el id solo. La
+  función ya saca el id de cualquiera de las dos formas (`idDeCarpeta`). Si aun así Drive no
+  encuentra la carpeta, el mensaje lo dice en claro (la cuenta de Google de la app no la ve).
+- **Ver certificado en el móvil:** se enseñaba el PDF dentro de un marco, y en el iPhone eso
+  sale en blanco. Ahora se pinta hoja a hoja en imagen con pdf.js (3.11.174, de cdnjs, bajo
+  demanda; `pdfAImagenes`), igual que el resto de PDF de la app. Si pdf.js no carga, queda el
+  marco de antes. Descargar y Compartir siguen dando el PDF de verdad, no la imagen.
+- El aviso de error ya no se sale de la tarjeta cuando trae un texto largo sin espacios.
+
+Comprobado con datos inventados y pantalla de móvil emulada (no en un iPhone real): las
+dos vistas abren con su hoja. El envío real sigue sin probar por mí.
+
 ## Lo que hay en el manual (para quitarlo si se apaga otra vez)
 
 En `manual/index.html`:
