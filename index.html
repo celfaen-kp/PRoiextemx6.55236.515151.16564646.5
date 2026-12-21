@@ -454,7 +454,6 @@ body.con-captcha #captcha{display:block}
 /* Tareas de la oficina (V37.6) */
 .as-boton{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--sans);padding:6px 10px;border-radius:99px;background:var(--verde-cl2);color:var(--tinta);cursor:pointer;white-space:nowrap}
 .as-boton.osc{background:rgba(255,255,255,.14);color:#fff}
-.as-boton.solo{margin-left:0;flex:none;width:32px;height:32px;padding:0;justify-content:center}
 .as-hilo{display:flex;flex-direction:column;gap:10px;padding-bottom:18px}
 .as-msg{max-width:88%;padding:11px 14px;border-radius:18px;font:400 15px/1.45 var(--sans);overflow-wrap:anywhere}
 .as-msg.yo{align-self:flex-end;background:var(--tinta-f);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
@@ -497,7 +496,6 @@ body.con-captcha #captcha{display:block}
 .as-masc img,.as-vivo img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .as-masc img{width:100%;height:100%;display:block}
 .as-boton .as-masc{width:20px;height:20px;margin:-3px 0 -3px -5px}
-.as-boton.solo .as-masc{width:32px;height:32px;margin:0}
 .as-barra .caja .as-masc{width:32px;height:32px;margin-left:-6px}
 .as-vivo{flex:none;position:relative;border-radius:50%;background:var(--masc);width:190px;height:190px;margin:0 auto 14px}
 .as-vivo.p{width:76px;height:76px;margin:0}
@@ -708,7 +706,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.3'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.4'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1541,10 +1539,17 @@ function avatarHTML(userId, estilo, attrs, clases) {
 const abrirAparteIcono = (oscuro) => (window.innerWidth >= 600 || !enAppInstalada()
   ? `<span data-a="abrirAparte" title="Abrir esta pantalla en otra pestaña" style="display:inline-flex;align-items:center;margin-left:4px;padding:2px 4px;cursor:pointer;color:${oscuro ? 'rgba(255,255,255,.5)' : 'var(--t3)'}"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V10"/><path d="M9.5 2H14v4.5"/><path d="M14 2 7.5 8.5"/></svg></span>`
   : '');
-const marcaSysefen = (oscuro) => `<div class="row g8" style="margin-bottom:9px">
+// V38.4 (Enzo, 21-12-2026): «La foto de perfil debe tener la opción de ir al perfil; debe aparecer en cada página
+// principal de cada pestaña (en Presupuestos, pero no entrando a un presupuesto), y así eliminamos abajo la pestaña
+// de Perfil, que ya tenemos muchas.» La foto va aquí, a la derecha de la marca: esta marca solo la llevan las
+// pantallas principales. Al tocarla se abre el menú del usuario, con «Ir a mi perfil».
+const yoFotoHTML = (oscuro, sola) => (V.user
+  ? avatarHTML(V.user.id, `width:30px;height:30px;font-size:12px;cursor:pointer;${sola ? 'margin-left:auto;' : ''}${oscuro ? 'background:rgba(255,255,255,.16);color:#fff' : 'background:rgba(var(--tinta-rgb),.08);color:var(--tinta)'}`, 'data-a="menuUsuario" title="Tu perfil" aria-label="Tu perfil"')
+  : '');
+const marcaSysefen = (oscuro) => { const asis = asisBotonHTML(oscuro); return `<div class="row g8" style="margin-bottom:9px">
     <img src="icon-512.png?v=2" alt="" style="width:16px;height:16px;border-radius:5px;flex:none">
-    <span style="font:700 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:${oscuro ? 'rgba(255,255,255,.5)' : 'var(--t3)'}">Sysefen</span>${abrirAparteIcono(oscuro)}${asisBotonHTML(oscuro)}
-  </div>`;
+    <span style="font:700 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:${oscuro ? 'rgba(255,255,255,.5)' : 'var(--t3)'}">Sysefen</span>${abrirAparteIcono(oscuro)}${asis}${yoFotoHTML(oscuro, !asis)}
+  </div>`; };
 
 /* ---------- tiempo ---------- */
 // Fecha LOCAL (del dispositivo, = hora de Palma) en formato YYYY-MM-DD.
@@ -2925,6 +2930,7 @@ A.pedirFichaje = (userId) => {
 };
 A.cerrarSheet = () => { V.sheet = null; render(); };
 A.menuUsuario = () => { V.sheet = { tipo: 'menuUsuario' }; render(); };
+A.irPerfil = () => { V.sheet = null; A.ir('ajustes'); };
 A.ponerTema = (t) => {
   const u = yo(); if (!u || !temaVale(t) || temaPref() === t) return;
   u.tema = t; u.temaPend = true; save(); render();
@@ -5201,7 +5207,6 @@ function vHoy() {
       <div class="row g8"><span class="dot" style="background:${dentro ? '#fff' : 'var(--ambar)'}"></span><div class="lbl" style="color:${dentro ? 'rgba(255,255,255,.72)' : 'var(--ambar)'}">${dentro ? 'Estás dentro' : 'Estás fuera'}</div></div>
       <div class="row g8">
         ${u.rol === 'admin' ? '<span class="badge" style="background:rgba(20,23,15,.85);color:var(--ambar)">Admin</span>' : ''}
-        ${avatarHTML(u.id, 'width:32px;height:32px;font-size:13px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer', 'data-a="menuUsuario"')}
       </div>
     </div>
     <div style="font:600 60px/1 var(--cond);margin-top:10px;color:#fff">${dentro ? durMin(minEntre(f.entrada, new Date().toISOString())) : hhmm(new Date().toISOString())}</div>
@@ -5257,7 +5262,6 @@ function vHoyAdmin(u) {
     ${marcaSysefen(true)}
     <div class="row" style="justify-content:space-between">
       <div class="lbl" style="color:var(--ambar)">Administración</div>
-      ${avatarHTML(u.id, 'width:32px;height:32px;font-size:13px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer', 'data-a="menuUsuario"')}
     </div>
     <div style="font:600 44px/1.05 var(--cond);margin-top:14px;color:#fff">${dentroN} <span style="font:400 16px var(--sans);color:rgba(255,255,255,.5)">de ${equipo().length} fichados ahora</span></div>
     <div style="font:400 13px/1.4 var(--sans);margin-top:8px;color:rgba(255,255,255,.55)">Gestión. No necesitas fichar. Puedes consultar y corregir los fichajes del equipo.</div>
@@ -8101,10 +8105,7 @@ function vVisitas() {
 
   const n = (x) => x.length;
   return `<div class="hdr">
-    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px">
-      ${marcaSysefen(false)}
-      ${avatarHTML(V.user.id, 'width:32px;height:32px;font-size:13px;background:rgba(var(--tinta-rgb),.08);color:var(--tinta);cursor:pointer', 'data-a="menuUsuario"')}
-    </div>
+    ${marcaSysefen(false)}
     <div class="row" style="justify-content:space-between">
       <div class="h1">Visitas</div>
       <div class="row g8">
@@ -16904,10 +16905,7 @@ function vAgenda() {
   const nComent = verMotor() ? comentariosPendientes().length : 0;
 
   return `<div class="hdr">
-    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px">
-      ${marcaSysefen(false)}
-      ${avatarHTML(V.user.id, 'width:32px;height:32px;font-size:13px;background:rgba(var(--tinta-rgb),.08);color:var(--tinta);cursor:pointer', 'data-a="menuUsuario"')}
-    </div>
+    ${marcaSysefen(false)}
     <div class="lbl">${esc(agMayus(fechaHoy))}</div>
     <div class="row" style="justify-content:space-between;align-items:baseline;margin-top:4px">
       <div class="h1">${puedeCitar() ? 'Hola, ' + esc((yo.nombre || '').split(' ')[0] || '') : 'Citas'}</div>
@@ -16976,8 +16974,9 @@ function vClientes() {
   const cuenta = (k) => ag.clientes.filter((c) => k === 'sin_contactar' ? (agEstadoCliente(c).k === 'sin_cita' && c.contacto_estado !== 'contactado') : agEstadoCliente(c).k === k).length;
   const filtros = [['todos', 'Todos'], ['sin_contactar', 'Sin contactar'], ['sin_cita', 'Sin cita'], ['citado', 'Citados'], ['visitado', 'Visitados'], ['aplazado', 'Aplazados'], ['sin_cita_ok', 'Sin cita · resueltos'], ['presupuestado', 'Presup. por revisar o enviar'], ['esperando', 'Esperando respuesta'], ['aceptado', 'Aceptados'], ['rechazado', 'Rechazados']];
   return `<div class="hdr">
+    ${marcaSysefen(false)}
     <div class="row" style="justify-content:space-between;align-items:center">
-      <div class="row g8" style="align-items:center;min-width:0"><div class="h1">Clientes</div>${V.user && verAsistente() ? `<span class="as-boton solo" data-a="asisAbrir" title="Pregúntale o pídele algo al asistente" aria-label="Asistente">${asisIcono()}</span>` : ''}</div>
+      <div class="h1">Clientes</div>
       <div class="row g8">
         ${puedeCitar() ? `<button class="pill" data-a="ag_vista" style="padding:8px 12px;background:${ag.vista === 'tablero' ? 'var(--verde)' : 'var(--l1)'};color:${ag.vista === 'tablero' ? '#fff' : 'var(--tinta)'}">${ag.vista === 'tablero' ? 'Lista' : 'Tablero'}</button>` : ''}
         ${esAdmin() || rol() === 'presupuestos' ? `<button class="pill" data-a="tlSincronizar" style="padding:8px 12px;background:var(--l1);color:var(--tinta)" ${V.tlSyncBusy ? 'disabled' : ''} title="Traer de Teamleader lo enviado, aceptado o rechazado">${V.tlSyncBusy ? '…' : '↻'}</button>` : ''}
@@ -18492,9 +18491,9 @@ function esLadoHTML() {
 const VISTAS_CON_NAV = ['hoy', 'obras', 'obra', 'partes', 'horas', 'imputar', 'empleados', 'ajustes', 'presupuestos', 'estudios', 'presupuestoVer', 'visitas', 'visita', 'agenda', 'clientes', 'clienteVer', 'revisarImp', 'errores', 'legalizaciones', 'legalizacion', 'costesPersonal', 'precios', 'facturas', 'planificacion', 'fasesPlantillas', 'tareas'];
 function nav(v) {
   const items = esColaborador()
-    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['ajustes', 'Perfil', '99px']]
+    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px']]   // el Perfil, desde la foto de la cabecera (V38.4)
     : esPresupuestos()
-    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : []), ['ajustes', 'Perfil', '99px']]
+    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : [])]
     : esAdmin()
     ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Citas', '6px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['ajustes', 'Ajustes', '99px']]
     : puedeCrear()
@@ -18526,7 +18525,8 @@ function sheet() {
       ${avatarHTML(u.id, 'width:52px;height:52px;font-size:22px;background:rgba(var(--tinta-rgb),.08);color:var(--tinta)')}
       <div style="font:600 22px/1.15 var(--cond);margin-top:14px">${esc(u.nombre)}</div>
       <div class="sub" style="margin-top:4px">${rolNombre(u.rol)}</div>
-      <button class="btn btn-gris" data-a="abrirAvatar" style="margin-top:18px;border-radius:14px">Cambiar mi foto</button>
+      <button class="btn btn-verde" data-a="irPerfil" style="margin-top:18px;border-radius:14px">${esAdmin() || puedeCrear() ? 'Ir a Ajustes' : 'Ir a mi perfil'}</button>
+      <button class="btn btn-gris" data-a="abrirAvatar" style="margin-top:8px;border-radius:14px">Cambiar mi foto</button>
       <div class="lbl" style="margin:18px 0 8px">Aspecto</div>
       ${temaSelectorHTML()}
       <div class="row g8" style="margin-top:16px">
@@ -20035,6 +20035,7 @@ document.addEventListener('click', (e) => {
   if (a === 'horasGrupoToggle') return A.horasGrupoToggle(d.id);
   if (a === 'horasGrupoAplicar') return A.horasGrupoAplicar();
   if (a === 'menuUsuario') return A.menuUsuario();
+  if (a === 'irPerfil') return A.irPerfil();
   if (a === 'ponerTema') return A.ponerTema(d.t);
   if (a === 'abrirAvatar') return A.abrirAvatar();
   if (a === 'subirAvatar') return A.subirAvatar();

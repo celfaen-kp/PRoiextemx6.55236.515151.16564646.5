@@ -256,7 +256,7 @@ var todo = Promise.resolve().then(function () {
   limpio();
   comprueba('la barra del asistente, para Presupuestos', /class="as-barra"><div class="caja" data-a="asisAbrir">/.test(asisBarraHTML(false)) && /Pregunta o pide algo al asistente…/.test(asisBarraHTML(false)));
   comprueba('está en la Agenda, que es su pantalla principal', vAgenda().indexOf('class="as-barra"') > -1);
-  comprueba('y junto al título de Clientes', /<div class="h1">Clientes<\/div><span class="as-boton solo" data-a="asisAbrir"/.test(vClientes()));
+  V.view = 'clientes'; comprueba('y en la cabecera de Clientes, como en las demás (V38.4)', /class="as-boton" data-a="asisAbrir"/.test(vClientes()) && vClientes().indexOf('as-boton solo') < 0); V.view = 'agenda';
   V.view = 'agenda'; comprueba('donde está la barra no se repite el botón de la cabecera', marcaSysefen(false).indexOf('asisAbrir') < 0); V.view = 'tareas'; comprueba('en las demás pantallas sigue', marcaSysefen(false).indexOf('asisAbrir') > -1);
   yoSoy('u1'); comprueba('Administración la tiene en su portada', vHoyAdmin(yo()).indexOf('class="as-barra osc"') > -1);
   yoSoy('u2'); igual('un jefe de obra no la ve', asisBarraHTML(false), '');

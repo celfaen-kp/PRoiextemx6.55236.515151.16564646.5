@@ -32,7 +32,7 @@ yoSoy('u5'); comprueba('colaborador: no', !verLegalizaciones());
 
 titulo('las entradas');
 yoSoy('u0');
-comprueba('presupuestos: pestaña «Legaliz.» en la barra de abajo, antes de Perfil', /data-v="legalizaciones"/.test(nav('agenda')) && nav('agenda').indexOf('Legaliz.') > -1 && nav('agenda').indexOf('data-v="legalizaciones"') < nav('agenda').indexOf('data-v="ajustes"'));
+comprueba('presupuestos: pestaña «Legaliz.» en la barra de abajo, la última (el Perfil va en la foto desde la V38.4)', /data-v="legalizaciones"/.test(nav('agenda')) && nav('agenda').indexOf('Legaliz.') > -1 && nav('agenda').indexOf('data-v="ajustes"') === -1 && /Legaliz\.<\/span><\/div><\/div>$/.test(nav('agenda')));
 comprueba('presupuestos: la barra sigue con Tareas, Solar, Facturas y Obras', ['tareas', 'estudios', 'facturas', 'obras'].every(function (v) { return nav('agenda').indexOf('data-v="' + v + '"') > -1; }));
 comprueba('y queda marcada también dentro de una legalización', nav('legalizaciones').indexOf('class="on" data-a="ir" data-v="legalizaciones"') > -1 && nav('legalizacion').indexOf('class="on" data-a="ir" data-v="legalizaciones"') > -1);
 comprueba('las dos pantallas llevan la barra de navegación', VISTAS_CON_NAV.indexOf('legalizaciones') > -1 && VISTAS_CON_NAV.indexOf('legalizacion') > -1);
@@ -96,7 +96,7 @@ Promise.resolve().then(function () { return new Promise(function (ok) { setTimeo
 
   titulo('la barra no se pierde (lección de la V37.8)');
   V.view = 'legalizaciones';
-  comprueba('desde la lista se puede ir a cualquier otra pestaña', ['agenda', 'clientes', 'presupuestos', 'tareas', 'ajustes'].every(function (v) { return nav('legalizaciones').indexOf('data-v="' + v + '"') > -1; }));
+  comprueba('desde la lista se puede ir a cualquier otra pestaña', ['agenda', 'clientes', 'presupuestos', 'tareas', 'obras'].every(function (v) { return nav('legalizaciones').indexOf('data-v="' + v + '"') > -1; }) && vLegalizaciones().indexOf('data-a="menuUsuario"') > -1);   // y al perfil, por la foto (V38.4)
   V.user = null; V.view = 'login'; V.sheet = null; V.legVer = null; V.legErr = null;
   resultado();
 }).catch(function (e) { print('ERROR: ' + e + '\n' + (e.stack || '')); });
