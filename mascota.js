@@ -107,6 +107,26 @@
     }
     const cejas = [ceja(-0.225), ceja(0.225)];
 
+    // --- el gorro de Navidad (opción `gorro`; si no se pide, no existe) --------------------
+    // Rojo, con el borde y la borla blancos y la punta caída hacia un lado. Va encima de las cejas.
+    if (o.gorro) {
+      const g = new T.Group(), ROJO = mat(0xd3212c, 0.8), LANA = mat(0xffffff, 0.97);
+      const eje = new T.CatmullRomCurve3([V(0, 0, 0), V(-0.02, 0.22, 0), V(-0.14, 0.42, 0), V(-0.36, 0.5, 0), V(-0.56, 0.42, 0), V(-0.66, 0.26, 0)], false, 'catmullrom', 0.5);
+      const cono = new T.ConeGeometry(0.43, 1, 40, 28, true, Math.PI), pos = cono.attributes.position, P = V(0, 0, 0), tg = V(0, 0, 0);
+      for (let i = 0; i < pos.count; i++) {          // el cono recto se dobla siguiendo el eje
+        const u = Math.min(1, Math.max(0, pos.getY(i) + 0.5)), x = pos.getX(i);
+        eje.getPointAt(u, P); eje.getTangentAt(u, tg);
+        pos.setXYZ(i, P.x + x * tg.y, P.y - x * tg.x, pos.getZ(i));
+      }
+      cono.computeVertexNormals();
+      const tela = new T.Mesh(cono, ROJO); tela.castShadow = true; g.add(tela);
+      const borde = new T.Mesh(new T.TorusGeometry(0.43, 0.11, 18, 44), LANA); borde.rotation.x = Math.PI / 2; borde.castShadow = true; g.add(borde);
+      const borla = new T.Mesh(new T.SphereGeometry(0.125, 24, 18), LANA); borla.position.copy(eje.getPointAt(1)); borla.castShadow = true; g.add(borla);
+      g.position.set(0.02, 1.66, 0); g.rotation.z = 0.1; cuerpo.add(g);
+    }
+    // Con gorro, los puntos de «pensando» no caben encima de la cabeza: salen a un lado.
+    const PUNTOS_X = o.gorro ? -1.12 : 0, PUNTOS_Y = o.gorro ? 1.5 : 1.78;
+
     // --- los pies --------------------------------------------------------------------
     [-0.34, 0.34].forEach((x) => {
       const pie = new T.Mesh(new T.SphereGeometry(0.26, 32, 20), OSCURO);
@@ -179,7 +199,7 @@
     teclado.position.set(0, -0.74, 1.0); teclado.rotation.x = 0.95; teclado.castShadow = true; muneco.add(teclado);
     // Los tres puntos (pensando).
     const puntos = [-1, 0, 1].map((k) => {
-      const m = new T.Mesh(new T.SphereGeometry(0.075, 20, 14), mat(VERDE, 0.4)); m.position.set(k * 0.24, 1.78, 0.1); cuerpo.add(m); return m;
+      const m = new T.Mesh(new T.SphereGeometry(0.075, 20, 14), mat(VERDE, 0.4)); m.position.set(PUNTOS_X + k * 0.24, PUNTOS_Y, 0.1); cuerpo.add(m); return m;
     });
     // Las ondas (escuchando): tres arcos que se abren desde la pistola.
     const ondas = [0, 1, 2].map(() => {
@@ -264,7 +284,7 @@
       teclado.visible = p.teclado > 0.02; teclado.scale.setScalar(Math.max(0.001, p.teclado));
       puntos.forEach((m, k) => {
         m.visible = p.puntos > 0.02; m.scale.setScalar(Math.max(0.001, p.puntos));
-        m.position.y = 1.78 + 0.13 * Math.max(0, Math.sin(W * (t * 2 - k * 0.17)));
+        m.position.y = PUNTOS_Y + 0.13 * Math.max(0, Math.sin(W * (t * 2 - k * 0.17)));
       });
       ondas.forEach((m, k) => {
         const f = (t * 4 / 3 + k / 3) % 1;
