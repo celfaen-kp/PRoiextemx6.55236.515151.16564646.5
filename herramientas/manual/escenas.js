@@ -314,7 +314,8 @@
       ] }; V.view = 'planificacion'; },
     // --- presupuestos (Ramón) -------------------------------------------------------
     'pres-agenda': () => { base('u5'); conVoz(); V.view = 'agenda'; },
-    'pres-agenda-mes': () => { base('u5'); V.view = 'agenda'; V.agenda.verMes = true; },
+    // V38.7: el mes va siempre a la vista; esta escena enseña la parte de Tareas de la Agenda.
+    'pres-agenda-tareas': () => { ESCENAS['pres-tareas'](); V.view = 'agenda'; window.__scrollTxt = 'Por resolver'; },
     'pres-cita': () => { base('u5'); V.view = 'citaVer'; V.citaVerId = 'x1'; },
     'pres-clientes': () => { base('u5'); V.view = 'clientes'; },
     'pres-tablero': () => { base('u5'); V.view = 'clientes'; },   // el mismo tablero, a lo ancho (ordenador)
@@ -495,6 +496,18 @@
       m.es.recalcular();
     },
     'pres-estudio-strings': () => { estudioEscena(true); window.__scrollLado = 'Strings en'; },
+    // La forma de la cubierta (V38.7): se dibuja el contorno entero de un tejado a dos aguas y salen sus dos faldones.
+    'pres-estudio-dos-aguas': () => {
+      estudioEscena(false);
+      const E = m.es.estado(), G = m.es.modulo;
+      const g = ES_GIRO * Math.PI / 180, esquina = (x, y) => G.aGeo([x * Math.cos(g) - y * Math.sin(g), x * Math.sin(g) + y * Math.cos(g)], ES_CENTRO);
+      E.forma = 'dos_aguas'; E.d.nombre = 'Casa Roca · tejado a dos aguas';
+      E.d.faldones = m.es.faldonesDe([esquina(-5.5, -4), esquina(5.5, -4), esquina(5.5, 4), esquina(-5.5, 4)], 'dos_aguas', false, 0);
+      E.sel = E.d.faldones[0].id; E.puesto = null;
+      m.es.recalcular();
+    },
+    // Del estudio al presupuesto (V38.7): el presupuesto de fotovoltaica se abre con lo que el estudio ya sabe.
+    'pres-presu-estudio': () => { estudioEscena(true); m.es.estado().d.fases = 1; m.es.presupuesto(); },
     // La vista en 3D (V36.2): el mismo estudio, con el tejado levantado y cada string de su color.
     'pres-estudio-3d': () => { estudioEscena(true); m.es.estado().v3d = true; },
     // Consumo, ahorro y amortización (V36.3). Precios, consumo y coste inventados.

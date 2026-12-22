@@ -51,11 +51,11 @@ comprueba('a un operario, «Ir a mi perfil»', /data-a="irPerfil"[^>]*>Ir a mi p
 
 titulo('la barra de abajo: nadie tiene ya Perfil ni Ajustes');
 var pestanas = function (v) { return (nav(v).match(/data-v="([a-z]+)"/g) || []).map(function (x) { return x.slice(8, -1); }).join(' '); };
-yoSoy(); igual('Presupuestos', pestanas('agenda').replace(' legalizaciones', ''), 'agenda clientes presupuestos tareas estudios facturas obras');
+yoSoy(); igual('Presupuestos', pestanas('agenda').replace(' legalizaciones', ''), 'agenda clientes presupuestos estudios facturas obras');
 yoSoy('u4'); igual('colaboradores', pestanas('agenda'), 'agenda clientes presupuestos');
 yoSoy('u3'); igual('operarios', pestanas('hoy'), 'hoy obras horas');
 yoSoy('u2'); igual('jefes de obra', pestanas('hoy'), 'hoy obras partes horas');
-yoSoy('u1'); igual('Administración', pestanas('hoy'), 'hoy empleados obras partes horas agenda tareas');
+yoSoy('u1'); igual('Administración', pestanas('hoy'), 'hoy empleados obras partes horas agenda');
 ['u0', 'u1', 'u2', 'u3', 'u4'].forEach(function (u) {
   yoSoy(u);
   comprueba('la primera pestaña de ' + rolNombre(yo().rol) + ' es la que lleva la foto', pestanas(primeraPestana()).split(' ')[0] === primeraPestana());

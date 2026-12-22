@@ -439,13 +439,30 @@ body.con-captcha #captcha{display:block}
 .ag-dia.on span{color:rgba(255,255,255,.6)}
 .ag-acciones{display:flex;justify-content:space-around;margin-top:18px}
 /* La agenda «hoy primero»: la tira de la semana, la cita grande y las tareas */
-.ag-semana{display:flex;gap:2px;background:rgba(var(--tinta-rgb),.06);border-radius:16px;padding:4px;margin-top:14px}
-.ag-semana .ag-cal-d{flex:1;height:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border-radius:13px;font:600 17px/1 var(--cond)}
-.ag-semana .ag-cal-d i{font:500 10px/1 var(--mono);letter-spacing:.1em;color:var(--t3);font-style:normal}
-.ag-semana .ag-cal-d em{position:static;height:5px;margin-top:2px}
-.ag-semana .ag-cal-d.hoy{box-shadow:none;background:var(--tinta-f);color:#fff}
-.ag-semana .ag-cal-d.hoy i{color:rgba(255,255,255,.6)}
-.ag-semana .ag-cal-d.sel:not(.hoy){background:var(--alza);box-shadow:inset 0 0 0 1.5px var(--tinta)}
+/* El mes de la agenda (V38.7): la semana en curso lleva una banda; hoy, el círculo oscuro; el día elegido, el aro verde. */
+.ag-mes{background:var(--blanco);border-radius:22px;padding:14px 10px 12px;box-shadow:var(--sh);margin-bottom:18px}
+.ag-mes-cab{display:flex;align-items:center;justify-content:space-between;padding:0 4px 12px}
+.ag-mes-cab b{font:600 20px/1 var(--cond);letter-spacing:.01em;cursor:pointer}
+.ag-mes-cab span{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--l1);font:400 20px/1 var(--sans);color:var(--tinta);cursor:pointer}
+.ag-mes-l,.ag-mes-s{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.ag-mes-l i{font:500 10px/1 var(--mono);letter-spacing:.08em;color:var(--t3);font-style:normal;padding:0 0 8px}
+.ag-mes-s{border-radius:14px;margin-bottom:2px}
+.ag-mes-s.act{background:var(--verde-cl2)}
+.ag-mes-d{height:44px;display:flex;flex-direction:column;align-items:center;padding-top:5px;cursor:pointer}
+.ag-mes-d b{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:500 14px/1 var(--sans);color:var(--tinta)}
+.ag-mes-d.pas b{color:var(--t3)}
+.ag-mes-d.fuera b{opacity:.45}
+.ag-mes-d.hoy b{background:var(--tinta-f);color:#fff;font-weight:700}
+.ag-mes-d.sel b{box-shadow:0 0 0 2px var(--verde)}
+.ag-mes-d em{display:flex;gap:2px;justify-content:center;height:5px;margin-top:2px;font-style:normal}
+.ag-mes-d em u,.ag-mes-pie u{width:5px;height:5px;border-radius:50%;background:var(--verde);text-decoration:none;display:block}
+.ag-mes-d em u.t,.ag-mes-pie u.t{background:var(--ambar)}
+.ag-mes-d em u.t.r{background:var(--rojo)}
+.ag-mes-pie{display:flex;align-items:center;gap:14px;margin:8px 6px 0;font:400 11.5px/1 var(--sans);color:var(--t2)}
+.ag-mes-pie>span{display:inline-flex;align-items:center;gap:5px}
+.ag-mes-f{background:var(--l1);border-radius:99px;padding:3px;gap:0!important}
+.ag-mes-f span{padding:6px 11px;border-radius:99px;cursor:pointer;font-weight:500}
+.ag-mes-f span.on{background:var(--blanco);color:var(--tinta);font-weight:600;box-shadow:var(--sh)}
 .ag-prox{background:var(--blanco);border-radius:22px;padding:18px 18px 16px;box-shadow:0 0 0 1.5px var(--ambar),var(--sh)}
 .ag-prox.lejos{box-shadow:var(--sh)}
 .ag-prox .ag-acciones{margin-top:14px;gap:8px}
@@ -710,7 +727,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.6'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.7'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -5299,6 +5316,9 @@ function vHoyAdmin(u) {
 }
 
 /* --- obras --- */
+/* V38.7 (Enzo, 22-12-2026): «la pestaña Legalización la dejemos debajo de + Nueva en la sección de Obra, así podemos
+ * legalizar una obra desde Obras y no esté abajo en pestaña independiente». Deja de ser pestaña: se entra desde Obras. */
+const legEnObras = () => LEGALIZACIONES && verLegalizaciones() && V.user && rol() !== 'colaborador';
 function vObras() {
   // Todo el equipo ve todas las obras. Dos pestañas: las que están en marcha
   // (planificadas y en curso) y las terminadas (finalizadas y cerradas), para
@@ -5309,7 +5329,10 @@ function vObras() {
     ${marcaSysefen(false)}
     <div class="row" style="justify-content:space-between">
       <div class="h1">Obras</div>
-      ${puedeObras() ? '<button class="pill" data-a="nuevaObra" style="background:var(--tinta-f);color:#fff">+ Nueva</button>' : ''}
+      <div class="col" style="align-items:flex-end;gap:7px">
+        ${puedeObras() ? '<button class="pill" data-a="nuevaObra" style="background:var(--tinta-f);color:#fff">+ Nueva</button>' : ''}
+        ${legEnObras() ? '<button class="pill" data-a="legDesdeObras" style="background:var(--l1);color:var(--tinta)">Legalizaciones</button>' : ''}
+      </div>
     </div>
     <input class="inp" id="obras-buscar" data-f="obrasBuscar" value="${esc(V.obrasBuscar || '')}" placeholder="Número (137), cliente, obra o dirección" autocomplete="off" style="margin-top:14px">
     <div class="wrap" style="margin-top:12px">
@@ -6804,7 +6827,7 @@ function vAjustes() {
       <div class="sub" style="font-size:12px;margin-top:4px">Cambia a mano los precios con los que se calculan los presupuestos: fotovoltaica, catálogo y precios fijos. Con historial y deshacer.</div></div>
       <div style="font:400 20px/1 var(--sans);color:var(--t3)">›</div>
     </div>` : ''}
-    ${verLegalizaciones() ? `<div class="card row" data-a="abrirLegalizaciones" style="margin-top:14px;cursor:pointer">
+    ${verLegalizaciones() ? `<div class="card row" data-a="abrirLegalizaciones" data-de="ajustes" style="margin-top:14px;cursor:pointer">
       <div class="grow"><div style="font:600 15px var(--sans)">Legalizaciones fotovoltaicas</div>
       <div class="sub" style="font-size:12px;margin-top:4px">Modelo 034 y certificado de verificación por obra. A Drive y al correo de quien legaliza.</div></div>
       <div style="font:400 20px/1 var(--sans);color:var(--t3)">›</div>
@@ -12392,7 +12415,8 @@ A.cargarLegalizaciones = async () => {
   if (['legalizaciones', 'legalizacion', 'ajustes'].includes(V.view)) render();
 };
 
-A.abrirLegalizaciones = () => { if (!LEGALIZACIONES) return; V.view = 'legalizaciones'; scrollMemo.legalizaciones = 0; render(); A.cargarLegalizaciones(); };
+A.abrirLegalizaciones = (de) => { if (!LEGALIZACIONES) return; if (de === 'ajustes') V.legDesde = null; V.view = 'legalizaciones'; scrollMemo.legalizaciones = 0; render(); A.cargarLegalizaciones(); };
+A.legDesdeObras = () => { if (!legEnObras()) return; V.legDesde = 'obras'; V.volverPila = []; V.volverA = null; V.view = 'legalizaciones'; scrollMemo.legalizaciones = 0; render(); A.cargarLegalizaciones(); };
 
 /** Nueva legalización para una obra: se precarga lo que la obra ya sabe. */
 A.legNueva = async (obraId) => {
@@ -12665,7 +12689,7 @@ function vLegalizaciones() {
   const l = V.legLista;
   const estado = (x) => x.estado === 'enviada' ? ['var(--verde)', 'Enviada' + (x.enviada_at ? ' · ' + fechaCorta(x.enviada_at) : '')] : ['var(--ambar)', 'Borrador'];
   return `<div class="hdr">
-    ${esPresupuestos() ? marcaSysefen(false) : `<div class="volver" data-a="ir" data-v="ajustes">‹ ${esAdmin() ? 'Ajustes' : 'Perfil'}</div>`}
+    ${esPresupuestos() || V.legDesde === 'obras' ? '<div class="volver" data-a="ir" data-v="obras">‹ Obras</div>' : `<div class="volver" data-a="ir" data-v="ajustes">‹ ${esAdmin() ? 'Ajustes' : 'Perfil'}</div>`}
     <div class="row" style="justify-content:space-between;margin-top:6px">
       <div class="h1">Legalizaciones</div>
       <button class="pill" data-a="legNueva" style="background:var(--tinta-f);color:#fff">+ Nueva</button>
@@ -12680,7 +12704,7 @@ function vLegalizaciones() {
       <div class="h2" style="margin-top:9px">${esc((x.datos && x.datos.cliente_nombre) || o.nombre || o.titulo || 'Sin cliente')}</div>
       <div class="sub" style="margin-top:3px">${esc([o.nombre || o.titulo, x.datos && x.datos.inst_direccion].filter(Boolean).join(' · ') || 'Sin obra')}</div>
     </div>`; }).join('')}
-    ${l.cargado && !l.filas.length && !l.error ? '<div class="card"><div class="h2">Ninguna legalización todavía</div><div class="sub" style="margin-top:6px">Se empieza desde aquí con «+ Nueva» o desde la ficha de la obra.</div></div>' : ''}
+    ${l.cargado && !l.filas.length && !l.error ? '<div class="card"><div class="h2">Ninguna legalización todavía</div><div class="sub" style="margin-top:6px">Se empieza desde aquí con «+ Nueva» (eliges la obra) o desde la ficha de la obra, con «Legalización fotovoltaica».</div></div>' : ''}
   </div>`;
 }
 
@@ -12878,6 +12902,8 @@ function vPresuNuevo() {
   </div>
   <div class="scroll pad pb-nav">
     ${presuReemplazaHTML()}
+    ${p.deEstudio && f.estudio_id && f.estudio_id === p.deEstudio.id ? `<div class="card" style="margin-bottom:12px;background:var(--verde-cl2)"><div style="font:600 14px/1.35 var(--sans)">Datos del estudio solar «${esc(p.deEstudio.nombre)}»</div>
+      <div class="tiny" style="margin-top:5px;line-height:1.5">Vienen puestos el cliente, los paneles, sus vatios y la cubierta, y el inversor y las fases si estaban elegidos. Repásalos, completa el montaje y calcula. <span data-a="es_abrir" data-id="${esc(p.deEstudio.id)}" style="text-decoration:underline;cursor:pointer">Volver al estudio</span></div></div>` : ''}
     <div class="card"${presuReemplaza() ? ' style="margin-top:12px"' : ''}>
       <div class="lbl">Para quién (opcional)</div>
       <input class="inp" data-f="presuCliente" value="${esc(f.cliente)}" placeholder="Nombre del cliente" autocomplete="off" style="margin-top:8px">
@@ -15125,8 +15151,8 @@ function vTareas() {
   const t = V.tareas, cal = t.vista === 'calendario', lista = tareasFiltradas();
   const chip = (on, attrs, txt) => `<span class="chip${on ? ' on' : ''}" ${attrs} style="padding:8px 11px;font-size:12.5px">${txt}</span>`;
   return `<div class="hdr">
-    ${marcaSysefen(false)}
-    <div class="row" style="justify-content:space-between">
+    <div class="volver" data-a="ir" data-v="agenda">‹ Agenda</div>
+    <div class="row" style="justify-content:space-between;margin-top:6px">
       <div class="h1">Tareas</div>
       <div class="row g8">
         <button class="pill" data-a="tareasVista" data-v="${cal ? 'lista' : 'calendario'}" style="padding:8px 12px;background:var(--l1);color:var(--tinta)">${cal ? 'Lista' : 'Calendario'}</button>
@@ -15177,7 +15203,9 @@ A.tareaRapida = async () => {
   if (!titulo || t.anotando) return;
   if (!navigator.onLine) { avisar('Sin conexión: la tarea no se ha apuntado.'); return; }
   t.anotando = true;
-  const fila = { titulo, tipo: TAREA_TIPOS.some((x) => x[0] === t.tipo) ? t.tipo : 'pendiente', fecha: t.vista === 'calendario' && t.dia ? t.dia : null, para: t.quien === 'mias' ? miEmpId() : null };
+  const enAgenda = V.view === 'agenda';
+  const fila = enAgenda ? { titulo, tipo: 'pendiente', fecha: V.agenda.dia || null, para: V.agenda.filtro === 'mias' ? miEmpId() : null }
+    : { titulo, tipo: TAREA_TIPOS.some((x) => x[0] === t.tipo) ? t.tipo : 'pendiente', fecha: t.vista === 'calendario' && t.dia ? t.dia : null, para: t.quien === 'mias' ? miEmpId() : null };
   try {
     const nueva = await visitasDB.guardarTarea(fila);
     t.filas = [nueva].concat(t.filas || []); t.rapida = '';
@@ -15189,7 +15217,8 @@ A.tareaRapida = async () => {
 /** La hoja de una tarea: nueva (con lo que venga puesto: un día, un cliente, un presupuesto) o una que ya existe. */
 A.tareaNueva = (d) => {
   d = d || {};
-  const s = { tipo: 'tarea', id: null, titulo: '', notas: '', ttipo: TAREA_TIPOS.some((x) => x[0] === V.tareas.tipo) ? V.tareas.tipo : 'pendiente', fecha: d.d || '', para: V.tareas.quien === 'mias' ? miEmpId() : null,
+  const enAgenda = V.view === 'agenda';
+  const s = { tipo: 'tarea', id: null, titulo: '', notas: '', ttipo: !enAgenda && TAREA_TIPOS.some((x) => x[0] === V.tareas.tipo) ? V.tareas.tipo : 'pendiente', fecha: d.d || '', para: (enAgenda ? V.agenda.filtro : V.tareas.quien) === 'mias' ? miEmpId() : null,
     cliente_id: null, presupuesto_id: null, obra_id: null, cli: '', busy: false, borrar: false };
   if (d.k === 'cliente' && d.id) s.cliente_id = d.id;
   if (d.k === 'presupuesto' && d.id) {
@@ -15960,9 +15989,10 @@ A.ag = (a, d, e) => {
   const cd = V.citaDraft;
   switch (a) {
     case 'ag_filtro': V.agenda.filtro = d.f; return render();
-    case 'ag_mesToggle': V.agenda.verMes = !V.agenda.verMes; return render();
+    case 'ag_verDespues': V.agenda.verDespues = !V.agenda.verDespues; return render();
     case 'ag_dia': V.agenda.dia = V.agenda.dia === d.dia ? null : d.dia; return render();
     case 'ag_mes': {
+      if (!Number(d.m)) { V.agenda.mes = null; V.agenda.dia = null; return render(); }   // tocar el nombre del mes: volver al de hoy
       const [y, m] = (V.agenda.mes || agHoy().slice(0, 7)).split('-').map(Number);
       const n = new Date(y, m - 1 + Number(d.m), 1);
       V.agenda.mes = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'); V.agenda.dia = null;
@@ -16784,31 +16814,73 @@ function agAvisoHTML() {
 }
 
 /**
- * El mes de la agenda. Cada punto es una cita pendiente (de todos, o solo las
- * mías si está ese filtro). Tocar un día deja la lista solo con ese día; volver
- * a tocarlo, o "Ver todas", la deja como siempre.
+ * El mes entero de la agenda (V38.7, Enzo, 22-12-2026: «la semana que aparece arriba sea todo el mes desplegado, más
+ * bonito, y remarcada la semana en curso»). Cada punto verde es una cita pendiente; el ámbar, que ese día hay tareas
+ * (rojo si son de un día que ya pasó). Tocar un día deja abajo solo lo de ese día; volver a tocarlo, todo.
  */
-function agCalendarioHTML(citas) {
+function agMesHTML(citas, tareas) {
   const ag = V.agenda, hoy = agHoy();
-  const mes = ag.mes || hoy.slice(0, 7);
+  const mes = /^\d{4}-\d{2}$/.test(ag.mes || '') && ag.mes >= hoy.slice(0, 7) ? ag.mes : hoy.slice(0, 7);
   const [y, m] = mes.split('-').map(Number);
-  const primero = new Date(y, m - 1, 1), diasMes = new Date(y, m, 0).getDate();
-  const hueco = (primero.getDay() + 6) % 7;   // semana de lunes a domingo
-  const porDia = {};
-  citas.forEach((x) => { const d = agDiaDe(x.inicio); porDia[d] = (porDia[d] || 0) + 1; });
-  const celdas = [];
-  for (let i = 0; i < hueco; i++) celdas.push('<div></div>');
-  for (let d = 1; d <= diasMes; d++) {
-    const dia = mes + '-' + String(d).padStart(2, '0');
-    const n = porDia[dia] || 0, pasado = dia < hoy;
-    const cls = ['ag-cal-d', pasado ? 'fuera' : '', dia === hoy ? 'hoy' : '', ag.dia === dia ? 'sel' : ''].filter(Boolean).join(' ');
-    celdas.push(`<div class="${cls}" ${pasado ? '' : `data-a="ag_dia" data-dia="${dia}"`}>${d}${n ? `<em>${'<u></u>'.repeat(Math.min(n, 4))}</em>` : ''}</div>`);
+  const hueco = (new Date(y, m - 1, 1, 12).getDay() + 6) % 7;            // semanas de lunes a domingo
+  const semanas = Math.ceil((hueco + new Date(y, m, 0).getDate()) / 7), inicio = agSumaDias(mes + '-01', -hueco);
+  const lunesDeHoy = agSumaDias(hoy, -((new Date(hoy + 'T12:00').getDay() + 6) % 7));
+  const nCitas = {}, nTareas = {};
+  citas.forEach((x) => { const d = agDiaDe(x.inicio); nCitas[d] = (nCitas[d] || 0) + 1; });
+  (tareas || []).forEach((x) => { if (x.fecha && !x.hecha_at) nTareas[x.fecha] = (nTareas[x.fecha] || 0) + 1; });
+  let filas = '';
+  for (let k = 0; k < semanas; k++) {
+    const lunes = agSumaDias(inicio, k * 7);
+    let celdas = '';
+    for (let i = 0; i < 7; i++) {
+      const dia = agSumaDias(lunes, i), c = nCitas[dia] || 0, t = nTareas[dia] || 0;
+      const cls = ['ag-mes-d', dia.slice(0, 7) !== mes ? 'fuera' : '', dia < hoy ? 'pas' : '', dia === hoy ? 'hoy' : '', ag.dia === dia ? 'sel' : ''].filter(Boolean).join(' ');
+      celdas += `<div class="${cls}" data-a="ag_dia" data-dia="${dia}"><b>${Number(dia.slice(8))}</b><em>${'<u></u>'.repeat(Math.min(c, 3))}${t ? `<u class="t${dia < hoy ? ' r' : ''}"></u>` : ''}</em></div>`;
+    }
+    filas += `<div class="ag-mes-s${lunes === lunesDeHoy ? ' act' : ''}">${celdas}</div>`;
   }
-  const nombreMes = primero.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-  return `<div class="ag-cal">
-    <div class="ag-cal-cab">${mes > hoy.slice(0, 7) ? '<span data-a="ag_mes" data-m="-1">‹</span>' : '<span style="visibility:hidden">‹</span>'}<b>${esc(agMayus(nombreMes))}</b><span data-a="ag_mes" data-m="1">›</span></div>
-    <div class="ag-cal-g">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((l) => `<i>${l}</i>`).join('')}${celdas.join('')}</div>
+  const nombreMes = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][m - 1] + ' ' + y;
+  const filtro = puedeCitar() ? `<span class="ag-mes-f">${[['todas', 'Todo'], ['mias', 'Lo mío']].map(([k, l]) => `<span class="${ag.filtro === k ? 'on' : ''}" data-a="ag_filtro" data-f="${k}">${l}</span>`).join('')}</span>` : '';
+  return `<div class="ag-mes">
+    <div class="ag-mes-cab">${mes > hoy.slice(0, 7) ? '<span data-a="ag_mes" data-m="-1" aria-label="Mes anterior">‹</span>' : '<span style="visibility:hidden">‹</span>'}<b data-a="ag_mes" data-m="0" title="Volver a este mes">${nombreMes}</b><span data-a="ag_mes" data-m="1" aria-label="Mes siguiente">›</span></div>
+    <div class="ag-mes-l">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((l) => `<i>${l}</i>`).join('')}</div>
+    ${filas}
+    <div class="ag-mes-pie"><span><u></u>Citas</span>${tareas ? '<span><u class="t"></u>Tareas</span>' : ''}<span class="grow"></span>${filtro}</div>
   </div>`;
+}
+
+/**
+ * Las tareas dentro de la agenda (V38.7, Enzo: «los pendientes sean las tareas que se van anotando… que la sección de
+ * tareas y agenda esté unificada… y se pueda escribir»). Arriba, la caja para anotar; debajo, lo que la app sabe que
+ * está a medias y las tareas por cuándo tocan. Con un día elegido en el mes, solo las de ese día (y lo que se anote va a él).
+ */
+function agTareasHTML(lista, g, avisos) {
+  const ag = V.agenda, t = V.tareas, dia = ag.dia;
+  const caja = `<div class="row g8" style="margin-bottom:12px">
+      <input class="inp grow" id="tarea-rapida" data-f="tareaRapida" value="${esc(t.rapida || '')}" maxlength="300" placeholder="${dia ? 'Anota algo para ese día y pulsa Intro…' : 'Anota algo y pulsa Intro…'}" autocomplete="off" enterkeyhint="done" style="min-width:0">
+      <button class="pill" data-a="tareaRapida" style="flex:none;align-self:stretch;padding:0 16px;border-radius:14px;background:var(--verde);color:#fff">Anotar</button>
+    </div>`;
+  const error = t.error ? `<div class="card" style="background:var(--rojo-cl);margin-bottom:10px"><div class="sub" style="color:var(--rojo)">${esc(t.error)}</div></div>` : '';
+  if (dia) {
+    const delDia = lista.filter((x) => x.fecha === dia).sort((a, b) => (a.hecha_at ? 1 : 0) - (b.hecha_at ? 1 : 0));
+    return `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;margin:26px 0 10px"><div class="ag-sec">Tareas de ese día</div>
+        <span class="pill" data-a="tareaNueva" data-d="${dia}" style="padding:8px 12px">+ Tarea</span></div>
+      ${caja}${error}${delDia.length ? delDia.map((x) => tareaCardHTML(x)).join('') : '<div class="tiny">Nada apuntado para ese día.</div>'}`;
+  }
+  const n = g.atrasadas.length + g.hoy.length + g.semana.length + g.despues.length + g.sinfecha.length;
+  const grupo = ([k, nombre, color]) => (g[k].length ? `<div class="lbl ta-grupo"${color ? ` style="color:${color}"` : ''}>${nombre} · ${g[k].length}</div>${g[k].map((x) => tareaCardHTML(x)).join('')}` : '');
+  // Lo de más adelante no estorba: se despliega al pedirlo.
+  const despues = g.despues.length ? `<div class="tiny ta-ver" data-a="ag_verDespues">${ag.verDespues ? 'Ocultar lo de más adelante' : 'Ver ' + (g.despues.length === 1 ? 'la de más adelante' : 'las ' + g.despues.length + ' de más adelante')}</div>${ag.verDespues ? g.despues.map((x) => tareaCardHTML(x)).join('') : ''}` : '';
+  const hechas = g.hechas.length ? `<div class="tiny ta-ver" data-a="tareasVerHechas">${t.verHechas ? 'Ocultar las hechas' : 'Ver las ' + g.hechas.length + ' hechas en los últimos 30 días'}</div>${t.verHechas ? g.hechas.map((x) => tareaCardHTML(x)).join('') : ''}` : '';
+  return `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;margin:26px 0 10px"><div class="ag-sec">Tareas${n ? ' · ' + n : ''}</div>
+      <span class="pill" data-a="tareaNueva" style="padding:8px 12px">+ Tarea</span></div>
+    ${caja}${error}
+    ${avisos.length ? `<div class="lbl ta-grupo" style="margin-top:0">Por resolver · ${avisos.length}</div>${avisos.join('')}` : ''}
+    ${!t.cargado ? '<div class="tiny">Cargando las tareas…</div>' : ''}
+    ${['atrasadas', 'hoy', 'semana', 'sinfecha'].map((k) => grupo(TAREA_GRUPOS.find((x) => x[0] === k))).join('')}
+    ${t.cargado && !n && !avisos.length ? '<div class="tiny" style="line-height:1.5">No hay nada pendiente. Escribe arriba lo que haya que hacer y pulsa Intro; después la abres para ponerle fecha, de quién es y a qué cliente o presupuesto va.</div>' : ''}
+    ${despues}${hechas}
+    <div class="tiny ta-ver" data-a="ir" data-v="tareas">Todas las tareas, por tipo y en calendario ›</div>`;
 }
 
 function vAgenda() {
@@ -16819,18 +16891,6 @@ function vAgenda() {
   const todas = citas;
   if (ag.dia) citas = citas.filter((x) => agDiaDe(x.inicio) === ag.dia);
   const sinCita = ag.clientes.filter((c) => agEstadoCliente(c).k === 'sin_cita').length;
-
-  // --- la semana que viene, de un vistazo: hoy y seis días más --------------
-  const porDia = {};
-  todas.forEach((x) => { const d = agDiaDe(x.inicio); porDia[d] = (porDia[d] || 0) + 1; });
-  const semana = [];
-  for (let i = 0; i < 7; i++) {
-    const t = new Date(hoy + 'T12:00:00'); t.setDate(t.getDate() + i);
-    const dia = fechaLocal(t.toISOString());
-    const n = porDia[dia] || 0;
-    const cls = ['ag-cal-d', dia === hoy ? 'hoy' : '', ag.dia === dia ? 'sel' : ''].filter(Boolean).join(' ');
-    semana.push(`<div class="${cls}" data-a="ag_dia" data-dia="${dia}"><i>${'LMXJVSD'[(t.getDay() + 6) % 7]}</i>${t.getDate()}<em>${'<u></u>'.repeat(Math.min(n, 4))}</em></div>`);
-  }
 
   // --- la próxima cita, grande: es lo que se necesita con el móvil en la mano
   const prox = todas[0] || null;
@@ -16857,9 +16917,9 @@ function vAgenda() {
     </div>`;
   };
 
-  // --- lo que está a medias, como tareas: cada una abre justo eso -----------
-  const tareas = [];
-  const tarea = (color, titulo, sub, accion, attrs) => tareas.push(`<div class="ag-tarea" ${attrs}>
+  // --- lo que la app sabe que está a medias: cada aviso abre justo eso -------
+  const avisos = [];
+  const tarea = (color, titulo, sub, accion, attrs) => avisos.push(`<div class="ag-tarea" ${attrs}>
       <span class="dot" style="background:${color}"></span>
       <div class="grow" style="min-width:0"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</div>
       <span class="pill">${accion}</span></div>`);
@@ -16880,22 +16940,26 @@ function vAgenda() {
     } else if (!pl.cargando) { A.cargarPresupuestos(); }
   }
   if (sinCita) tarea('var(--rojo)', sinCita === 1 ? '1 cliente sin cita' : sinCita + ' clientes sin cita', 'Falta ponerles día', 'Ver', 'data-a="ag_sinCita"');
-  // Tareas de la oficina (V37.6): las mías y las de todos que tocan hoy o se han pasado.
-  if (verTareas()) {
+  // --- las tareas (V38.7): las que se van anotando y las que salen de las fichas de los clientes (aplazados y
+  // próximas acciones). Con «Mías», solo las mías y las que no son de nadie.
+  const conTareas = verTareas();
+  let lasTareas = [];
+  if (conTareas) {
     tareasPedir();
-    const yoId = miEmpId(), mias = (V.tareas.filas || []).filter((x) => !x.hecha_at && x.fecha && x.fecha <= hoy && (!x.para || x.para === yoId));
-    const atras = mias.filter((x) => x.fecha < hoy).length, deHoy = mias.length - atras;
-    if (mias.length) tarea(atras ? 'var(--rojo)' : 'var(--ambar)', mias.length === 1 ? esc(mias[0].titulo) : mias.length + ' tareas pendientes',
-      [deHoy ? deHoy + ' para hoy' : '', atras ? atras + (atras === 1 ? ' atrasada' : ' atrasadas') : ''].filter(Boolean).join(' · '), 'Ver', 'data-a="ir" data-v="tareas"');
+    lasTareas = (V.tareas.filas || []).concat(tareasDeClientes());
+    if (ag.filtro === 'mias') lasTareas = lasTareas.filter((x) => !x.para || x.para === yoEmp);
+  } else {
+    // Quien no lleva tareas (un colaborador) sigue viendo el seguimiento de sus clientes como avisos.
+    const enSiete = agSumaDias(hoy, 7);
+    ag.clientes.filter((c) => c.proxima_accion && c.proxima_accion_at && c.proxima_accion_at <= hoy)
+      .sort((a, b) => String(a.proxima_accion_at).localeCompare(String(b.proxima_accion_at))).slice(0, 6)
+      .forEach((c) => tarea(c.proxima_accion_at < hoy ? 'var(--rojo)' : 'var(--ambar)', esc(c.nombre) + ' · ' + esc(c.proxima_accion),
+        (c.proxima_accion_at < hoy ? 'Vencida el ' + fechaCorta(c.proxima_accion_at + 'T12:00') : 'Para hoy') + (c.proxima_accion_por ? ' · ' + esc(agNombreEmp(c.proxima_accion_por)) : ''), 'Abrir', `data-a="ag_abrirCliente" data-id="${c.id}"`));
+    ag.clientes.filter((c) => c.aplazado_hasta && c.aplazado_hasta >= hoy && c.aplazado_hasta <= enSiete).slice(0, 4)
+      .forEach((c) => tarea('var(--ambar-o)', esc(c.nombre) + ' · aplazado', 'Toca retomarlo: ' + fechaCorta(c.aplazado_hasta + 'T12:00') + (c.aplazado_motivo ? ' · ' + esc(c.aplazado_motivo) : ''), 'Abrir', `data-a="ag_abrirCliente" data-id="${c.id}"`));
   }
-  // Seguimiento (etapa 71): acciones de hoy o vencidas, y aplazados que vuelven esta semana.
-  const enSiete = agSumaDias(hoy, 7);
-  ag.clientes.filter((c) => c.proxima_accion && c.proxima_accion_at && c.proxima_accion_at <= hoy)
-    .sort((a, b) => String(a.proxima_accion_at).localeCompare(String(b.proxima_accion_at))).slice(0, 6)
-    .forEach((c) => tarea(c.proxima_accion_at < hoy ? 'var(--rojo)' : 'var(--ambar)', esc(c.nombre) + ' · ' + esc(c.proxima_accion),
-      (c.proxima_accion_at < hoy ? 'Vencida el ' + fechaCorta(c.proxima_accion_at + 'T12:00') : 'Para hoy') + (c.proxima_accion_por ? ' · ' + esc(agNombreEmp(c.proxima_accion_por)) : ''), 'Abrir', `data-a="ag_abrirCliente" data-id="${c.id}"`));
-  ag.clientes.filter((c) => c.aplazado_hasta && c.aplazado_hasta >= hoy && c.aplazado_hasta <= enSiete).slice(0, 4)
-    .forEach((c) => tarea('var(--ambar-o)', esc(c.nombre) + ' · aplazado', 'Toca retomarlo: ' + fechaCorta(c.aplazado_hasta + 'T12:00') + (c.aplazado_motivo ? ' · ' + esc(c.aplazado_motivo) : ''), 'Abrir', `data-a="ag_abrirCliente" data-id="${c.id}"`));
+  const grupos = tareasGrupos(lasTareas);
+  const urgentes = grupos.atrasadas.length + grupos.hoy.length;
 
   const tarjeta = (x) => {
     const c = x.cliente || agCliente(x.cliente_id) || {};
@@ -16919,26 +16983,22 @@ function vAgenda() {
   const yo = userById(V.user.id) || {};
   const fechaHoy = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   const nComent = verMotor() ? comentariosPendientes().length : 0;
+  const citasHoy = todas.filter((x) => agDiaDe(x.inicio) === hoy).length, pendientes = avisos.length + nComent + urgentes;
 
   return `<div class="hdr">
     ${marcaSysefen(false)}
     <div class="lbl">${esc(agMayus(fechaHoy))}</div>
     <div class="row" style="justify-content:space-between;align-items:baseline;margin-top:4px">
-      <div class="h1">${puedeCitar() ? 'Hola, ' + esc((yo.nombre || '').split(' ')[0] || '') : 'Citas'}</div>
-      <div class="tiny" style="flex:none">${todas.filter((x) => agDiaDe(x.inicio) === hoy).length === 1 ? '1 cita hoy' : todas.filter((x) => agDiaDe(x.inicio) === hoy).length + ' citas hoy'}${tareas.length + nComent ? ' · ' + (tareas.length + nComent) + (tareas.length + nComent === 1 ? ' pendiente' : ' pendientes') : ''}</div>
-    </div>
-    <div class="ag-semana">${semana.join('')}</div>
-    <div class="row" style="justify-content:space-between;margin-top:10px">
-      <span class="tiny" data-a="ag_mesToggle" style="cursor:pointer;text-decoration:underline">${ag.verMes ? 'Ocultar el mes' : 'Ver el mes entero'}</span>
-      ${puedeCitar() ? `<span class="tiny">${[['todas', 'Todas'], ['mias', 'Mías']].map(([k, l]) => `<span data-a="ag_filtro" data-f="${k}" style="cursor:pointer;padding:4px 6px;${ag.filtro === k ? 'color:var(--tinta);font-weight:600;text-decoration:underline' : ''}">${l}</span>`).join('')}</span>` : ''}
+      <div class="h1">${puedeCitar() ? 'Hola, ' + esc((yo.nombre || '').split(' ')[0] || '') : conTareas ? 'Agenda' : 'Citas'}</div>
+      <div class="tiny" style="flex:none">${citasHoy === 1 ? '1 cita hoy' : citasHoy + ' citas hoy'}${pendientes ? ' · ' + pendientes + (pendientes === 1 ? ' pendiente' : ' pendientes') : ''}</div>
     </div>
     ${asisBarraHTML(false)}
   </div>
   <div class="scroll pad pb-nav sin-marca">
     ${agAvisoHTML()}
     ${ag.dia ? '' : comentariosClientesHTML()}
-    ${ag.verMes ? agCalendarioHTML(todas) : ''}
-    ${ag.dia ? `<div class="row" style="justify-content:space-between;margin:0 0 12px"><div class="sub">Solo el ${esc(agEtiquetaDia(ag.dia).toLowerCase())}</div><span class="tiny" data-a="ag_dia" data-dia="${ag.dia}" style="cursor:pointer;text-decoration:underline">Ver todas</span></div>` : ''}
+    ${agMesHTML(todas, conTareas ? lasTareas : null)}
+    ${ag.dia ? `<div class="row" style="justify-content:space-between;margin:0 0 12px"><div class="sub">Solo el ${esc(agEtiquetaDia(ag.dia).toLowerCase())}</div><span class="tiny" data-a="ag_dia" data-dia="${ag.dia}" style="cursor:pointer;text-decoration:underline">Ver todo</span></div>` : ''}
     ${ag.dia && !citas.length ? `<div class="card" style="margin-bottom:14px"><div class="sub">Ese día no hay citas.${puedeCitar() ? ' Para poner una, abre el cliente y dale a «Poner cita».' : ''}</div></div>` : ''}
     ${prox && !ag.dia ? proxHTML(prox) : ''}
     ${!prox && !ag.dia && ag.cargado && !ag.error ? `<div class="card"><div class="h2">Sin citas próximas</div><div class="sub" style="margin-top:6px">${puedeCitar() ? 'Da de alta un cliente en Clientes y ponle día.' : 'El equipo de presupuestos no tiene citas por delante.'}</div></div>` : ''}
@@ -16946,7 +17006,7 @@ function vAgenda() {
       const delDia = resto.filter((x) => agDiaDe(x.inicio) === dia);
       return `<div class="row" style="justify-content:space-between;align-items:baseline;gap:10px;margin:${i || !ag.dia ? 26 : 0}px 0 10px"><div class="ag-sec">${esc(agEtiquetaDia(dia))}</div><span class="ag-sec-n">${delDia.length === 1 ? '1 cita' : delDia.length + ' citas'}</span></div>${delDia.map(tarjeta).join('')}`;
     }).join('')}
-    ${tareas.length && !ag.dia ? `<div class="row" style="justify-content:space-between;align-items:baseline;margin:26px 0 10px"><div class="ag-sec">Pendiente</div><span class="ag-sec-n">${tareas.length}</span></div>${tareas.join('')}` : ''}
+    ${conTareas ? agTareasHTML(lasTareas, grupos, avisos) : avisos.length && !ag.dia ? `<div class="row" style="justify-content:space-between;align-items:baseline;margin:26px 0 10px"><div class="ag-sec">Pendiente</div><span class="ag-sec-n">${avisos.length}</span></div>${avisos.join('')}` : ''}
     ${puedeCitar() ? `<div class="card row" data-a="ag_visitas" style="margin-top:18px;cursor:pointer">
       <div class="grow"><div style="font:600 15px var(--sans)">Todas las visitas</div>
       <div class="sub" style="font-size:12px;margin-top:4px">Las fichas tomadas: sin cerrar, por enviar y en Teamleader.</div></div>
@@ -17713,6 +17773,32 @@ async function esPrepararInforme() {
 function esRefrescarLado() { const el = document.getElementById('es-lado'); if (el) el.innerHTML = esLadoHTML(); const c = document.getElementById('es-cab'); if (c) c.innerHTML = esCabHTML(); }
 function esCambio(soloPaneles) { const E = esEstado(); E.sucio = true; esRecalcular(); esPintarMapa(soloPaneles); esRefrescarLado(); }
 
+/* La forma de la cubierta (V38.7, Enzo, 22-12-2026: «que se pueda elegir entre cubierta plana, dos aguas y así las
+ * opciones necesarias, para no estar siempre eligiendo el alero»). Se elige antes de dibujar; con dos o cuatro aguas se
+ * dibuja el contorno entero del tejado y salen sus faldones, cada uno con el alero en su borde (estudio.partirCubierta). */
+const ES_FORMAS = [['un_agua', 'Un agua', 'Dibuja el faldón: el alero se pone solo en el lado que más mira al sur. Si es otro, se cambia con «Tocar el alero».'],
+  ['dos_aguas', 'Dos aguas', 'Dibuja el contorno entero del tejado: salen los dos faldones, con la cumbrera por el medio a lo largo y cada alero en su borde.'],
+  ['cuatro_aguas', 'Cuatro aguas', 'Dibuja el contorno entero del tejado: salen los cuatro faldones (dos largos y dos testeros), cada uno con su alero.'],
+  ['plana', 'Plana', 'Dibuja la cubierta: los paneles van sobre estructura inclinada, mirando al sur.']];
+const esForma = () => { const f = esEstado().forma; return ES_FORMAS.some((x) => x[0] === f) ? f : 'un_agua'; };
+/** Los faldones de una cubierta de esa forma con ese contorno ([lat, lng]…): uno, dos o cuatro, cada uno con su alero. */
+function esFaldonesDe(pts, forma, girada, desde) {
+  const origen = estudio.centroDe(pts), pol = pts.map((p) => estudio.aLocal(p, origen));
+  const partes = estudio.partirCubierta(pol, forma, girada);
+  const cub = partes.length > 1 ? { id: uid(), forma, girada: !!girada, contorno: pts } : null;
+  return partes.map((x, i) => Object.assign({ id: uid(), nombre: 'Faldón ' + (desde + i + 1), puntos: x.pol.map((q) => estudio.aGeo(q, origen)), alero: x.alero, azimut: estudio.azimutDeAlero(x.pol, x.alero), obstaculos: [], quitados: [], sueltos: [] },
+    ES_FALDON, forma === 'plana' ? Object.assign({ tipo: 'plana' }, ES_PLANA) : null, cub ? { cub } : null));
+}
+/** Los dos faldones de una cubierta a dos aguas, si siguen como salieron (sin mover, sin obstáculos ni paneles a mano): a esos se les puede girar la cumbrera. */
+function esDosAguasIntacta(f) {
+  const D = esEstado().d; if (!D || !f || !f.cub || f.cub.forma !== 'dos_aguas' || !Array.isArray(f.cub.contorno)) return null;
+  const grupo = D.faldones.filter((x) => x.cub && x.cub.id === f.cub.id);
+  if (grupo.length !== 2 || grupo.some((x) => (x.obstaculos || []).length || (x.sueltos || []).length || (x.quitados || []).length || x.manual)) return null;
+  const sale = esFaldonesDe(f.cub.contorno, 'dos_aguas', f.cub.girada, 0);
+  const igual = (a, b) => a.length === b.length && a.every((q, i) => Math.abs(q[0] - b[i][0]) < 1e-7 && Math.abs(q[1] - b[i][1]) < 1e-7);
+  return sale.length === 2 && grupo.every((x, i) => igual(x.puntos, sale[i].puntos)) ? grupo : null;
+}
+
 const ES_ESCUCHA = {
   alDibujar(tipo, pts) {
     const E = esEstado(), d = E.d; if (!d) return;
@@ -17723,9 +17809,9 @@ const ES_ESCUCHA = {
       f.obstaculos = (f.obstaculos || []).concat([pts]);
       return esCambio();
     }
-    const origen = estudio.centroDe(pts), pol = pts.map((p) => estudio.aLocal(p, origen)), alero = estudio.aleroDeAzimut(pol, 0);
-    const f = Object.assign({ id: uid(), nombre: 'Faldón ' + (d.faldones.length + 1), puntos: pts, alero, azimut: estudio.azimutDeAlero(pol, alero), obstaculos: [], quitados: [], sueltos: [] }, ES_FALDON);
-    d.faldones.push(f); E.sel = f.id;
+    const origen = estudio.centroDe(pts), nuevos = esFaldonesDe(pts, esForma(), false, d.faldones.length);
+    if (!nuevos.length) return;
+    nuevos.forEach((f) => d.faldones.push(f)); E.sel = nuevos[0].id;
     if (d.lat == null) { d.lat = origen[0]; d.lng = origen[1]; }
     esCambio();
   },
@@ -17870,7 +17956,7 @@ A.es = async (a, d) => {
     return esMontar3D();
   }
   // Dibujar, buscar o tocar el alero se hace en el mapa: si se está en 3D, se vuelve a él.
-  if (E.v3d && ['es_dibujar', 'es_obstaculo', 'es_alero', 'es_buscar', 'es_sug', 'es_cliDir', 'es_catastro', 'es_porMedidas', 'es_ponerPanel'].includes(a)) { E.v3d = false; esMontar3D(); }
+  if (E.v3d && ['es_dibujar', 'es_obstaculo', 'es_alero', 'es_buscar', 'es_sug', 'es_cliDir', 'es_catastro', 'es_porMedidas', 'es_ponerPanel', 'es_cumbrera'].includes(a)) { E.v3d = false; esMontar3D(); }
   if (a === 'es_imprimir') { const n = await esPrepararInforme(); if (n) salidaImpresion(n, 'Estudio solar', S.empresa + ' · Estudio solar' + (D.cliente_nombre ? ' · ' + D.cliente_nombre : '')); return; }
   if (a === 'es_pdf') {
     const n = await esPrepararInforme(); if (!n) return;
@@ -17895,12 +17981,26 @@ A.es = async (a, d) => {
     if (!estudio.mapaListo()) return;
     if (D.vista && D.vista.zoom < 17) return toast('Acércate antes a la casa en el mapa');
     estudio.cancelar(); E.modo = null;
-    const centro = estudio.centroMapa(), pts = estudio.rectangulo(ES_RECT.largo, ES_RECT.fondo, 0).map((q) => estudio.aGeo(q, centro));
-    const nuevo = Object.assign({ id: uid(), nombre: 'Faldón ' + (D.faldones.length + 1), puntos: pts, alero: 0, azimut: 0, obstaculos: [], quitados: [], sueltos: [] }, ES_FALDON);
-    D.faldones.push(nuevo); E.sel = nuevo.id; E.tabF = 'tejado';
+    // A dos y a cuatro aguas, una planta de 10 × 8 (a dos aguas, dos faldones de 10 × 4). Como todo aquí, solo para empezar.
+    const forma = esForma(), med = forma === 'dos_aguas' || forma === 'cuatro_aguas' ? [10, 8] : [ES_RECT.largo, ES_RECT.fondo];
+    const centro = estudio.centroMapa(), pts = estudio.rectangulo(med[0], med[1], 0).map((q) => estudio.aGeo(q, centro));
+    const nuevos = esFaldonesDe(pts, forma, false, D.faldones.length);
+    if (!nuevos.length) return;
+    nuevos.forEach((x) => D.faldones.push(x)); E.sel = nuevos[0].id; E.tabF = 'tejado';
     if (D.lat == null) { D.lat = centro[0]; D.lng = centro[1]; }
     return esCambio();
   }
+  if (a === 'es_forma') { E.forma = d.v; return esRefrescarLado(); }
+  // Girar la cumbrera de una cubierta a dos aguas recién dibujada: los dos faldones se rehacen partiendo el contorno a lo ancho.
+  if (a === 'es_cumbrera' && f) {
+    const grupo = esDosAguasIntacta(f); if (!grupo) return;
+    const i = D.faldones.indexOf(grupo[0]), nuevos = esFaldonesDe(f.cub.contorno, 'dos_aguas', !f.cub.girada, i);
+    if (nuevos.length !== 2) return toast('Con ese contorno no se puede girar la cumbrera');
+    nuevos.forEach((n, k) => ['nombre', 'inclinacion', 'altura', 'orientacion', 'margen', 'sep_col', 'sep_fila', 'margen_obst'].forEach((c) => { if (grupo[k][c] != null) n[c] = grupo[k][c]; }));
+    D.faldones = D.faldones.filter((x) => !grupo.includes(x)); D.faldones.splice(i, 0, nuevos[0], nuevos[1]); E.sel = nuevos[0].id;
+    return esCambio();
+  }
+  if (a === 'es_presupuesto') return esHacerPresupuesto();
   if (a === 'es_tab') { E.tabF = d.t === 'paneles' ? 'paneles' : 'tejado'; return esRefrescarLado(); }
   // Pasar a rectángulo un faldón dibujado a mano, para poder escribirle las medidas. Cambia lo dibujado: se pregunta.
   if (a === 'es_rect' && f) {
@@ -18189,6 +18289,47 @@ async function esGuardar() {
   E.guardando = false; esRefrescarLado();
 }
 
+/* --- del estudio al presupuesto (V38.7, Enzo, 22-12-2026: «tener la opción de crear presupuesto en base al estudio solar») ---
+ * No calcula nada aquí: abre el presupuesto de fotovoltaica sin visita con lo que el estudio ya sabe (cliente, paneles y
+ * sus vatios, inversor y fases si están elegidos, cubierta inclinada o plana, cómo van los paneles, consumo y batería de
+ * la parte de ahorro). Lo demás (distancias, medios, tipo de teja o chapa…) se completa en esa pantalla, como siempre. */
+function esDatosPresupuesto() {
+  const E = esEstado(), D = E.d; if (!D) return null;
+  const t = esTotales(), p = esPanel(), r = esResultado(), x = esEco() || {};
+  const con = D.faldones.filter((f) => ((E.calc[f.id] || {}).n || 0) > 0), mayor = con.slice().sort((a, b) => E.calc[b.id].n - E.calc[a.id].n)[0] || null;
+  const marca = r && r.inversor && ['fronius', 'deye', 'huawei', 'enphase'].includes(String(r.inversor.marca || '').toLowerCase()) ? String(r.inversor.marca).toLowerCase() : '';
+  const consumo = esEcoConsumo(), bat = esMiles(String(x.bateria || '').replace('.', ','));
+  const d = { cat: 'solar', libre: false, paneles: String(t.n), kwp: '', estudio_id: D.id || null,
+    cubierta: con.length && con.every((f) => f.tipo === 'plana') ? 'plana_transitable' : 'teja_arabe', orientacion: mayor && mayor.orientacion === 'horizontal' ? 'horizontal' : 'vertical' };
+  if (p && Number(p.wp) > 0) d.wp = Number(p.wp);
+  if (marca) d.inversor = marca;
+  if (D.fases === 1 || D.fases === 3) d.fases = D.fases === 3 ? 'trifasico' : 'monofasico';
+  if (consumo.kwh > 0 && consumo.de !== 'factura') d.consumo = String(Math.round(consumo.kwh));
+  if (bat > 0) d.bateria = String(bat).replace('.', ',');
+  if (D.cliente_id) { d.clienteId = D.cliente_id; d.cliente = D.cliente_nombre || ''; }
+  return d;
+}
+/** En una frase, lo que se lleva al presupuesto. */
+function esPresuResumen() {
+  const d = esDatosPresupuesto(); if (!d) return '';
+  const t = esTotales();
+  return [esCifra(t.n) + (t.n === 1 ? ' panel' : ' paneles') + (d.wp ? ' de ' + esCifra(d.wp) + ' Wp' : '') + ' (' + esCifra(t.kwp, 2) + ' kWp)', d.inversor ? 'inversor ' + nombreMarcaFV(d.inversor) : '', d.fases ? (d.fases === 'trifasico' ? 'trifásico' : 'monofásico') : '',
+    d.cubierta === 'plana_transitable' ? 'cubierta plana' : 'cubierta inclinada', d.bateria ? 'batería de ' + d.bateria + ' kWh' : '', d.cliente ? 'para ' + d.cliente : ''].filter(Boolean).join(', ');
+}
+async function esHacerPresupuesto() {
+  const E = esEstado(), D = E.d; if (!D || esColaborador()) return;
+  if (!esTotales().n) return toast('El estudio no tiene paneles todavía');
+  // Lo que haya sin guardar se guarda antes de salir: al volver, el estudio está como se dejó.
+  if (E.sucio || !D.id) { await esGuardar(); if (E.sucio || !D.id) return; }
+  const d = esDatosPresupuesto(), nombre = D.nombre || D.direccion || 'Estudio solar';
+  E.salir = false; E.d = null; E.puesto = null; estudio.cancelar();
+  A.presuNuevo();
+  Object.assign(V.suelto, d);
+  V.volverPila = []; V.volverA = null;
+  V.presu.deEstudio = { id: d.estudio_id, nombre };
+  render();
+}
+
 /* --- lo que se ve --- */
 // La lista, filtrada por lo escrito en el buscador (nombre del estudio, cliente o dirección).
 function esListaHTML() {
@@ -18294,6 +18435,7 @@ function esFaldonHTML(f, i) {
       <span class="pill" data-a="es_obstaculo" style="${E.modo === 'obstaculo' ? 'background:var(--verde);color:#fff' : ''}">+ Obstáculo</span>
     </div>
     ${(f.obstaculos || []).length ? `<div class="tiny" style="margin-top:8px">${f.obstaculos.map((_, k) => `Obstáculo ${k + 1} · <span data-a="es_quitarObst" data-i="${k}" style="text-decoration:underline;cursor:pointer">quitar</span>`).join('<br>')}</div>` : ''}
+    ${esDosAguasIntacta(f) ? `<div class="tiny" style="margin-top:10px;line-height:1.5">Es una cubierta a dos aguas con la cumbrera ${f.cub.girada ? 'a lo ancho' : 'a lo largo'}. Si va al revés: <span data-a="es_cumbrera" style="text-decoration:underline;cursor:pointer">girar la cumbrera</span>.</div>` : ''}
     <div class="tiny" style="margin-top:10px;line-height:1.5">Para mover el faldón entero, arrastra en el mapa el botón redondo <b>✥</b> que tiene junto a una esquina.</div>`;
   const paneles = `
     <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
@@ -18473,18 +18615,21 @@ function esResultadoHTML() {
 function esLadoHTML() {
   const E = esEstado(), D = E.d;
   if (!D) return '';
-  const dibujando = E.modo === 'faldon' || E.modo === 'obstaculo';
+  const dibujando = E.modo === 'faldon' || E.modo === 'obstaculo', forma = esForma();
   return `${E.salir ? `<div class="card" style="margin-bottom:12px"><b>Hay cambios sin guardar.</b><div class="row g8" style="margin-top:10px"><span class="pill pill-verde" data-a="es_guardar">Guardar</span><span class="pill" data-a="es_volver">Salir sin guardar</span><span class="pill" data-a="es_seguir">Seguir aquí</span></div></div>` : ''}
     ${E.catError ? esAviso(esc(E.catError)) : ''}
     ${esClienteHTML()}
     <div class="row g8"><input class="inp" data-f="es:busq" value="${esc(E.busq || '')}" placeholder="Dirección: calle, número y municipio" autocomplete="off" style="flex:1;min-width:0;padding:11px 12px"><span class="pill" data-a="es_buscar" style="flex:none">${E.buscando ? '…' : 'Buscar'}</span></div>
     <div id="es-sug">${esSugHTML()}</div>
+    ${dibujando ? '' : `<div class="lbl" style="margin-top:14px">Forma de la cubierta</div>
+    <div class="row g8" style="margin-top:8px;flex-wrap:wrap">${ES_FORMAS.map(([k, t]) => `<span class="chip${forma === k ? ' on' : ''}" data-a="es_forma" data-v="${k}" style="padding:8px 11px;font-size:12px">${t}</span>`).join('')}</div>
+    <div class="tiny" style="margin-top:8px;line-height:1.5">${ES_FORMAS.find((x) => x[0] === forma)[2]}</div>`}
     <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
-      ${dibujando ? `<span class="pill" data-a="es_cancelar" style="background:var(--verde);color:#fff">Cancelar el dibujo</span>` : `<span class="pill pill-verde" data-a="es_dibujar">+ Dibujar faldón</span><span class="pill" data-a="es_porMedidas" title="Un faldón rectangular al que se le escriben las medidas">+ Por medidas</span>`}
+      ${dibujando ? `<span class="pill" data-a="es_cancelar" style="background:var(--verde);color:#fff">Cancelar el dibujo</span>` : `<span class="pill pill-verde" data-a="es_dibujar">${forma === 'un_agua' ? '+ Dibujar faldón' : '+ Dibujar cubierta'}</span><span class="pill" data-a="es_porMedidas" title="${forma === 'dos_aguas' || forma === 'cuatro_aguas' ? 'Una cubierta de 10 × 8 m para empezar: se lleva a su sitio y se le cambian las medidas o las esquinas' : 'Rectangular, para escribirle las medidas'}">+ Por medidas</span>`}
       <span class="pill" data-a="es_catastro" style="${E.catastro ? 'background:var(--tinta-f);color:#fff' : ''}">Catastro</span>
     </div>
-    ${dibujando ? `<div class="tiny" style="margin-top:8px;line-height:1.5">${E.modo === 'obstaculo' ? 'Marca las esquinas del obstáculo (chimenea, claraboya, máquina…)' : 'Marca las esquinas del faldón, una a una'} y cierra tocando la primera. Luego se pueden mover.</div>` : ''}
-    ${!D.faldones.length && !dibujando ? `<div class="tiny" style="margin-top:10px;line-height:1.5">Busca la dirección o acércate en el mapa, y dibuja cada faldón del tejado por separado (cada cara que mira a un lado distinto).</div>` : ''}
+    ${dibujando ? `<div class="tiny" style="margin-top:8px;line-height:1.5">${E.modo === 'obstaculo' ? 'Marca las esquinas del obstáculo (chimenea, claraboya, máquina…)' : forma === 'dos_aguas' || forma === 'cuatro_aguas' ? 'Marca las esquinas del contorno del tejado, una a una' : 'Marca las esquinas del faldón, una a una'} y cierra tocando la primera. Luego se pueden mover.</div>` : ''}
+    ${!D.faldones.length && !dibujando ? `<div class="tiny" style="margin-top:10px;line-height:1.5">Busca la dirección o acércate en el mapa, elige la forma de la cubierta y dibújala. Un tejado con más caras o más cuerpos se hace por partes.</div>` : ''}
     ${D.faldones.map(esFaldonHTML).join('')}
     <div class="lbl" style="margin-top:18px">Equipos</div>
     <div class="es-campos" style="grid-template-columns:1fr">
@@ -18495,6 +18640,8 @@ function esLadoHTML() {
     <div id="es-total" style="margin-top:14px;font:400 15px/1.5 var(--sans)">${esTotalHTML()}</div>
     <div class="btn btn-verde" data-a="es_calcular" style="margin-top:12px;padding:15px;font-size:15px;${E.calculando ? 'opacity:.6' : ''}">${E.calculando ? 'Calculando…' : esEcoEnvio() ? 'Calcular strings, producción y ahorro' : 'Calcular strings y producción'}</div>
     <div id="es-res">${esResultadoHTML()}</div>
+    ${esTotales().n && !esColaborador() ? `<div class="btn" data-a="es_presupuesto" style="margin-top:16px;padding:14px;font-size:15px;background:var(--tinta-f);color:#fff">Crear el presupuesto con este estudio</div>
+    <div class="tiny" style="margin-top:6px;line-height:1.5">Abre un presupuesto de fotovoltaica con ${esc(esPresuResumen())}. Antes de calcular se revisa y se completa (distancias, medios, batería…).</div>` : ''}
     ${esTotales().n ? `<div class="row g8" style="margin-top:16px;flex-wrap:wrap">${enMovil() ? '<span class="pill" data-a="es_imprimir">Sacar el informe en PDF</span>' : '<span class="pill" data-a="es_imprimir">Imprimir el informe</span><span class="pill" data-a="es_pdf">Descargar en PDF</span>'}</div>` : ''}
     <div class="tiny" style="margin-top:18px;line-height:1.5">Las medidas salen de la foto aérea (un píxel son unos 25 cm y el tejado puede salir algo desplazado): sirven para presupuestar y se confirman en la visita. No se calculan sombras.</div>
     ${D.id ? `<div class="row g8" style="margin-top:14px">${E.borrar ? `<span class="pill" data-a="es_borrar" style="background:var(--rojo);color:#fff">Sí, borrar el estudio</span><span class="pill" data-a="es_noBorrar">No</span>` : `<span class="tiny" data-a="es_borrar" style="text-decoration:underline;cursor:pointer">Borrar este estudio</span>`}</div>` : ''}`;
@@ -18508,9 +18655,9 @@ function nav(v) {
   const items = esColaborador()
     ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px']]   // el Perfil, desde la foto de la cabecera (V38.4)
     : esPresupuestos()
-    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['tareas', 'Tareas', '6px 6px 6px 99px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px'], ...(LEGALIZACIONES ? [['legalizaciones', 'Legaliz.', '6px']] : [])]
+    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px']]
     : esAdmin()
-    ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Citas', '6px'], ['tareas', 'Tareas', '6px 6px 6px 99px']]
+    ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Agenda', '6px']]
     : puedeCrear()
     ? [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px']]
     : [['hoy', 'Hoy', '99px'], ['obras', 'Obras', '5px'], ['horas', 'Horas', '2px']];
@@ -18519,12 +18666,13 @@ function nav(v) {
     || (id === 'obras' && v === 'obra')
     || (id === 'horas' && ['imputar', 'revisarImp', 'resumenImp'].includes(v))
     || (id === 'obras' && ['alta', 'planificacion'].includes(v))
-    || (id === 'legalizaciones' && v === 'legalizacion')
+    || (id === 'obras' && ['legalizaciones', 'legalizacion'].includes(v) && (esPresupuestos() || V.legDesde === 'obras'))
     || (id === 'empleados' && (v === 'empleado' || v === 'planilla'))
     || (id === 'visitas' && v === 'visita')
     || (id === 'presupuestos' && ['presuNuevo', 'presupuestoVer'].includes(v))
     || (id === 'estudios' && v === 'estudio')
     || (id === 'hoy' && esAdmin() && ['presupuestos', 'presuNuevo', 'presupuestoVer'].includes(v))
+    || (id === 'agenda' && v === 'tareas')
     || (id === 'agenda' && (v === 'citaVer' || (!esPresupuestos() && (v === 'clientes' || v === 'clienteVer'))))
     || (id === 'clientes' && ['clienteVer', 'visitas', 'visita'].includes(v));
   return `<div class="nav">${items.map(([id, l, r]) => `<div class="${act(id) ? 'on' : ''}" data-a="ir" data-v="${id}"><i style="border-radius:${r}"></i><span>${l}</span></div>`).join('')}</div>`;
@@ -19993,7 +20141,8 @@ document.addEventListener('click', (e) => {
   if (a === 'presuIdioma') return A.presuIdioma(d.k);
   if (a === 'presuATeamleader') return A.presuATeamleader();
   if (a === 'presuGuardadoATL') return A.presuGuardadoATL();
-  if (a === 'abrirLegalizaciones') return A.abrirLegalizaciones();
+  if (a === 'abrirLegalizaciones') return A.abrirLegalizaciones(d.de);
+  if (a === 'legDesdeObras') return A.legDesdeObras();
   if (a === 'legNueva') return A.legNueva(d.id);
   if (a === 'legAbrir') return A.legAbrir(d.id);
   if (a === 'legPaso') return A.legPaso(d.id);

@@ -14,7 +14,7 @@ const LEGALIZACIONES = true;   // false lo esconde otra vez
 
 Con `true` están:
 
-- la pestaña **Legaliz.** en la barra de abajo de presupuestos (no la del colaborador);
+- el botón **Legalizaciones** en Obras, debajo de «+ Nueva», para presupuestos, jefes y Administración (no el colaborador); hasta la V38.6 era la pestaña «Legaliz.» de presupuestos (V38.7, 22-12-2026);
 - la tarjeta **Legalizaciones fotovoltaicas** en Ajustes / Perfil (presupuestos, jefes y Administración);
 - el bloque **Legalizaciones · datos fijos** en Ajustes (solo Administración);
 - el botón **Legalización fotovoltaica** en la ficha de cada obra.

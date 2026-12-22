@@ -32,9 +32,25 @@ yoSoy('u5'); comprueba('colaborador: no', !verLegalizaciones());
 
 titulo('las entradas');
 yoSoy('u0');
-comprueba('presupuestos: pestaña «Legaliz.» en la barra de abajo, la última (el Perfil va en la foto desde la V38.4)', /data-v="legalizaciones"/.test(nav('agenda')) && nav('agenda').indexOf('Legaliz.') > -1 && nav('agenda').indexOf('data-v="ajustes"') === -1 && /Legaliz\.<\/span><\/div><\/div>$/.test(nav('agenda')));
-comprueba('presupuestos: la barra sigue con Tareas, Solar, Facturas y Obras', ['tareas', 'estudios', 'facturas', 'obras'].every(function (v) { return nav('agenda').indexOf('data-v="' + v + '"') > -1; }));
-comprueba('y queda marcada también dentro de una legalización', nav('legalizaciones').indexOf('class="on" data-a="ir" data-v="legalizaciones"') > -1 && nav('legalizacion').indexOf('class="on" data-a="ir" data-v="legalizaciones"') > -1);
+// V38.7 (Enzo, 22-12-2026): «la pestaña Legalización la dejemos debajo de + Nueva en la sección de Obra».
+comprueba('presupuestos: ya no es pestaña de la barra', nav('agenda').indexOf('data-v="legalizaciones"') < 0 && nav('agenda').indexOf('Legaliz.') < 0 && nav('agenda').indexOf('data-v="ajustes"') === -1);
+comprueba('presupuestos: la barra sigue con Solar, Facturas y Obras', ['estudios', 'facturas', 'obras'].every(function (v) { return nav('agenda').indexOf('data-v="' + v + '"') > -1; }));
+V.view = 'obras';
+comprueba('en Obras, el botón «Legalizaciones» debajo de «+ Nueva»', /data-a="nuevaObra"[^>]*>\+ Nueva<\/button>\s*<button class="pill" data-a="legDesdeObras"[^>]*>Legalizaciones<\/button>/.test(vObras()));
+A.legDesdeObras();
+igual('lleva a la lista', V.view, 'legalizaciones');
+comprueba('que vuelve a Obras', vLegalizaciones().indexOf('data-a="ir" data-v="obras">‹ Obras') > -1);
+comprueba('y dentro queda encendida la pestaña Obras', nav('legalizaciones').indexOf('class="on" data-a="ir" data-v="obras"') > -1 && nav('legalizacion').indexOf('class="on" data-a="ir" data-v="obras"') > -1);
+yoSoy('u2'); V.view = 'obras';
+comprueba('Administración: también lo tiene en Obras', vObras().indexOf('data-a="legDesdeObras"') > -1);
+A.legDesdeObras();
+comprueba('y vuelve a Obras si entró por ahí', vLegalizaciones().indexOf('‹ Obras') > -1 && nav('legalizaciones').indexOf('class="on" data-a="ir" data-v="obras"') > -1);
+A.abrirLegalizaciones('ajustes');
+comprueba('desde Ajustes sigue volviendo a Ajustes', vLegalizaciones().indexOf('‹ Ajustes') > -1 && vLegalizaciones().indexOf('‹ Obras') < 0);
+yoSoy('u5'); V.view = 'obras';
+comprueba('un colaborador no lo tiene', vObras().indexOf('legDesdeObras') < 0);
+yoSoy('u4'); comprueba('ni un operario', vObras().indexOf('legDesdeObras') < 0);
+V.legDesde = null; yoSoy('u0');
 comprueba('las dos pantallas llevan la barra de navegación', VISTAS_CON_NAV.indexOf('legalizaciones') > -1 && VISTAS_CON_NAV.indexOf('legalizacion') > -1);
 yoSoy('u5');
 comprueba('colaborador: sin pestaña y sin tarjeta', nav('agenda').indexOf('legalizaciones') < 0 && vAjustes().indexOf('abrirLegalizaciones') < 0);
@@ -96,7 +112,7 @@ Promise.resolve().then(function () { return new Promise(function (ok) { setTimeo
 
   titulo('la barra no se pierde (lección de la V37.8)');
   V.view = 'legalizaciones';
-  comprueba('desde la lista se puede ir a cualquier otra pestaña', ['agenda', 'clientes', 'presupuestos', 'tareas', 'obras'].every(function (v) { return nav('legalizaciones').indexOf('data-v="' + v + '"') > -1; }));   // (al perfil, por la foto de la Agenda: V38.5)
+  comprueba('desde la lista se puede ir a cualquier otra pestaña', ['agenda', 'clientes', 'presupuestos', 'estudios', 'obras'].every(function (v) { return nav('legalizaciones').indexOf('data-v="' + v + '"') > -1; }));   // (al perfil, por la foto de la Agenda: V38.5)
   V.user = null; V.view = 'login'; V.sheet = null; V.legVer = null; V.legErr = null;
   resultado();
 }).catch(function (e) { print('ERROR: ' + e + '\n' + (e.stack || '')); });

@@ -361,6 +361,66 @@ export function hacerRectangulo(f) {
   const u1 = Math.min.apply(null, P.map((p) => p[0])), u2 = Math.max.apply(null, P.map((p) => p[0])), v1 = Math.min.apply(null, P.map((p) => p[1])), v2 = Math.max.apply(null, P.map((p) => p[1]));
   return { puntos: [[u1, v1], [u2, v1], [u2, v2], [u1, v2]].map((q) => aGeo(esXY(q, e), o)), alero: 0 };
 }
+/* ---------- la forma de la cubierta (V38.7, Enzo, 22-12-2026) ----------
+ * «Que se pueda elegir entre cubierta plana, dos aguas y así… para no estar siempre eligiendo el alero.»
+ * Se dibuja el contorno entero del tejado y aquí se parte en sus faldones, cada uno con el alero en su borde de fuera:
+ *   un_agua / plana  el contorno tal cual; el alero (o el lado al que miran los paneles) es el que más mira al sur.
+ *   dos_aguas        la cumbrera va por el medio, paralela al lado más largo (`girada`: a lo ancho): dos faldones.
+ *   cuatro_aguas     cumbrera a lo largo y limas a 45°: dos faldones largos (trapecios) y dos testeros (triángulos).
+ * La cumbrera se pone en el eje del rectángulo que envuelve al contorno; cada faldón es el trozo del contorno que cae
+ * en su parte, así que un contorno que no sea un rectángulo perfecto se respeta. Supuesto: las dos (o cuatro) aguas
+ * son simétricas; si la cumbrera no está en el medio, se mueven después las esquinas en el mapa. */
+export const FORMAS_CUBIERTA = ['un_agua', 'dos_aguas', 'cuatro_aguas', 'plana'];
+/** El trozo de `pol` que cae dentro de `zona` (convexa). Sutherland-Hodgman, con los dos en metros. */
+function esRecortar(pol, zona) {
+  const s = areaConSigno(zona) >= 0 ? 1 : -1;
+  let sale = pol.slice();
+  for (let i = 0; i < zona.length && sale.length; i++) {
+    const a = zona[i], b = zona[(i + 1) % zona.length], entra = sale; sale = [];
+    const lado = (p) => s * esLado(p, a, b);
+    for (let k = 0; k < entra.length; k++) {
+      const p = entra[k], q = entra[(k + 1) % entra.length], dp = lado(p), dq = lado(q);
+      if (dp >= -ES_EPS) sale.push(p);
+      if ((dp > ES_EPS && dq < -ES_EPS) || (dp < -ES_EPS && dq > ES_EPS)) { const t = dp / (dp - dq); sale.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+  }
+  // Sin puntos repetidos ni seguidos en el mismo sitio.
+  return sale.filter((p, i) => { const q = sale[(i + sale.length - 1) % sale.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; });
+}
+/**
+ * Los faldones de una cubierta de esa forma dibujada con ese contorno ([[x, y]…] en metros):
+ * [{ pol, alero }] con el alero ya en su sitio. `girada`: la cumbrera, a lo ancho en vez de a lo largo (dos aguas).
+ */
+export function partirCubierta(pol, forma, girada) {
+  if (!pol || pol.length < 3) return [];
+  const entero = () => [{ pol: pol.slice(), alero: aleroDeAzimut(pol, 0) }];
+  if (forma !== 'dos_aguas' && forma !== 'cuatro_aguas') return entero();
+  // Los ejes: `u` a lo largo del lado más largo del contorno; `v`, a escuadra.
+  let largo = -1, u = [1, 0];
+  for (let i = 0; i < pol.length; i++) { const a = pol[i], b = pol[(i + 1) % pol.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > largo + 1e-9) { largo = l; u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; } }
+  let e = { u, v: [-u[1], u[0]] };
+  let P = pol.map((p) => esUV(p, e));
+  const caja = () => ({ u1: Math.min.apply(null, P.map((p) => p[0])), u2: Math.max.apply(null, P.map((p) => p[0])), v1: Math.min.apply(null, P.map((p) => p[1])), v2: Math.max.apply(null, P.map((p) => p[1])) });
+  let c = caja();
+  // A cuatro aguas la cumbrera va siempre por el lado largo de la caja; a dos aguas, por el lado largo dibujado salvo que se gire.
+  if (forma === 'cuatro_aguas' ? c.v2 - c.v1 > c.u2 - c.u1 + 1e-6 : !!girada) { e = { u: e.v, v: [-e.u[0], -e.u[1]] }; P = pol.map((p) => esUV(p, e)); c = caja(); }
+  const { u1, u2, v1, v2 } = c, vm = (v1 + v2) / 2, h = Math.min((v2 - v1) / 2, (u2 - u1) / 2);
+  // Cada zona con hacia dónde cae su agua (en u, v): el alero es el lado del trozo que más mira hacia allí.
+  const zonas = forma === 'dos_aguas'
+    ? [[[[u1, v1], [u2, v1], [u2, vm], [u1, vm]], [0, -1]], [[[u1, vm], [u2, vm], [u2, v2], [u1, v2]], [0, 1]]]
+    : [[[[u1, v1], [u2, v1], [u2 - h, vm], [u1 + h, vm]], [0, -1]], [[[u2, v2], [u1, v2], [u1 + h, vm], [u2 - h, vm]], [0, 1]],
+      [[[u1, v2], [u1, v1], [u1 + h, vm]], [-1, 0]], [[[u2, v1], [u2, v2], [u2 - h, vm]], [1, 0]]];
+  const partes = [];
+  zonas.forEach(([zona, cae]) => {
+    const z = zona.filter((p, i) => { const q = zona[(i + zona.length - 1) % zona.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; });
+    if (z.length < 3) return;
+    const trozo = esRecortar(P, z);
+    if (trozo.length < 3 || areaPoligono(trozo) < 0.25) return;            // menos de un cuarto de metro no es un faldón
+    const xy = trozo.map((q) => esXY(q, e)), d = esXY(cae, e);
+    partes.push({ pol: xy, alero: aleroDeAzimut(xy, azimutDeRumbo(Math.atan2(d[0], d[1]) / ES_RAD)) });
+  });
+  return partes.length ? partes : entero();
+}
 /** Lo que se mueve con el faldón: sus puntos, sus obstáculos y los paneles quitados y puestos a mano. `mover` recibe y devuelve [lat, lng]. */
 function esConTodo(f, mover) {
   const lista = (l) => (l || []).map(mover);

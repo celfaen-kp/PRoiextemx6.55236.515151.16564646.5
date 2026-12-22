@@ -37,8 +37,9 @@ A.cargarAgenda = function () { return Promise.resolve(); }; A.verObra = function
 var empezar = function () { yoSoy(); V.sheet = null; V.presuEdit = null; V.volverPila = []; V.volverA = null; V.view = 'tareas'; Object.assign(V.tareas, { filas: lasDeBase(), cargado: true, error: null, quien: 'todas', tipo: '', vista: 'lista', mes: null, dia: null, verHechas: false, rapida: '' }); };
 
 titulo('quién las ve');
-comprueba('Presupuestos y Administración', verTareas() && nav('tareas').indexOf('data-v="tareas"') > -1);
-V.user = { id: 'u1' }; comprueba('Administración también la tiene en su barra', verTareas() && nav('tareas').indexOf('data-v="tareas"') > -1);
+// V38.7: Tareas deja de ser pestaña; se llevan desde la Agenda, que queda encendida en la pantalla de todas las tareas.
+comprueba('Presupuestos y Administración', verTareas() && nav('tareas').indexOf('data-v="tareas"') < 0 && nav('tareas').indexOf('class="on" data-a="ir" data-v="agenda"') > -1);
+V.user = { id: 'u1' }; comprueba('Administración también, desde su Agenda', verTareas() && nav('tareas').indexOf('data-v="tareas"') < 0 && nav('tareas').indexOf('class="on" data-a="ir" data-v="agenda"') > -1 && nav('hoy').indexOf('>Agenda<') > -1);
 V.user = { id: 'u2' }; comprueba('un jefe de obra, no', !verTareas() && nav('hoy').indexOf('data-v="tareas"') < 0);
 V.user = { id: 'u3' }; comprueba('un operario, tampoco', !verTareas() && nav('hoy').indexOf('data-v="tareas"') < 0);
 // La V37.6 salió con la pestaña en la barra pero sin la barra en la pantalla: de Tareas no se podía ir a ningún sitio.
@@ -148,11 +149,46 @@ igual('a la obra', V.view + '|' + V.obraId, 'obra|o1');
 titulo('la Agenda avisa de lo de hoy y lo atrasado');
 empezar(); V.view = 'agenda';
 var ha = vAgenda();
-comprueba('con lo mío y lo de todos', ha.indexOf('2 tareas pendientes') > -1 && ha.indexOf('1 para hoy · 1 atrasada') > -1 && ha.indexOf('data-a="ir" data-v="tareas"') > -1);
+// V38.7 (Enzo, 22-12-2026): «los pendientes sean las tareas que se van anotando… que la sección de tareas y agenda esté
+// unificada… y se pueda escribir».
+comprueba('ya no hay sección «Pendiente»: es «Tareas», con las que quedan por hacer', ha.indexOf('class="ag-sec">Pendiente<') < 0 && ha.indexOf('<div class="ag-sec">Tareas · 7</div>') > -1);
+comprueba('con la caja para anotar y «+ Tarea»', ha.indexOf('id="tarea-rapida" data-f="tareaRapida"') > -1 && ha.indexOf('data-a="tareaRapida"') > -1 && ha.indexOf('data-a="tareaNueva"') > -1);
+comprueba('las atrasadas, las de hoy, las de la semana y las sin fecha, cada una en su grupo', ['Atrasadas · 2', 'Hoy · 1', 'Esta semana · 1', 'Sin fecha · 1'].every(function (t) { return ha.indexOf(t) > -1; }));
+comprueba('las de las fichas de los clientes también son tareas', ha.indexOf('Llamar por la batería') > -1 && ha.indexOf('data-a="tareaIr" data-k="cliente" data-id="c3"') > -1);
+comprueba('lo de más adelante, plegado', ha.indexOf('Ver las 2 de más adelante') > -1 && ha.indexOf('Revisar tarifas') < 0);
+A.ag('ag_verDespues', {});
+comprueba('y se despliega al pedirlo', vAgenda().indexOf('Revisar tarifas') > -1 && vAgenda().indexOf('Ocultar lo de más adelante') > -1);
+A.ag('ag_verDespues', {});
+comprueba('las hechas, también plegadas', ha.indexOf('Ver las 1 hechas') > -1 && ha.indexOf('Ya hecha') < 0);
+comprueba('los avisos de la app (presupuestos sin subir, clientes sin cita) van arriba, como «Por resolver»', ha.indexOf('Por resolver · 3') > -1 && ha.indexOf('Por resolver') < ha.indexOf('Atrasadas · 2'));
+comprueba('la cabecera cuenta lo urgente: los avisos, las atrasadas y las de hoy', ha.indexOf('0 citas hoy · 6 pendientes') > -1);
+comprueba('y se llega a la pantalla de todas las tareas', ha.indexOf('data-a="ir" data-v="tareas"') > -1);
+comprueba('que vuelve a la Agenda', vTareas().indexOf('data-a="ir" data-v="agenda">‹ Agenda') > -1);
+comprueba('en el mes, los días con tareas llevan su punto: ámbar hoy, rojo el atrasado', new RegExp('data-dia="' + hoyT + '"><b>\\d+</b><em><u class="t"></u></em>').test(ha) && (dia(-2).slice(0, 7) !== hoyT.slice(0, 7) && ha.indexOf('data-dia="' + dia(-2) + '"') < 0 || new RegExp('data-dia="' + dia(-2) + '"><b>\\d+</b><em><u class="t r"></u></em>').test(ha)));
+V.agenda.filtro = 'mias'; ha = vAgenda();
+comprueba('con «Lo mío»: las mías y las de nadie, no las de otro', ha.indexOf('Mandar presupuesto corregido') > -1 && ha.indexOf('Pedir cable de 6 mm') > -1 && ha.indexOf('Visita de repaso') < 0 && ha.indexOf('Llamar por la batería') < 0);
+V.agenda.filtro = 'todas';
+A.ag('ag_dia', { dia: dia(3) }); ha = vAgenda();
+comprueba('con un día elegido: solo las tareas de ese día', ha.indexOf('Tareas de ese día') > -1 && ha.indexOf('Visita de repaso') > -1 && ha.indexOf('Pedir cable de 6 mm') < 0 && ha.indexOf('data-a="tareaNueva" data-d="' + dia(3) + '"') > -1);
+V.tareas.rapida = 'Llevar el contador';
+var enAgenda = A.tareaRapida().then(function () {
+  yoSoy();
+  igual('lo que se anota con un día elegido va a ese día', JSON.stringify(guardadas.pop()), '{"titulo":"Llevar el contador","tipo":"pendiente","fecha":"' + dia(3) + '","para":null}');
+  A.tareaNueva({ d: dia(3) });
+  igual('y «+ Tarea» abre la hoja con ese día', V.sheet.tipo + '|' + V.sheet.fecha + '|' + V.sheet.ttipo, 'tarea|' + dia(3) + '|pendiente');
+  V.sheet = null; V.agenda.dia = null; V.agenda.filtro = 'mias'; V.view = 'agenda'; V.tareas.tipo = 'obra'; V.tareas.rapida = 'Revisar el correo';
+  return A.tareaRapida();
+}).then(function () {
+  yoSoy();
+  igual('con «Lo mío», lo anotado es mío; los filtros de la otra pantalla no cuentan aquí', JSON.stringify(guardadas.pop()), '{"titulo":"Revisar el correo","tipo":"pendiente","fecha":null,"para":"e0"}');
+  V.agenda.filtro = 'todas'; V.tareas.tipo = '';
+  V.user = { id: 'u2' }; V.view = 'hoy';
+});
 
+enAgenda.then(function () {
 empezar();
 V.tareas.rapida = '  Pedir oferta de inversores  ';
-A.tareaRapida().then(function () {
+return A.tareaRapida(); }).then(function () {
   yoSoy();
   titulo('apuntar rápido');
   igual('se guarda como pendiente, sin fecha y de todos', JSON.stringify(guardadas[0]), '{"titulo":"Pedir oferta de inversores","tipo":"pendiente","fecha":null,"para":null}');

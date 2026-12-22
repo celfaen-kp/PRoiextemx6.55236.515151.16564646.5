@@ -185,7 +185,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td><b>Asistente</b> (inteligencia artificial)</td><td class="no">—</td><td class="no">—</td><td class="si">Sí</td><td class="si">Sí</td></tr>
   <tr><td><b>Facturas</b></td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña propia</td><td class="si">Desde Ajustes</td></tr>
   <tr><td><b>Estudio solar</b> sobre la foto aérea</td><td class="no">—</td><td class="no">—</td><td class="si">Pestaña Solar</td><td class="no">—</td></tr>
-  <tr><td><b>Legalizaciones</b> fotovoltaicas</td><td class="no">—</td><td class="si">Desde la obra y Perfil</td><td class="si">Pestaña propia</td><td class="si">Sí, y los datos fijos</td></tr>
+  <tr><td><b>Legalizaciones</b> fotovoltaicas</td><td class="no">—</td><td class="si">Desde Obras, la obra y Perfil</td><td class="si">Desde Obras</td><td class="si">Sí, y los datos fijos</td></tr>
   <tr><td><b>Precios</b> de la base de datos</td><td class="no">—</td><td class="no">—</td><td class="si">Desde Perfil</td><td class="si">Desde Ajustes</td></tr>
   <tr><td><b>Lista de compra</b> de la obra</td><td class="no">—</td><td class="si">Ver</td><td class="si">Sí</td><td class="si">Sí, y a quién llega</td></tr>
   <tr><td><b>Perfil / Ajustes</b></td><td class="si">Perfil</td><td class="si">Ajustes</td><td class="si">Perfil + Teamleader</td><td class="si">Ajustes de la empresa</td></tr>
@@ -460,15 +460,15 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <div class="txt">
     <h4>Agenda · hoy primero</h4>
     <ul>
-      <li>La <b>tira de la semana</b>: puntos en los días con cita. Toca un día para ver solo sus citas; <i>Ver el mes entero</i> abre el calendario.</li>
-      <li><b>La próxima cita</b>, en grande: <b>Llamar</b>, <b>Cómo llegar</b> y <span class="btn verde">Empezar visita</span>, que abre la toma de datos con el cliente ya puesto. Debajo, el resto de citas, día por día. <b>Todas / Mías</b> filtra si sois varios.</li>
+      <li><b>El mes entero</b>, arriba: la <b>semana en curso</b> va remarcada con una banda y <b>hoy</b>, con el círculo oscuro. Un punto verde por cada cita y uno ámbar si ese día hay tareas (rojo, si son de un día que ya pasó). Toca un día para ver solo lo de ese día, y otra vez para volver a verlo todo. Las flechas pasan de mes; tocar el nombre del mes vuelve al de hoy.</li>
+      <li><b>La próxima cita</b>, en grande: <b>Llamar</b>, <b>Cómo llegar</b> y <span class="btn verde">Empezar visita</span>, que abre la toma de datos con el cliente ya puesto. Debajo, el resto de citas, día por día. <b>Todo / Lo mío</b>, al pie del mes, filtra citas y tareas si sois varios.</li>
       <li><b>Comentarios de presupuestos</b>, arriba del todo cuando los hay: los clientes que han <b>pedido cambios</b> o han <b>rechazado</b> su presupuesto desde la página donde lo ven, con lo que han escrito. Tocar uno abre el presupuesto. Se van cuando lo das por visto o le reenvías el presupuesto (más abajo, en <a href="#pres-enviar">Enviar, firmar y aceptar</a>).</li>
-      <li><b>Pendiente</b>: visitas cerradas sin enviar, presupuestos sin subir a Teamleader, clientes sin cita, las <b>próximas acciones</b> que tocan hoy o están vencidas y los clientes aplazados que vuelven esta semana. Cada línea abre justo eso.</li>
+      <li><b>Tareas</b>, debajo de las citas: la casilla para <b>anotar</b> lo que salga, lo que la app sabe que está a medias (<b>Por resolver</b>: visitas cerradas sin enviar, presupuestos sin subir a Teamleader, clientes sin cita) y las tareas por cuándo tocan. Se explica en <a href="#pres-tareas">Tareas</a>.</li>
     </ul>
   </div>
 </div>
 <div class="dos">
-  <figure><img src="img/pres-agenda-mes.png" alt="Agenda con el mes"><figcaption><b>El mes entero</b>, para planificar. Los días pasados salen apagados.</figcaption></figure>
+  <figure><img src="img/pres-agenda-tareas.png" alt="La parte de Tareas de la Agenda"><figcaption><b>Tareas, en la misma Agenda</b>: anotar, lo que está por resolver y lo que toca, por fechas.</figcaption></figure>
   <figure><img src="img/pres-visitas.png" alt="Visitas"><figcaption><b>Todas las visitas</b> (al final de la Agenda): sin cerrar, por enviar y en Teamleader. <b>CSV</b> exporta la lista.</figcaption></figure>
 </div>
 
@@ -548,7 +548,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
     <h4>El seguimiento: llamadas, próxima acción y bitácora</h4>
     <ul>
       <li><b>Llamada</b>: <b>Contactado</b> o <b>No cogió</b>. Queda quién llamó, cuándo y cuántos intentos. Con «No cogió» y sin cita pendiente, el cliente pasa solo a <b>No responden</b>. <i>Quitar</i> lo deshace.</li>
-      <li><b>Próxima acción</b>: qué toca hacer con este cliente, qué día y quién («Llamar: ¿lo ha mirado? · 13 nov · Ramón»). Sale en su tarjeta del tablero y, el día que toca, en <b>Pendiente</b> de la agenda; en rojo si se pasa. <b>Hecho</b> la cierra.</li>
+      <li><b>Próxima acción</b>: qué toca hacer con este cliente, qué día y quién («Llamar: ¿lo ha mirado? · 13 nov · Ramón»). Sale en su tarjeta del tablero y, el día que toca, en <b>Tareas</b> de la agenda; en rojo si se pasa. <b>Hecho</b> la cierra.</li>
       <li><span class="btn gris">+ Apuntar llamada o nota</span>: una llamada, un WhatsApp, un correo o una nota suelta.</li>
       <li><span class="btn gris">Aplazar</span>: hasta una fecha y con el porqué («lo retoman en enero»). El cliente pasa a Aplazados y vuelve a la agenda una semana antes.</li>
       <li>La <b>bitácora</b> junta todo eso con lo que la app apunta sola: citas, visitas, presupuestos enviados, respuestas. Lo que deje un agente de la oficina virtual sale marcado como <b>Agente</b>.</li>
@@ -815,11 +815,24 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 <p><b>Borrar presupuesto</b>, al final de la ficha, lo borra con sus líneas y, si estaba en Teamleader, borra también la oferta de allí. No se puede recuperar. Al borrarlo se vuelve a donde se estaba: a la ficha del cliente si se abrió desde ella, o a la lista de presupuestos.</p>
 
 <h3 id="pres-tareas">Tareas</h3>
-<p>La pestaña <b>Tareas</b> es la libreta de la oficina: lo que hay que hacer, para cuándo y de quién es. Sirve para lo que sale en una reunión, para no olvidar una llamada o un pedido de material, y para tener a la vista los clientes <b>aplazados</b> y las <b>próximas acciones</b> que ya se apuntan en la ficha de cada cliente. La ven <b>Presupuestos y Administración</b>, y todos ven lo mismo.</p>
+<p>Las <b>Tareas</b> son la libreta de la oficina y viven dentro de la <b>Agenda</b>, debajo de las citas (ya no tienen pestaña propia): lo que hay que hacer, para cuándo y de quién es. Sirve para lo que sale en una reunión, para no olvidar una llamada o un pedido de material, y para tener a la vista los clientes <b>aplazados</b> y las <b>próximas acciones</b> que ya se apuntan en la ficha de cada cliente. Las ven <b>Presupuestos y Administración</b>, y todos ven lo mismo.</p>
 <div class="pantalla">
-  <img src="img/pres-tareas.png" alt="La pestaña Tareas: casilla para anotar, filtros y la lista por fechas">
+  <img src="img/pres-agenda-tareas.png" alt="Las tareas dentro de la Agenda: casilla para anotar, por resolver y la lista por fechas">
   <div class="txt">
-    <h4>Apuntar y ver</h4>
+    <h4>En la Agenda</h4>
+    <ul>
+      <li><b>Anotar</b>: escribe en la casilla y pulsa <b>Intro</b> (o <span class="btn verde">Anotar</span>). Queda apuntada sin fecha y de todos; con <b>Lo mío</b> puesto en el mes, queda a tu nombre. <span class="btn gris">+ Tarea</span> abre la hoja completa.</li>
+      <li><b>Con un día elegido en el mes</b>, abajo salen solo las tareas de ese día, y lo que anotes va <b>a ese día</b>.</li>
+      <li><b>Por resolver</b>: lo que la app sabe que está a medias (visitas sin enviar, presupuestos sin subir, clientes sin cita). No se apuntan: salen solas y se van al resolverlas.</li>
+      <li>Después, las tareas: <b>Atrasadas</b>, <b>Hoy</b>, <b>Esta semana</b> y <b>Sin fecha</b>. Las de más adelante y las hechas están plegadas al final.</li>
+      <li><i>Todas las tareas, por tipo y en calendario</i> abre la pantalla completa, la de abajo; de ella se vuelve con <b>‹ Agenda</b>.</li>
+    </ul>
+  </div>
+</div>
+<div class="pantalla">
+  <img src="img/pres-tareas.png" alt="Todas las tareas: casilla para anotar, filtros y la lista por fechas">
+  <div class="txt">
+    <h4>Todas las tareas: apuntar, filtrar y ver</h4>
     <ul>
       <li><b>Anotar rápido</b>: escribe en la casilla de arriba y pulsa <b>Intro</b> (o <span class="btn verde">Anotar</span>). Queda apuntada sin fecha y de todos, y la casilla se queda lista para la siguiente: en una reunión se apuntan varias seguidas.</li>
       <li><span class="btn gris">+ Nueva</span> abre la hoja completa, para ponerlo todo de una vez.</li>
@@ -1023,9 +1036,16 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
     <h4>Dibujar el tejado</h4>
     <div class="paso"><b class="n">1</b><div><span class="btn">+ Nuevo</span>. Arriba, <b>el cliente</b>: escribe su nombre, su NIF o su teléfono y tócalo en la lista (tiene que estar dado de alta en <b>Clientes</b>). Si el estudio es nuevo, su dirección pasa sola al buscador del mapa. <span class="btn gris">Cambiar</span> lo sustituye por otro o deja el estudio sin cliente. No es obligatorio: se puede poner después.</div></div>
     <div class="paso"><b class="n">·</b><div><b>Busca la dirección</b> (o acércate a mano en el mapa). <span class="btn gris">Catastro</span> pinta encima las parcelas, por si ayuda a encontrar la casa.</div></div>
-    <div class="paso"><b class="n">2</b><div><span class="btn verde">+ Dibujar faldón</span>: marca las esquinas una a una y <b>cierra tocando la primera</b>. Cada cara del tejado que mira a un lado distinto es un faldón aparte. Después las esquinas se pueden mover, y tocando el punto del medio de un lado sale una esquina nueva.</div></div>
+    <div class="paso"><b class="n">2</b><div>Elige la <b>forma de la cubierta</b> y dibújala: marca las esquinas una a una y <b>cierra tocando la primera</b>. Después las esquinas se pueden mover, y tocando el punto del medio de un lado sale una esquina nueva.
+      <table>
+      <tr><td><b>Un agua</b></td><td>Dibujas el faldón. El alero se pone solo en el lado que más mira al sur.</td></tr>
+      <tr><td><b>Dos aguas</b></td><td>Dibujas el <b>contorno entero</b> del tejado y salen sus <b>dos faldones</b>, con la cumbrera por el medio a lo largo y cada alero en su borde. Si la cumbrera va al revés, <i>girar la cumbrera</i> en la ficha del faldón (mientras no hayas retocado los faldones).</td></tr>
+      <tr><td><b>Cuatro aguas</b></td><td>Dibujas el contorno entero y salen los <b>cuatro faldones</b>: dos largos y dos testeros, con las limas a 45°.</td></tr>
+      <tr><td><b>Plana</b></td><td>Dibujas la cubierta; los paneles van sobre estructura inclinada, mirando al sur.</td></tr>
+      </table>
+      La cumbrera se pone en el medio (aguas iguales); si no lo está, mueve después las esquinas. Un tejado con más caras o más cuerpos se hace por partes, eligiendo la forma de cada una.</div></div>
     <div class="paso"><b class="n">·</b><div>O <span class="btn gris">+ Por medidas</span>, si ya sabes lo que mide: sale un rectángulo en el centro del mapa (acércate antes a la casa) y le escribes sus medidas en la ficha, como se explica más abajo.</div></div>
-    <div class="paso"><b class="n">3</b><div>Dile <b>hacia dónde cae</b>: <span class="btn gris">Tocar el alero</span> y toca el lado de abajo del faldón (el del canalón). De ahí sale la orientación; el lado queda en amarillo con el rótulo «ALERO». Pon también la <b>inclinación</b>.</div></div>
+    <div class="paso"><b class="n">3</b><div>Comprueba <b>hacia dónde cae</b> cada faldón: el alero queda en amarillo con el rótulo «ALERO» y de él sale la orientación. Con la forma bien elegida ya viene puesto; si alguno no es ese, <span class="btn gris">Tocar el alero</span> y toca el lado de abajo del faldón (el del canalón). Pon también la <b>inclinación</b>.</div></div>
     <div class="paso"><b class="n">4</b><div>Los paneles se colocan solos, dejando el <b>margen al borde</b> y la separación que pongas. <b>En vertical</b> o <b>Tumbados</b>. Toca un panel para <b>quitarlo</b> y otra vez para devolverlo. <span class="btn gris">+ Obstáculo</span> marca una chimenea o una claraboya y los paneles la esquivan.</div></div>
     <h4>La ficha del faldón: Tejado y Paneles</h4>
     <p>La ficha del faldón elegido tiene dos pestañas. Cada casilla lleva su unidad al lado, y las de ángulos tienen una flecha a cada lado del número, <span class="btn gris">‹</span> <span class="btn gris">›</span>: un grado por toque, y con el dedo apretado sigue girando mientras lo ves en el mapa.</p>
@@ -1070,9 +1090,12 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
     <h4>Verlo en 3D e imprimirlo</h4>
     <div class="paso"><b class="n">8</b><div>Arriba a la derecha del mapa, <span class="btn gris">3D</span> levanta el tejado sobre la foto aérea, con los paneles puestos y cada string de su color. <b>Arrastra</b> para girarlo y usa la rueda (o dos dedos) para acercarte; <span class="btn gris">Mapa</span> vuelve al dibujo. La altura no sale de la foto: en la ficha de cada faldón está <b>Altura del alero (m)</b>, que empieza en 3 m y solo cambia el dibujo, no el cálculo.</div></div>
     <div class="paso"><b class="n">9</b><div>Debajo de los resultados, <span class="btn gris">Imprimir el informe</span> y <span class="btn gris">Descargar en PDF</span> (en el móvil, <b>Sacar el informe en PDF</b>, que se puede compartir). Lleva el cliente y la dirección, los paneles y la potencia, el plano con los strings, la vista en 3D tal como la tengas girada, la tabla de faldones, la producción mes a mes, el consumo y el ahorro (con su tabla mes a mes y la amortización) y los strings (o los ramales) del inversor elegido.</div></div>
+    <div class="paso"><b class="n">10</b><div><span class="btn">Crear el presupuesto con este estudio</span>, encima del informe: guarda el estudio y abre un <b>presupuesto de fotovoltaica</b> con lo que el estudio ya sabe: el cliente, el número de paneles y sus vatios, la cubierta (inclinada o plana) y cómo van los paneles; y, si estaban puestos, el inversor, las fases, el consumo del año y los kWh de batería. No calcula precios: en esa pantalla repasas los datos, completas el montaje (distancias, medios, tipo de teja o chapa…) y le das a <b>Calcular</b>, como en cualquier presupuesto sin visita. Arriba queda de qué estudio vienen los datos, con <i>Volver al estudio</i>.
+      <figure style="margin:10px 0"><img src="img/pres-presu-estudio.png" alt="Presupuesto nuevo con los datos del estudio solar"><figcaption><b>Del estudio al presupuesto.</b> El cliente, los paneles y la cubierta ya vienen puestos; se repasa, se completa y se calcula.</figcaption></figure></div></div>
     <div class="nota">Las medidas salen de una foto aérea (un píxel son unos 25 cm y el tejado puede salir algo desplazado): sirven para presupuestar y <b>se confirman en la visita</b>. No se calculan sombras. Si cambias el tejado después de calcular, la app te pide que vuelvas a calcular.</div>
   </div>
 </div>
+<figure class="ancha"><img src="img/pres-estudio-dos-aguas.png" alt="Estudio solar: un tejado a dos aguas dibujado de una vez, con sus dos faldones"><figcaption><b>Dos aguas.</b> Se elige la forma, se dibuja el contorno entero del tejado y salen los dos faldones, cada uno con su alero (en amarillo) y sus paneles.</figcaption></figure>
 <figure class="ancha"><img src="img/pres-estudio-strings.png" alt="Estudio solar calculado: los strings en el mapa y su tabla"><figcaption><b>Calculado.</b> Cada string con su color en el mapa; a la derecha, el inversor elegido y la tabla de sus seguidores. Los avisos (un seguidor que recorta corriente, más paneles de los que admite el inversor…) salen debajo en amarillo.</figcaption></figure>
 <figure class="ancha"><img src="img/pres-estudio-consumo.png" alt="Estudio solar: las casillas de consumo, precios y coste"><figcaption><b>Consumo y ahorro.</b> Lo que se rellena con la factura de la luz y el presupuesto (cifras de ejemplo).</figcaption></figure>
 <figure class="ancha"><img src="img/pres-estudio-ahorro.png" alt="Estudio solar: autoconsumo, ahorro y amortización"><figcaption><b>El resultado.</b> Cuánto se aprovecha, cuánto se ahorra el primer año y en cuántos años se paga la instalación (cifras de ejemplo).</figcaption></figure>
@@ -1102,7 +1125,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
 </div>
 
 <h3 id="pres-legalizaciones">Legalizaciones fotovoltaicas · Modelo 034 y certificado</h3>
-<p>Al acabar una instalación fotovoltaica hay que legalizarla. Aquí se recogen, por obra, los datos del <b>Modelo 034</b> y, si se tienen, las medidas del <b>certificado de verificación</b>, y la app saca los dos documentos en PDF. Presupuestos tiene la pestaña <b>Legaliz.</b>; los jefes de obra y Administración entran por <b>Perfil / Ajustes → Legalizaciones fotovoltaicas</b> o desde la ficha de la obra. Los colaboradores y los operarios no la ven.</p>
+<p>Al acabar una instalación fotovoltaica hay que legalizarla. Aquí se recogen, por obra, los datos del <b>Modelo 034</b> y, si se tienen, las medidas del <b>certificado de verificación</b>, y la app saca los dos documentos en PDF. Se entra desde <b>Obras</b>: el botón <span class="btn gris">Legalizaciones</span>, debajo de <span class="btn">+ Nueva</span>, abre la lista (ya no hay pestaña propia), y en la ficha de cada obra está <span class="btn gris">Legalización fotovoltaica</span>. Jefes de obra y Administración la tienen también en <b>Perfil / Ajustes → Legalizaciones fotovoltaicas</b>. Los colaboradores y los operarios no la ven.</p>
 <div class="pantalla">
   <img src="img/pres-legalizaciones.png" alt="Lista de legalizaciones">
   <div class="txt">
@@ -1251,7 +1274,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <figure><img src="img/admin-fases-plantillas.png" alt="Fases por categoría"><figcaption><b>Fases por categoría</b> (Ajustes): qué fases lleva cada obra nueva. Quitar una no la borra de las obras que ya la tienen.</figcaption></figure>
 </div>
 <div class="dos">
-  <figure><img src="img/admin-citas.png" alt="Citas"><figcaption><b>Citas</b>: la agenda de presupuestos, para saber dónde está cada uno. No se editan desde aquí.</figcaption></figure>
+  <figure><img src="img/admin-citas.png" alt="Citas"><figcaption><b>Agenda</b>: las citas de presupuestos, para saber dónde está cada uno (no se editan desde aquí), y las <b>tareas</b> de la oficina.</figcaption></figure>
   <figure><img src="img/admin-presupuestos.png" alt="Presupuestos"><figcaption><b>Presupuestos</b> (desde Hoy): los mismos que ve presupuestos, con permiso para calcular, modificar, enviar al cliente y facturar. Todo lo de <a href="#pres-presupuestos">presupuestos</a> vale igual.</figcaption></figure>
 </div>
 
@@ -1266,7 +1289,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>Email de copia</b>: la gestoría o administración recibe copia de cada parte enviado.</li>
       <li><b>Ubicación al fichar</b>, <b>aviso de fichaje</b> y si los <b>operarios ven importes</b>.</li>
       <li><b>Fases por categoría</b> y <b>Costes de personal</b>.</li>
-      <li><b>Tareas</b>: en tu barra de abajo, la misma pestaña que tiene presupuestos (ver <a href="#pres-tareas">tareas</a>). Lo que apuntes lo ven ellos, y al revés.</li>
+      <li><b>Tareas</b>: dentro de tu pestaña <b>Agenda</b>, debajo de las citas, igual que presupuestos (ver <a href="#pres-tareas">tareas</a>). Lo que apuntes lo ven ellos, y al revés.</li>
       <li><b>Asistente</b>: el mismo que tiene presupuestos, con su barra en tu portada (ver <a href="#pres-asistente">asistente</a>). Poner citas solo puede Presupuestos, también con el asistente.</li>
       <li><b>Facturas</b>: la misma pantalla que tiene presupuestos en su pestaña (ver <a href="#pres-facturas">facturas</a>), con el paquete para la gestoría.</li>
       <li><b>Precios</b>: los de la base de datos (ver <a href="#pres-precios">precios</a>).</li>
@@ -1315,7 +1338,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 38.6 (21-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 38.7 (22-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>
