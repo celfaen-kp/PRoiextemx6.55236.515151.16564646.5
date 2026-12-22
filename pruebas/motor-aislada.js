@@ -70,6 +70,7 @@ titulo('aislada monofásica: el material del presupuesto 929');
     LYN060102010: 1, LYN020102010: 1, BPP900451100: 1, ASS030710150: 1, ASS030064981: 2, ASS030530230: 1,
     CIP138500020: 1, CIP138225020: 1, 'AGWF-22M': 1,
     'SY-AISLADA-PEQUENO-MATERIAL': 1, 'SY-AISLADA-CABLEADO-PROTECCIONES': 1,
+    'FV-13-002': 1,   // el proyecto técnico: no iba en la plantilla; entra desde el 22-12-2026 porque el inversor es de 20 kVA
   }));
   comprueba('todo marcado como puesto por el motor y con su sección', ex.every(function (x) { return x._auto === 'aislada' && !!x.seccion; }));
   var mppt = ex.filter(function (x) { return x.producto_ref === 'SCC145120512'; })[0];
@@ -98,6 +99,17 @@ titulo('aislada trifásica: el material del presupuesto 930');
   igual('15,4 kWh pedidos es 1 módulo, no 2', planAislada(D({ aislada_inversor_ref: 'PMP483105000', aislada_bateria_uds: 0, aislada_bateria_kwh: 15.4, aislada_grupo_ref: '' }), 24).resumen.bateria.modulos, 1);
   igual('y 16 kWh, 2', planAislada(D({ aislada_inversor_ref: 'PMP483105000', aislada_bateria_uds: 0, aislada_bateria_kwh: 16, aislada_grupo_ref: '' }), 24).resumen.bateria.modulos, 2);
   igual('10 kVA sin grupo: 1 jornada de equipos', p3.resumen.dias_equipos, 1);
+  // El proyecto técnico (Enzo, 22-12-2026): «no me sale en aislada el proyecto si es más de 10 kW el inversor; igual a 10 no es necesario nunca».
+  var cuantos = function (datos) { return cantidades(extrasAislada(datos))['FV-13-002'] || 0; };
+  igual('proyecto: con 10 kVA justos, no', cuantos(D({ aislada_inversor_ref: 'PMP483105000', aislada_grupo_ref: '' })) + '|' + p3.resumen.proyecto, '0|false');
+  comprueba('y el aviso dice desde cuándo entra', presupuestarAislada(D({ aislada_inversor_ref: 'PMP483105000', aislada_grupo_ref: '' }), modA, cfgA).incidencias.some(function (i) { return /^Aislada: sin trámites ni legalización \(el proyecto técnico solo entra si los inversores pasan de 10 kVA\)/.test(i.mensaje); }));
+  igual('proyecto: con 5 kVA, no', cuantos(D({ aislada_inversor_ref: 'SY-INVERSOR-VICTRON-MULTIPLUS-I-6B1A', aislada_grupo_ref: '' })), 0);
+  igual('proyecto: con 20 kVA, sí, uno, en su sección', (function () { var x = extrasAislada(D()).filter(function (e) { return e.producto_ref === 'FV-13-002'; }); return x.length + '|' + x[0].cantidad + '|' + x[0].seccion + '|' + x[0]._auto; })(), '1|1|Ingeniería y trámites|aislada');
+  igual('proyecto: tres de 10 kVA en trifásico (30 kVA), sí', cuantos(d) + '|' + p.resumen.proyecto, '1|true');
+  igual('proyecto: tres de 5 kVA en trifásico (15 kVA), sí', cuantos(D({ suministro: 'trifasico', aislada_inversor_ref: 'SY-INVERSOR-VICTRON-MULTIPLUS-I-6B1A', aislada_grupo_ref: '' })), 1);
+  igual('proyecto: la regla, más de 10 kVA', [proyectoAislada(10000), proyectoAislada(10001), proyectoAislada(0), proyectoAislada('')].join(), 'false,true,false,false');
+  igual('proyecto: sin inversor elegido, no', cuantos(D({ aislada_inversor_ref: '' })), 0);
+  igual('y va al final, detrás de la instalación', ordenarAislada([{ seccion: 'Ingeniería y trámites', d: 'proy' }, { seccion: 'Instalación', d: 'mo' }, { seccion: 'Campo fotovoltaico', d: 'pan' }]).map(function (x) { return x.d; }).join(','), 'pan,mo,proy');
   var p4 = planAislada(D({ aislada_inversor_ref: 'FV-VICTRON-MULTIPLUS-II-48-15000' }), 24);
   comprueba('MultiPlus-II 48/15000: su fusible de 600 A no está en el catálogo; no entra y se avisa', !cantidades(p4.extras).CIP138500020 && p4.incidencias.some(function (i) { return /600 A/.test(i.mensaje) && /no está en el catálogo/.test(i.mensaje); }));
   var p5 = planAislada(D({ aislada_inversor_ref: '' }), 24);
@@ -165,7 +177,7 @@ titulo('aislada: el presupuesto (paneles como en la rama de red, y las jornadas 
   comprueba('todo lo de los paneles en «Campo fotovoltaico» y marcado como de la aislada', ['Módulo fotovoltaico', 'Estructura', 'Montaje de la estructura'].every(function (t) { return por(t).seccion === 'Campo fotovoltaico' && por(t).origen_inputs.auto === 'aislada'; }));
   comprueba('sin los avisos de «instalación existente»', !r.incidencias.some(function (i) { return /existente|Añadir paneles/.test(i.mensaje); }));
   comprueba('la regla de los días ya no se dice provisional', !r.incidencias.some(function (i) { return /provisional/.test(i.mensaje); }) && r.incidencias.some(function (i) { return /Instalación de los equipos: 3 jornadas/.test(i.mensaje); }));
-  comprueba('con el de los strings y el de los trámites', r.incidencias.some(function (i) { return /^Strings: 3 strings de 8/.test(i.mensaje); }) && r.incidencias.some(function (i) { return /sin trámites/.test(i.mensaje); }));
+  comprueba('con el de los strings y el de los trámites', r.incidencias.some(function (i) { return /^Strings: 3 strings de 8/.test(i.mensaje); }) && r.incidencias.some(function (i) { return /^Proyecto técnico: entra porque el inversor es de 20 kVA, más de 10/.test(i.mensaje); }));
   igual('la versión y las variables', r.motor_version.replace(/^[\d.]+/, 'N') + '|' + r.variables.aislada + '|' + r.variables.ais_n_pan + '|' + r.variables.ais_kwp + '|' + r.variables.ais_n_strings + '|' + r.variables.ais_dias_equipos + '|' + (r.variables.solo_paneles === undefined), 'N · aislada · FV v2 prueba|1|24|12.24|3|3|true');
   comprueba('el resumen va en la respuesta', r.aislada && r.aislada.strings.ok && r.aislada.bateria.modulos === 3);
   igual('con las jornadas de equipos a mano', presupuestarAislada(D({ aislada_dias_equipos: 5 }), modA, cfgA).lineas.filter(function (l) { return /Instalación de los equipos/.test(l.descripcion); })[0].cantidad, 5);

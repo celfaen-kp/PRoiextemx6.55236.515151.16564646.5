@@ -730,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.9'; // versión visible de la app (única fuente)
+const APP_VERSION = '39.0'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -13148,7 +13148,7 @@ function camposAisladaHTML(f, chip) {
           <input class="inp" data-f="presuCampo" data-k="ais_dias" value="${esc(String(f.ais_dias ?? ''))}" inputmode="decimal" placeholder="auto: ${dAuto}" style="margin-top:8px"></div>
       </div>
       <div class="tiny" style="margin-top:6px">Paneles: una jornada de la pareja por cada 8, a 450 €. Equipos: 1 jornada, más 1 si los inversores pasan de 10 kVA y más 1 si hay grupo, a 880 €. Pon otros días si no son esos (vale 0,5).</div>
-      <div class="tiny" style="margin-top:14px">Entran también el Lynx Distributor y el Power In, el Cerbo GX, los cables de comunicación, un fusible por inversor y por regulador, el pequeño material y «Cableado y protecciones CC-AC», a su precio del catálogo (se cambian en Precios). Sin trámites: añádelos al calcular si hacen falta.</div>`;
+      <div class="tiny" style="margin-top:14px">Entran también el Lynx Distributor y el Power In, el Cerbo GX, los cables de comunicación, un fusible por inversor y por regulador, el pequeño material y «Cableado y protecciones CC-AC», a su precio del catálogo (se cambian en Precios). El proyecto técnico entra solo si los inversores pasan de 10 kVA; los demás trámites, añádelos al calcular si hacen falta.</div>`;
 }
 /** Lo que se dice debajo de la batería de la aislada: los módulos que salen de los kWh pedidos. */
 function aisladaBateriaPie(f) {

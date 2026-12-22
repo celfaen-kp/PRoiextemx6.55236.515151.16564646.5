@@ -67,6 +67,7 @@ export function esAislada(datos) { return !!datos && aisSi(datos.aislada); }
 export const SEC_AISLADA = {
   paneles: 'Campo fotovoltaico', inversor: 'Inversor y regulador', bateria: 'Almacenamiento',
   control: 'Control y protecciones', grupo: 'Grupo electrógeno', instalacion: 'Instalación',
+  tramites: 'Ingeniería y trámites',
 };
 
 /** El panel del presupuestador (modelo de Ramón: Trina Vertex S+ 510 Wp). Ficha TSM_ESP_2026_A, datos STC. */
@@ -144,6 +145,7 @@ export const AISLADA = {
   pequeno_material: 'SY-AISLADA-PEQUENO-MATERIAL',
   cableado: 'SY-AISLADA-CABLEADO-PROTECCIONES',
   grua: 'FV-10-002',                  // Camión grúa (por horas): solo con horas escritas
+  proyecto: 'FV-13-002',              // Proyecto técnico (el mismo producto que en red): solo si los inversores pasan de 10 kVA
   salidas_lynx: 4,
 };
 /** Venta de la jornada de la pareja instalando los equipos, si el modelo no trae parametros.venta_jornada. */
@@ -224,6 +226,13 @@ export function stringsAislada(n, mppt, opciones) {
  * 1.780 € en el 831 y 3.990 € en el 929 y el 930 (Enzo puso 1.800 € y 4.150 €).
  * Las puestas a mano mandan.
  */
+/**
+ * El proyecto técnico (Enzo, 22-12-2026: «no me sale en aislada el proyecto si es más de 10 kW el inversor;
+ * igual a 10 no es necesario nunca»): entra cuando los inversores suman MÁS de 10 kVA. Con 10 justos, no.
+ */
+export const PROYECTO_DESDE_VA = 10000;
+export function proyectoAislada(vaTotal) { return aisNum(vaTotal) > PROYECTO_DESDE_VA; }
+
 export function diasEquiposAislada(o) {
   const x = o || {};
   const aMano = aisNum(x.a_mano);
@@ -343,6 +352,10 @@ export function planAislada(datos, nPaneles, catalogo) {
   pon(AISLADA.pequeno_material, 1, SEC_AISLADA.instalacion);
   pon(AISLADA.cableado, 1, SEC_AISLADA.instalacion);
 
+  // --- proyecto técnico: solo si los inversores pasan de 10 kVA
+  const proyecto = !!inv && proyectoAislada(vaTotal);
+  if (proyecto) pon(AISLADA.proyecto, 1, SEC_AISLADA.tramites);
+
   const dias = diasEquiposAislada({ va_total: vaTotal, grupo: !!grupo, a_mano: d.aislada_dias_equipos });
   return {
     extras, incidencias,
@@ -354,6 +367,7 @@ export function planAislada(datos, nPaneles, catalogo) {
       bateria: bat ? { ref: batRef, nombre: bat.nombre, modulos, kwh: aisR2(modulos * bat.kwh), en_lista_victron: !bat.fuera } : null,
       grupo: grupo ? { ref: grupoRef, nombre: grupo.nombre } : null,
       dias_equipos: dias, dias_a_mano: aisNum(d.aislada_dias_equipos) > 0,
+      proyecto,
     },
   };
 }
@@ -398,7 +412,9 @@ export function presupuestarAislada(datos, mod, cfg, catalogo) {
         + (R.dias_a_mano ? ', puestas a mano.' : ' (1, más 1 si los inversores pasan de 10 kVA, más 1 si hay grupo). Cámbialas si no son esas.') });
   }
   incidencias.push({ nivel: 'aviso', codigo: 'aislada', campo: null,
-    mensaje: 'Aislada: sin trámites ni legalización. Si hacen falta (boletín, proyecto), añádelos del catálogo.' });
+    mensaje: R.proyecto
+      ? 'Proyecto técnico: entra porque ' + (R.inversor.unidades > 1 ? 'los inversores suman ' : 'el inversor es de ') + aisTxt(R.inversor.va_total / 1000, 1) + ' kVA, más de 10. Los demás trámites (boletín, legalización) no entran solos: añádelos del catálogo si hacen falta.'
+      : 'Aislada: sin trámites ni legalización' + (R.inversor ? ' (el proyecto técnico solo entra si los inversores pasan de 10 kVA)' : '') + '. Si hacen falta (boletín, proyecto), añádelos del catálogo.' });
   if (!(aisNum(datos.horas_elevador) > 0) && !(aisNum(datos.aislada_grua_horas) > 0)) incidencias.push({ nivel: 'aviso', codigo: 'aislada', campo: 'aislada_grua_horas',
     mensaje: 'Sin grúa ni elevador: en aislada no entran solos. Si hacen falta, pon las horas en el formulario.' });
 
@@ -428,7 +444,7 @@ export function extrasAislada(datos, catalogo) {
 /** Las líneas en el orden de la aislada: campo, medios, inversor, batería, control, grupo, lo añadido a mano y la instalación. */
 export function ordenarAislada(lineas) {
   const orden = [SEC_AISLADA.paneles, 'Medios auxiliares', SEC_AISLADA.inversor, SEC_AISLADA.bateria, SEC_AISLADA.control, SEC_AISLADA.grupo];
-  const pos = (l) => { const s = String((l && l.seccion) || ''); if (s === SEC_AISLADA.instalacion) return 99; const i = orden.indexOf(s); return i < 0 ? 50 : i; };
+  const pos = (l) => { const s = String((l && l.seccion) || ''); if (s === SEC_AISLADA.instalacion) return 99; if (s === SEC_AISLADA.tramites) return 100; const i = orden.indexOf(s); return i < 0 ? 50 : i; };
   return (lineas || []).map((l, i) => ({ l, i })).sort((a, b) => pos(a.l) - pos(b.l) || a.i - b.i).map((x) => x.l);
 }
 
