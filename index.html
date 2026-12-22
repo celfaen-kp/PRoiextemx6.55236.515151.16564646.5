@@ -727,7 +727,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.7'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.8'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -15990,6 +15990,7 @@ A.ag = (a, d, e) => {
   switch (a) {
     case 'ag_filtro': V.agenda.filtro = d.f; return render();
     case 'ag_verDespues': V.agenda.verDespues = !V.agenda.verDespues; return render();
+    case 'ag_verAvisos': V.agenda.verAvisos = !V.agenda.verAvisos; return render();
     case 'ag_dia': V.agenda.dia = V.agenda.dia === d.dia ? null : d.dia; return render();
     case 'ag_mes': {
       if (!Number(d.m)) { V.agenda.mes = null; V.agenda.dia = null; return render(); }   // tocar el nombre del mes: volver al de hoy
@@ -16853,6 +16854,10 @@ function agMesHTML(citas, tareas) {
  * Las tareas dentro de la agenda (V38.7, Enzo: «los pendientes sean las tareas que se van anotando… que la sección de
  * tareas y agenda esté unificada… y se pueda escribir»). Arriba, la caja para anotar; debajo, lo que la app sabe que
  * está a medias y las tareas por cuándo tocan. Con un día elegido en el mes, solo las de ese día (y lo que se anote va a él).
+ * V38.8 (Enzo, 22-12-2026): «las tareas que anoto yo se van al último; no me interesa ver esos pendientes, no tienen
+ * orden… déjame lo que se anota de los clientes de acciones y lo que yo apunto, arriba de la lista». Lo anotado (sin
+ * fecha, lo último primero) va lo primero; después, por fecha, lo demás con las acciones de los clientes; y los avisos
+ * de la app dejan de ocupar la lista: quedan plegados al final, en una línea.
  */
 function agTareasHTML(lista, g, avisos) {
   const ag = V.agenda, t = V.tareas, dia = ag.dia;
@@ -16875,11 +16880,12 @@ function agTareasHTML(lista, g, avisos) {
   return `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;margin:26px 0 10px"><div class="ag-sec">Tareas${n ? ' · ' + n : ''}</div>
       <span class="pill" data-a="tareaNueva" style="padding:8px 12px">+ Tarea</span></div>
     ${caja}${error}
-    ${avisos.length ? `<div class="lbl ta-grupo" style="margin-top:0">Por resolver · ${avisos.length}</div>${avisos.join('')}` : ''}
     ${!t.cargado ? '<div class="tiny">Cargando las tareas…</div>' : ''}
-    ${['atrasadas', 'hoy', 'semana', 'sinfecha'].map((k) => grupo(TAREA_GRUPOS.find((x) => x[0] === k))).join('')}
-    ${t.cargado && !n && !avisos.length ? '<div class="tiny" style="line-height:1.5">No hay nada pendiente. Escribe arriba lo que haya que hacer y pulsa Intro; después la abres para ponerle fecha, de quién es y a qué cliente o presupuesto va.</div>' : ''}
+    ${g.sinfecha.length ? `<div class="lbl ta-grupo" style="margin-top:0">Anotado · ${g.sinfecha.length}</div>${g.sinfecha.map((x) => tareaCardHTML(x)).join('')}` : ''}
+    ${['atrasadas', 'hoy', 'semana'].map((k) => grupo(TAREA_GRUPOS.find((x) => x[0] === k))).join('')}
+    ${t.cargado && !n ? '<div class="tiny" style="line-height:1.5">No hay nada pendiente. Escribe arriba lo que haya que hacer y pulsa Intro; después la abres para ponerle fecha, de quién es y a qué cliente o presupuesto va.</div>' : ''}
     ${despues}${hechas}
+    ${avisos.length ? `<div class="tiny ta-ver" data-a="ag_verAvisos">${ag.verAvisos ? 'Ocultar los avisos de la app' : (avisos.length === 1 ? 'Ver 1 aviso de la app' : 'Ver ' + avisos.length + ' avisos de la app') + ' (visitas sin enviar, presupuestos sin subir, clientes sin cita)'}</div>${ag.verAvisos ? avisos.join('') : ''}` : ''}
     <div class="tiny ta-ver" data-a="ir" data-v="tareas">Todas las tareas, por tipo y en calendario ›</div>`;
 }
 
@@ -16983,7 +16989,7 @@ function vAgenda() {
   const yo = userById(V.user.id) || {};
   const fechaHoy = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   const nComent = verMotor() ? comentariosPendientes().length : 0;
-  const citasHoy = todas.filter((x) => agDiaDe(x.inicio) === hoy).length, pendientes = avisos.length + nComent + urgentes;
+  const citasHoy = todas.filter((x) => agDiaDe(x.inicio) === hoy).length, pendientes = (conTareas ? 0 : avisos.length) + nComent + urgentes;
 
   return `<div class="hdr">
     ${marcaSysefen(false)}

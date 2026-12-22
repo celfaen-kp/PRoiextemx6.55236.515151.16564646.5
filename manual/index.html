@@ -463,12 +463,12 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>El mes entero</b>, arriba: la <b>semana en curso</b> va remarcada con una banda y <b>hoy</b>, con el círculo oscuro. Un punto verde por cada cita y uno ámbar si ese día hay tareas (rojo, si son de un día que ya pasó). Toca un día para ver solo lo de ese día, y otra vez para volver a verlo todo. Las flechas pasan de mes; tocar el nombre del mes vuelve al de hoy.</li>
       <li><b>La próxima cita</b>, en grande: <b>Llamar</b>, <b>Cómo llegar</b> y <span class="btn verde">Empezar visita</span>, que abre la toma de datos con el cliente ya puesto. Debajo, el resto de citas, día por día. <b>Todo / Lo mío</b>, al pie del mes, filtra citas y tareas si sois varios.</li>
       <li><b>Comentarios de presupuestos</b>, arriba del todo cuando los hay: los clientes que han <b>pedido cambios</b> o han <b>rechazado</b> su presupuesto desde la página donde lo ven, con lo que han escrito. Tocar uno abre el presupuesto. Se van cuando lo das por visto o le reenvías el presupuesto (más abajo, en <a href="#pres-enviar">Enviar, firmar y aceptar</a>).</li>
-      <li><b>Tareas</b>, debajo de las citas: la casilla para <b>anotar</b> lo que salga, lo que la app sabe que está a medias (<b>Por resolver</b>: visitas cerradas sin enviar, presupuestos sin subir a Teamleader, clientes sin cita) y las tareas por cuándo tocan. Se explica en <a href="#pres-tareas">Tareas</a>.</li>
+      <li><b>Tareas</b>, debajo de las citas: la casilla para <b>anotar</b> lo que salga, lo que has anotado (lo primero de la lista) y las tareas por cuándo tocan, con las acciones apuntadas en las fichas de los clientes. Se explica en <a href="#pres-tareas">Tareas</a>.</li>
     </ul>
   </div>
 </div>
 <div class="dos">
-  <figure><img src="img/pres-agenda-tareas.png" alt="La parte de Tareas de la Agenda"><figcaption><b>Tareas, en la misma Agenda</b>: anotar, lo que está por resolver y lo que toca, por fechas.</figcaption></figure>
+  <figure><img src="img/pres-agenda-tareas.png" alt="La parte de Tareas de la Agenda"><figcaption><b>Tareas, en la misma Agenda</b>: anotar, lo anotado arriba y lo que toca, por fechas.</figcaption></figure>
   <figure><img src="img/pres-visitas.png" alt="Visitas"><figcaption><b>Todas las visitas</b> (al final de la Agenda): sin cerrar, por enviar y en Teamleader. <b>CSV</b> exporta la lista.</figcaption></figure>
 </div>
 
@@ -823,8 +823,9 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
     <ul>
       <li><b>Anotar</b>: escribe en la casilla y pulsa <b>Intro</b> (o <span class="btn verde">Anotar</span>). Queda apuntada sin fecha y de todos; con <b>Lo mío</b> puesto en el mes, queda a tu nombre. <span class="btn gris">+ Tarea</span> abre la hoja completa.</li>
       <li><b>Con un día elegido en el mes</b>, abajo salen solo las tareas de ese día, y lo que anotes va <b>a ese día</b>.</li>
-      <li><b>Por resolver</b>: lo que la app sabe que está a medias (visitas sin enviar, presupuestos sin subir, clientes sin cita). No se apuntan: salen solas y se van al resolverlas.</li>
-      <li>Después, las tareas: <b>Atrasadas</b>, <b>Hoy</b>, <b>Esta semana</b> y <b>Sin fecha</b>. Las de más adelante y las hechas están plegadas al final.</li>
+      <li><b>Anotado</b>, lo primero: lo que se apunta en la casilla, lo último arriba. Se queda ahí hasta que le pongas fecha o lo des por hecho.</li>
+      <li>Después, lo que tiene fecha: <b>Atrasadas</b>, <b>Hoy</b> y <b>Esta semana</b>, con las <b>próximas acciones</b> y los <b>aplazados</b> de las fichas de los clientes. Las de más adelante y las hechas están plegadas al final.</li>
+      <li><b>Los avisos de la app</b> (visitas sin enviar, presupuestos sin subir, clientes sin cita) ya no ocupan la lista: están en una línea al final, <i>Ver N avisos de la app</i>, por si hacen falta.</li>
       <li><i>Todas las tareas, por tipo y en calendario</i> abre la pantalla completa, la de abajo; de ella se vuelve con <b>‹ Agenda</b>.</li>
     </ul>
   </div>
@@ -1338,7 +1339,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 38.7 (22-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 38.8 (22-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

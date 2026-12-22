@@ -153,15 +153,21 @@ var ha = vAgenda();
 // unificada… y se pueda escribir».
 comprueba('ya no hay sección «Pendiente»: es «Tareas», con las que quedan por hacer', ha.indexOf('class="ag-sec">Pendiente<') < 0 && ha.indexOf('<div class="ag-sec">Tareas · 7</div>') > -1);
 comprueba('con la caja para anotar y «+ Tarea»', ha.indexOf('id="tarea-rapida" data-f="tareaRapida"') > -1 && ha.indexOf('data-a="tareaRapida"') > -1 && ha.indexOf('data-a="tareaNueva"') > -1);
-comprueba('las atrasadas, las de hoy, las de la semana y las sin fecha, cada una en su grupo', ['Atrasadas · 2', 'Hoy · 1', 'Esta semana · 1', 'Sin fecha · 1'].every(function (t) { return ha.indexOf(t) > -1; }));
+comprueba('lo anotado, las atrasadas, las de hoy y las de la semana, cada una en su grupo', ['Anotado · 1', 'Atrasadas · 2', 'Hoy · 1', 'Esta semana · 1'].every(function (t) { return ha.indexOf(t) > -1; }));
+// V38.8 (Enzo, 22-12-2026): «las tareas que anoto yo se van al último… déjame lo que se anota de los clientes y lo que yo apunto, arriba».
+comprueba('lo anotado va lo primero de la lista, antes que las atrasadas', ha.indexOf('Anotado · 1') < ha.indexOf('Atrasadas · 2') && ha.indexOf('Hablar del almacén') < ha.indexOf('Pedir cable de 6 mm'));
 comprueba('las de las fichas de los clientes también son tareas', ha.indexOf('Llamar por la batería') > -1 && ha.indexOf('data-a="tareaIr" data-k="cliente" data-id="c3"') > -1);
 comprueba('lo de más adelante, plegado', ha.indexOf('Ver las 2 de más adelante') > -1 && ha.indexOf('Revisar tarifas') < 0);
 A.ag('ag_verDespues', {});
 comprueba('y se despliega al pedirlo', vAgenda().indexOf('Revisar tarifas') > -1 && vAgenda().indexOf('Ocultar lo de más adelante') > -1);
 A.ag('ag_verDespues', {});
 comprueba('las hechas, también plegadas', ha.indexOf('Ver las 1 hechas') > -1 && ha.indexOf('Ya hecha') < 0);
-comprueba('los avisos de la app (presupuestos sin subir, clientes sin cita) van arriba, como «Por resolver»', ha.indexOf('Por resolver · 3') > -1 && ha.indexOf('Por resolver') < ha.indexOf('Atrasadas · 2'));
-comprueba('la cabecera cuenta lo urgente: los avisos, las atrasadas y las de hoy', ha.indexOf('0 citas hoy · 6 pendientes') > -1);
+comprueba('los avisos de la app ya no ocupan la lista: una línea plegada al final', ha.indexOf('Por resolver') < 0 && ha.indexOf('Ver 3 avisos de la app') > ha.indexOf('Esta semana · 1'));
+var nCerr = ha.split('data-a="ag_abrirCliente"').length;
+A.ag('ag_verAvisos', {});
+comprueba('y se despliegan al pedirlo', vAgenda().indexOf('Ocultar los avisos de la app') > -1 && vAgenda().length > ha.length + 200);
+A.ag('ag_verAvisos', {});
+comprueba('la cabecera cuenta lo que se ve: las atrasadas y las de hoy', ha.indexOf('0 citas hoy · 3 pendientes') > -1);
 comprueba('y se llega a la pantalla de todas las tareas', ha.indexOf('data-a="ir" data-v="tareas"') > -1);
 comprueba('que vuelve a la Agenda', vTareas().indexOf('data-a="ir" data-v="agenda">‹ Agenda') > -1);
 comprueba('en el mes, los días con tareas llevan su punto: ámbar hoy, rojo el atrasado', new RegExp('data-dia="' + hoyT + '"><b>\\d+</b><em><u class="t"></u></em>').test(ha) && (dia(-2).slice(0, 7) !== hoyT.slice(0, 7) && ha.indexOf('data-dia="' + dia(-2) + '"') < 0 || new RegExp('data-dia="' + dia(-2) + '"><b>\\d+</b><em><u class="t r"></u></em>').test(ha)));

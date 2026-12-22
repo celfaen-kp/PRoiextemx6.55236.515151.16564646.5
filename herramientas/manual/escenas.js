@@ -315,7 +315,7 @@
     // --- presupuestos (Ramón) -------------------------------------------------------
     'pres-agenda': () => { base('u5'); conVoz(); V.view = 'agenda'; },
     // V38.7: el mes va siempre a la vista; esta escena enseña la parte de Tareas de la Agenda.
-    'pres-agenda-tareas': () => { ESCENAS['pres-tareas'](); V.view = 'agenda'; window.__scrollTxt = 'Por resolver'; },
+    'pres-agenda-tareas': () => { ESCENAS['pres-tareas'](); V.view = 'agenda'; window.__scrollTxt = 'Anotado ·'; },
     'pres-cita': () => { base('u5'); V.view = 'citaVer'; V.citaVerId = 'x1'; },
     'pres-clientes': () => { base('u5'); V.view = 'clientes'; },
     'pres-tablero': () => { base('u5'); V.view = 'clientes'; },   // el mismo tablero, a lo ancho (ordenador)
