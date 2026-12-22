@@ -99,6 +99,60 @@ export function aleroDeAzimut(pol, azimut) {
   }
   return mejor;
 }
+/* ---------- el alero, por los faldones de al lado (V39.1, Enzo, 22-12-2026) ----------
+ * «A dos aguas me sigue dando el alero en un lateral y la casa queda como una rampa.» Dos faldones dibujados uno a uno
+ * que comparten un lado: ese lado es la cumbrera (o una lima, a cuatro aguas), nunca el alero, y el alero de cada uno
+ * es el lado libre que mira justo al contrario. Todo en metros, con los polígonos en los mismos ejes. */
+/** Cuánto comparten dos lados (a-b y c-d), en metros: 0 si no van uno sobre el otro (más de ~15° o a más de `tol`). */
+function esTramoComun(a, b, c, d, tol) {
+  const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(d[0] - c[0], d[1] - c[1]);
+  if (l1 < 1e-6 || l2 < 1e-6) return 0;
+  const u = [(b[0] - a[0]) / l1, (b[1] - a[1]) / l1], w = [(d[0] - c[0]) / l2, (d[1] - c[1]) / l2];
+  if (Math.abs(u[0] * w[1] - u[1] * w[0]) > 0.26) return 0;
+  const tc = (c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1], td = (d[0] - a[0]) * u[0] + (d[1] - a[1]) * u[1];
+  const de = Math.max(0, Math.min(tc, td)), hasta = Math.min(l1, Math.max(tc, td));
+  if (hasta - de <= 0) return 0;
+  const p = [a[0] + u[0] * de, a[1] + u[1] * de], q = [a[0] + u[0] * hasta, a[1] + u[1] * hasta];
+  return distPuntoSegmento(p, c, d) <= tol && distPuntoSegmento(q, c, d) <= tol ? hasta - de : 0;
+}
+/** Los lados de `pol` que comparte con alguno de `otros`: [{ lado, largo }]. Cuenta si comparten 1 m o la mitad del lado más corto. */
+export function ladosCompartidos(pol, otros, tol) {
+  const t = tol == null ? 0.5 : tol, sale = [];
+  if (!pol || pol.length < 3) return sale;
+  for (let i = 0; i < pol.length; i++) {
+    const a = pol[i], b = pol[(i + 1) % pol.length], l1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let largo = 0;
+    (otros || []).forEach((o) => {
+      for (let j = 0; o && j < o.length; j++) {
+        const c = o[j], d = o[(j + 1) % o.length], comun = esTramoComun(a, b, c, d, t);
+        if (comun >= Math.min(1, 0.5 * Math.min(l1, Math.hypot(d[0] - c[0], d[1] - c[1]))) && comun > largo) largo = comun;
+      }
+    });
+    if (largo > 0) sale.push({ lado: i, largo });
+  }
+  return sale;
+}
+/**
+ * El alero que le toca a un faldón por sus vecinos: si comparte algún lado con otro faldón, el lado libre que mira
+ * más al contrario de lo compartido. −1 si no comparte ninguno, o si no hay un lado libre que mire hacia fuera.
+ */
+export function aleroPorVecinos(pol, otros, tol) {
+  const comp = ladosCompartidos(pol, otros, tol);
+  if (!comp.length) return -1;
+  const n = pol.length, s = areaConSigno(pol) >= 0 ? 1 : -1;
+  const normal = (i) => { const a = pol[i], b = pol[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [s * dy / l, -s * dx / l]; };
+  let nx = 0, ny = 0;
+  comp.forEach((c) => { const v = normal(c.lado); nx += v[0] * c.largo; ny += v[1] * c.largo; });
+  const m = Math.hypot(nx, ny);
+  if (m < 1e-6) return -1;
+  let mejor = -1, mas = 0.3;                       // menos que eso no mira «al contrario»: es un lateral
+  for (let i = 0; i < n; i++) {
+    if (comp.some((c) => c.lado === i)) continue;
+    const v = normal(i), cos = -(v[0] * nx + v[1] * ny) / m;
+    if (cos > mas + 1e-9) { mas = cos; mejor = i; }
+  }
+  return mejor;
+}
 /** El lado más cercano a un punto (para elegir el alero tocando el mapa). */
 export function ladoMasCercano(pol, p) {
   let mejor = 0, menor = Infinity;

@@ -730,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '39.0'; // versión visible de la app (única fuente)
+const APP_VERSION = '39.1'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -17791,8 +17791,8 @@ function esCambio(soloPaneles) { const E = esEstado(); E.sucio = true; esRecalcu
 /* La forma de la cubierta (V38.7, Enzo, 22-12-2026: «que se pueda elegir entre cubierta plana, dos aguas y así las
  * opciones necesarias, para no estar siempre eligiendo el alero»). Se elige antes de dibujar; con dos o cuatro aguas se
  * dibuja el contorno entero del tejado y salen sus faldones, cada uno con el alero en su borde (estudio.partirCubierta). */
-const ES_FORMAS = [['un_agua', 'Un agua', 'Dibuja el faldón: el alero se pone solo en el lado que más mira al sur. Si es otro, se cambia con «Tocar el alero».'],
-  ['dos_aguas', 'Dos aguas', 'Dibuja el contorno entero del tejado: salen los dos faldones, con la cumbrera por el medio a lo largo y cada alero en su borde.'],
+const ES_FORMAS = [['un_agua', 'Un agua', 'Dibuja el faldón: el alero se pone solo en el lado que más mira al sur; si lo dibujas pegado a otro, el lado que comparten es la cumbrera y el alero va enfrente. Si es otro, se cambia con «Tocar el alero».'],
+  ['dos_aguas', 'Dos aguas', 'Dibuja el contorno entero del tejado: salen los dos faldones, con la cumbrera por el medio a lo largo y cada alero en su borde. Si los dos faldones ya están dibujados y se tocan, al elegir esta forma se les pone el alero a cada uno en su borde.'],
   ['cuatro_aguas', 'Cuatro aguas', 'Dibuja el contorno entero del tejado: salen los cuatro faldones (dos largos y dos testeros), cada uno con su alero.'],
   ['plana', 'Plana', 'Dibuja la cubierta: los paneles van sobre estructura inclinada, mirando al sur.']];
 const esForma = () => { const f = esEstado().forma; return ES_FORMAS.some((x) => x[0] === f) ? f : 'un_agua'; };
@@ -17803,6 +17803,28 @@ function esFaldonesDe(pts, forma, girada, desde) {
   const cub = partes.length > 1 ? { id: uid(), forma, girada: !!girada, contorno: pts } : null;
   return partes.map((x, i) => Object.assign({ id: uid(), nombre: 'Faldón ' + (desde + i + 1), puntos: x.pol.map((q) => estudio.aGeo(q, origen)), alero: x.alero, azimut: estudio.azimutDeAlero(x.pol, x.alero), obstaculos: [], quitados: [], sueltos: [] },
     ES_FALDON, forma === 'plana' ? Object.assign({ tipo: 'plana' }, ES_PLANA) : null, cub ? { cub } : null));
+}
+/* El alero, por los faldones de al lado (V39.1, Enzo, 22-12-2026: «a dos aguas me sigue dando el alero en un lateral y
+ * la casa queda como una rampa»). Dos faldones dibujados uno a uno que se tocan por un lado: ese lado es la cumbrera y
+ * el alero de cada uno va en el de enfrente. No toca los que salieron de partir un contorno (`cub`, que ya nacen bien),
+ * las cubiertas planas ni un alero elegido a mano («Tocar el alero»). `solo`: los faldones a mirar (sin él, todos). */
+function esAleroVecinos(solo) {
+  const D = esEstado().d, hechos = []; if (!D || D.faldones.length < 2) return hechos;
+  const o = estudio.centroDe(D.faldones[0].puntos), polDe = (f) => (f.puntos || []).map((p) => estudio.aLocal(p, o));
+  const inclinados = D.faldones.filter((f) => f.tipo !== 'plana' && (f.puntos || []).length >= 3);
+  inclinados.forEach((f) => {
+    if (f.cub || f.alero_mano || (solo && !solo.includes(f))) return;
+    const pol = polDe(f), i = estudio.aleroPorVecinos(pol, inclinados.filter((x) => x !== f).map(polDe));
+    if (i < 0 || i === f.alero) return;
+    f.alero = i; f.azimut = estudio.azimutDeAlero(pol, i); f.az_mano = false; hechos.push(f);
+  });
+  return hechos;
+}
+/** Los faldones que se tocan por un lado con alguno de esos (y esos mismos). */
+function esVecinosDe(lista) {
+  const D = esEstado().d; if (!D || !lista.length) return [];
+  const o = estudio.centroDe(lista[0].puntos), polDe = (f) => (f.puntos || []).map((p) => estudio.aLocal(p, o)), pols = lista.map(polDe);
+  return D.faldones.filter((f) => lista.includes(f) || estudio.ladosCompartidos(polDe(f), pols).length);
 }
 /** Los dos faldones de una cubierta a dos aguas, si siguen como salieron (sin mover, sin obstáculos ni paneles a mano): a esos se les puede girar la cumbrera. */
 function esDosAguasIntacta(f) {
@@ -17827,6 +17849,9 @@ const ES_ESCUCHA = {
     const origen = estudio.centroDe(pts), nuevos = esFaldonesDe(pts, esForma(), false, d.faldones.length);
     if (!nuevos.length) return;
     nuevos.forEach((f) => d.faldones.push(f)); E.sel = nuevos[0].id;
+    // Un faldón suelto dibujado pegado a otro: el lado que comparten es la cumbrera, y cada alero va enfrente.
+    const sueltos = nuevos.filter((f) => !f.cub && f.tipo !== 'plana');
+    if (sueltos.length && esAleroVecinos(esVecinosDe(sueltos)).length) toast('Se toca con otro faldón: la cumbrera donde se juntan y cada alero en su borde');
     if (d.lat == null) { d.lat = origen[0]; d.lng = origen[1]; }
     esCambio();
   },
@@ -17877,7 +17902,7 @@ const ES_ESCUCHA = {
   alAlero(id, lado) {
     const E = esEstado(), f = E.d && E.d.faldones.find((x) => x.id === id); E.modo = null; if (!f) return;
     const origen = estudio.centroDe(f.puntos), pol = f.puntos.map((p) => estudio.aLocal(p, origen));
-    f.alero = lado; f.azimut = estudio.azimutDeAlero(pol, lado); f.az_mano = false;
+    f.alero = lado; f.azimut = estudio.azimutDeAlero(pol, lado); f.az_mano = false; f.alero_mano = true;
     esCambio();
   },
   alMover(lat, lng, zoom) { const E = esEstado(); if (E.d) E.d.vista = { lat, lng, zoom }; },
@@ -18005,7 +18030,19 @@ A.es = async (a, d) => {
     if (D.lat == null) { D.lat = centro[0]; D.lng = centro[1]; }
     return esCambio();
   }
-  if (a === 'es_forma') { E.forma = d.v; return esRefrescarLado(); }
+  // Elegir dos o cuatro aguas vale también para lo ya dibujado: los faldones sueltos que se tocan toman ese lado por
+  // cumbrera. Aquí manda la forma pedida: se rehace también un alero puesto a mano.
+  if (a === 'es_forma') {
+    E.forma = d.v;
+    if (d.v === 'dos_aguas' || d.v === 'cuatro_aguas') {
+      const sueltos = D.faldones.filter((x) => !x.cub && x.tipo !== 'plana');
+      sueltos.forEach((x) => { x._mano = x.alero_mano; x.alero_mano = false; });
+      const hechos = esAleroVecinos(sueltos);
+      sueltos.forEach((x) => { if (x._mano && !hechos.includes(x)) x.alero_mano = true; delete x._mano; });
+      if (hechos.length) { toast(hechos.length === 1 ? '«' + hechos[0].nombre + '»: el alero, a su borde de fuera' : hechos.length + ' faldones que se tocan: la cumbrera donde se juntan y cada alero en su borde'); return esCambio(); }
+    }
+    return esRefrescarLado();
+  }
   // Girar la cumbrera de una cubierta a dos aguas recién dibujada: los dos faldones se rehacen partiendo el contorno a lo ancho.
   if (a === 'es_cumbrera' && f) {
     const grupo = esDosAguasIntacta(f); if (!grupo) return;
@@ -18448,9 +18485,10 @@ function esFaldonHTML(f, i) {
     <div class="row g8" style="margin-top:12px;flex-wrap:wrap">
       <span class="pill" data-a="es_alero" style="${E.modo === 'alero' ? 'background:var(--verde);color:#fff' : ''}">${E.modo === 'alero' ? 'Toca ese lado en el mapa…' : plana ? 'Tocar el lado al que miran' : 'Tocar el alero'}</span>
       <span class="pill" data-a="es_obstaculo" style="${E.modo === 'obstaculo' ? 'background:var(--verde);color:#fff' : ''}">+ Obstáculo</span>
+      ${esDosAguasIntacta(f) ? '<span class="pill" data-a="es_cumbrera" title="La cumbrera pasa a ir en el otro sentido: los dos faldones se rehacen">Girar la cumbrera</span>' : ''}
     </div>
     ${(f.obstaculos || []).length ? `<div class="tiny" style="margin-top:8px">${f.obstaculos.map((_, k) => `Obstáculo ${k + 1} · <span data-a="es_quitarObst" data-i="${k}" style="text-decoration:underline;cursor:pointer">quitar</span>`).join('<br>')}</div>` : ''}
-    ${esDosAguasIntacta(f) ? `<div class="tiny" style="margin-top:10px;line-height:1.5">Es una cubierta a dos aguas con la cumbrera ${f.cub.girada ? 'a lo ancho' : 'a lo largo'}. Si va al revés: <span data-a="es_cumbrera" style="text-decoration:underline;cursor:pointer">girar la cumbrera</span>.</div>` : ''}
+    ${esDosAguasIntacta(f) ? `<div class="tiny" style="margin-top:10px;line-height:1.5">Es una cubierta a dos aguas con la cumbrera ${f.cub.girada ? 'a lo ancho' : 'a lo largo'}. Si en la casa va en el otro sentido, pulsa «Girar la cumbrera».</div>` : ''}
     <div class="tiny" style="margin-top:10px;line-height:1.5">Para mover el faldón entero, arrastra en el mapa el botón redondo <b>✥</b> que tiene junto a una esquina.</div>`;
   const paneles = `
     <div class="row g8" style="margin-top:12px;flex-wrap:wrap">

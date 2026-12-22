@@ -127,6 +127,80 @@ var pm = porMedidas('dos_aguas', [10, 8]);
 comprueba('dos aguas: dos rectángulos de 10 × 4, a los que se les pueden escribir las medidas', pm.length === 2 && pm.every(function (f) { var o = M.centroDe(f.puntos), m = M.medidasRect(f.puntos.map(function (p) { return M.aLocal(p, o); }), f.alero); return m && Math.abs(m.largo - 10) < 0.01 && Math.abs(m.fondo - 4) < 0.01; }));
 igual('cuatro aguas: cuatro faldones', porMedidas('cuatro_aguas', [10, 8]).length, 4);
 
+titulo('el alero, por los faldones de al lado (V39.1)');
+// «A dos aguas me sigue dando el alero en un lateral y la casa queda como una rampa»: dos faldones dibujados uno a uno
+// que se tocan. La cumbrera va de sur a norte (x = 6): uno cae al oeste y otro al este; ninguno al sur.
+var IZQ = [[0, 0], [6, 0], [6, 8], [0, 8]], DER = [[6, 0], [12, 0], [12, 8], [6, 8]];
+igual('el lado que comparten es uno, el de la cumbrera, entero', JSON.stringify(ES.ladosCompartidos(IZQ, [DER])), JSON.stringify([{ lado: 1, largo: 8 }]));
+igual('y el alero del de la izquierda, el de enfrente: mira al oeste', ES.nombreOrientacion(ES.azimutDeAlero(IZQ, ES.aleroPorVecinos(IZQ, [DER]))), 'Oeste');
+igual('el de la derecha, al este', ES.nombreOrientacion(ES.azimutDeAlero(DER, ES.aleroPorVecinos(DER, [IZQ]))), 'Este');
+igual('dibujado al revés (horario), lo mismo', ES.nombreOrientacion(ES.azimutDeAlero(IZQ.slice().reverse(), ES.aleroPorVecinos(IZQ.slice().reverse(), [DER]))), 'Oeste');
+igual('un faldón solo no tiene vecinos', ES.aleroPorVecinos(IZQ, []), -1);
+igual('ni cuenta uno que está separado (a 2 m)', ES.aleroPorVecinos(IZQ, [DER.map(function (q) { return [q[0] + 2, q[1]]; })]), -1);
+igual('ni uno que solo se toca en una esquina', ES.aleroPorVecinos(IZQ, [[[6, 8], [12, 8], [12, 14], [6, 14]]]), -1);
+igual('dibujados a ojo, con 30 cm de hueco entre los dos, se toman por vecinos', ES.nombreOrientacion(ES.azimutDeAlero(IZQ, ES.aleroPorVecinos(IZQ, [DER.map(function (q) { return [q[0] + 0.3, q[1]]; })]))), 'Oeste');
+igual('con más hueco que eso (80 cm), no', ES.aleroPorVecinos(IZQ, [DER.map(function (q) { return [q[0] + 0.8, q[1]]; })]), -1);
+// La casa de la captura: un contorno torcido y la cumbrera fuera del medio. Cada alero, el lado de fuera (el de 7,4 m), no el de abajo.
+var CAP = function (l) { return l.map(function (q) { return [q[0] / 35, -q[1] / 35]; }); };
+var C1 = CAP([[123, 484], [263, 436], [347, 688], [182, 737]]), C2 = CAP([[263, 436], [402, 380], [488, 655], [347, 688]]);
+var largoDe = function (pol, i) { var a = pol[i], b = pol[(i + 1) % pol.length]; return Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 10) / 10; };
+igual('de entrada (un agua) el alero era el lado de abajo, el de 4,9 m', largoDe(C1, ES.aleroDeAzimut(C1, 0)), 4.9);
+igual('por el vecino: el lateral de fuera, de 7,4 m', largoDe(C1, ES.aleroPorVecinos(C1, [C2])), 7.4);
+igual('y en el otro, el suyo, de 8,2 m', largoDe(C2, ES.aleroPorVecinos(C2, [C1])), 8.2);
+// A cuatro aguas dibujada a mano: un trapecio comparte la cumbrera y las dos limas; le queda libre el alero.
+var TRA = [[0, 0], [12, 0], [8, 4], [4, 4]], TRB = [[12, 8], [0, 8], [4, 4], [8, 4]], TE1 = [[0, 8], [0, 0], [4, 4]], TE2 = [[12, 0], [12, 8], [8, 4]];
+igual('cuatro aguas a mano: el trapecio del sur mira al sur', ES.nombreOrientacion(ES.azimutDeAlero(TRA, ES.aleroPorVecinos(TRA, [TRB, TE1, TE2]))), 'Sur');
+igual('y el testero del oeste, al oeste', ES.nombreOrientacion(ES.azimutDeAlero(TE1, ES.aleroPorVecinos(TE1, [TRA, TRB, TE2]))), 'Oeste');
+
+nuevo(); avisos.length = 0;
+ES_ESCUCHA.alDibujar('faldon', geo(IZQ));
+igual('en la app, un faldón solo (un agua): el alero, al sur, como siempre', ES.nombreOrientacion(E.d.faldones[0].azimut), 'Sur');
+ES_ESCUCHA.alDibujar('faldon', geo(DER));
+igual('al dibujar el segundo pegado al primero: uno al oeste y otro al este', E.d.faldones.map(function (f) { return ES.nombreOrientacion(f.azimut); }).join(), 'Oeste,Este');
+comprueba('se avisa, y no son una cubierta partida (no se ofrece girar la cumbrera)', avisos.some(function (m) { return /cumbrera donde se juntan/.test(m); }) && !E.d.faldones[0].cub && esFaldonHTML(E.d.faldones[0], 0).indexOf('es_cumbrera') < 0);
+comprueba('caben paneles en los dos', E.d.faldones.every(function (f) { return E.calc[f.id].n > 0; }));
+// Un tercero lejos no cambia nada de los dos primeros.
+ES_ESCUCHA.alDibujar('faldon', geo(IZQ.map(function (q) { return [q[0] + 40, q[1]]; })));
+igual('un tercero suelto, lejos: al sur, y los otros igual', E.d.faldones.map(function (f) { return ES.nombreOrientacion(f.azimut); }).join(), 'Oeste,Este,Sur');
+// El alero elegido a mano se respeta al dibujar al lado…
+nuevo();
+ES_ESCUCHA.alDibujar('faldon', geo(IZQ));
+ES_ESCUCHA.alAlero(E.d.faldones[0].id, 2);
+igual('alero puesto a mano en el norte', ES.nombreOrientacion(E.d.faldones[0].azimut), 'Norte');
+ES_ESCUCHA.alDibujar('faldon', geo(DER));
+igual('al dibujar el vecino, el puesto a mano no se toca; el nuevo sí toma el suyo', E.d.faldones.map(function (f) { return ES.nombreOrientacion(f.azimut); }).join(), 'Norte,Este');
+// …pero al elegir «Dos aguas» manda la forma.
+avisos.length = 0; E.sucio = false;
+A.es('es_forma', { v: 'dos_aguas' });
+igual('al elegir «Dos aguas» con los dos ya dibujados: oeste y este', E.d.faldones.map(function (f) { return ES.nombreOrientacion(f.azimut); }).join(), 'Oeste,Este');
+comprueba('se avisa y el estudio queda por guardar', avisos.length === 1 && /alero/.test(avisos[0]) && E.sucio);
+// El caso de la captura: un estudio de antes, con los dos faldones mirando al sur («como una rampa»).
+nuevo();
+E.d.faldones = [IZQ, DER].map(function (pol, i) { return Object.assign({ id: 'v' + i, nombre: 'Faldón ' + (i + 1), puntos: geo(pol), alero: 0, azimut: 0, obstaculos: [], quitados: [], sueltos: [] }, ES_FALDON); });
+E.sel = 'v0'; esRecalcular(); avisos.length = 0;
+A.es('es_forma', { v: 'un_agua' });
+igual('elegir «Un agua» no cambia lo dibujado', E.d.faldones.map(function (f) { return f.alero; }).join(), '0,0');
+A.es('es_forma', { v: 'dos_aguas' });
+igual('un estudio de antes con los dos al sur: al elegir «Dos aguas», oeste y este', E.d.faldones.map(function (f) { return ES.nombreOrientacion(f.azimut); }).join(), 'Oeste,Este');
+igual('el aviso nombra los dos', avisos.join('|'), '2 faldones que se tocan: la cumbrera donde se juntan y cada alero en su borde');
+avisos.length = 0;
+A.es('es_forma', { v: 'dos_aguas' });
+igual('elegirla otra vez ya no cambia ni avisa', E.d.faldones.map(function (f) { return ES.nombreOrientacion(f.azimut); }).join() + '|' + avisos.length, 'Oeste,Este|0');
+// Una cubierta partida de un contorno (ya nace bien) y una plana no se tocan.
+nuevo(); A.es('es_forma', { v: 'dos_aguas' });
+ES_ESCUCHA.alDibujar('faldon', geo(PLANTA));
+var deAntes = E.d.faldones.map(function (f) { return f.alero + ':' + f.azimut; }).join();
+A.es('es_forma', { v: 'cuatro_aguas' });
+igual('los que salieron de partir un contorno se quedan como están', E.d.faldones.map(function (f) { return f.alero + ':' + f.azimut; }).join(), deAntes);
+nuevo(); A.es('es_forma', { v: 'plana' });
+ES_ESCUCHA.alDibujar('faldon', geo(IZQ)); ES_ESCUCHA.alDibujar('faldon', geo(DER));
+A.es('es_forma', { v: 'dos_aguas' });
+igual('dos cubiertas planas pegadas siguen mirando al sur', E.d.faldones.map(function (f) { return f.tipo + ':' + ES.nombreOrientacion(f.azimut); }).join(), 'plana:Sur,plana:Sur');
+nuevo(); A.es('es_forma', { v: 'dos_aguas' });
+ES_ESCUCHA.alDibujar('faldon', geo(PLANTA));
+comprueba('«Girar la cumbrera» está a la vista, como botón', /class="pill" data-a="es_cumbrera"[^>]*>Girar la cumbrera</.test(esFaldonHTML(E.d.faldones[0], 0)));
+comprueba('la explicación de «Dos aguas» cuenta que vale para lo ya dibujado', esLadoHTML().indexOf('ya están dibujados y se tocan') > -1);
+
 titulo('del estudio al presupuesto');
 nuevo(); A.es('es_forma', { v: 'dos_aguas' });
 ES_ESCUCHA.alDibujar('faldon', geo(PLANTA));
