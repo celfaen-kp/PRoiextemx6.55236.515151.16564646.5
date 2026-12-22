@@ -673,7 +673,10 @@ html[data-tema="oscuro"] .card.elegida,html[data-tema="oscuro"] .card.ultimo,htm
 /* Más pequeña y discreta (Enzo, 17-12-2026: «más sutil, que no ocupe media pantalla»): la escena
    tiene tope de alto, así en una pantalla ancha no crece con ella; lo que sobra a los lados es
    carretera. En la tarjeta de la lista, más baja todavía. */
-.eo.eo-mini{max-height:54px}
+.eo.eo-mini{max-height:46px;background:transparent;border-radius:0}
+.eo-mini text,.eo-mini .eo-calle{display:none}
+.eo-suelo{display:none;stroke:rgba(var(--tinta-rgb),.28)}
+.eo-mini .eo-suelo{display:block}
 .eo-pie{font:500 11px/1.3 var(--sans);color:var(--t2);text-align:center;margin-top:5px}
 .eo.eo-noche{background:#2a3647}
 .eo-mini .eo-sol,.eo-mini .eo-luna,.eo-mini .eo-estrella{display:none}
@@ -727,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '38.8'; // versión visible de la app (única fuente)
+const APP_VERSION = '38.9'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -3261,15 +3264,17 @@ function escenaObraHTML(o, grande) {
   const onYa = fin && !(antes && !antes.fin);
   escenaMemo[o.id] = { x, fin };
   const texto = noche ? 'Obra finalizada: la casa ya funciona' : fin ? 'Instalado: la casa se enciende' : pct === 0 ? 'Material preparado en el almacén' : ESCENA_TEXTOS[cat] + ' · ' + pct + ' %';
-  // La tira de la tarjeta (ajuste dentro de la 31.3): la mitad de alto que antes, sin cielo, y la
-  // escena más pequeña en el centro (el suelo y la carretera se alargan a los lados).
-  return `<svg class="eo${grande ? '' : ' eo-mini'}${onYa ? ' eo-on' : ''}${noche ? ' eo-noche' : ''}" viewBox="${grande ? '0 4 640 184' : '-160 62 960 124'}" role="img" aria-label="${esc(texto)}" data-eo-on="${fin ? 1 : 0}">
+  // El dibujo de la tarjeta (V38.9, Enzo: «que vaya al lado del nombre de la obra; saca la calle y el dibujo
+  // de más, solo deja desde el almacén a la casa… así se hace más pequeña cada obra»): recortado del almacén
+  // a la casa, sin cielo, sin calle y sin rótulos; una raya de suelo y la furgoneta.
+  return `<svg class="eo${grande ? '' : ' eo-mini'}${onYa ? ' eo-on' : ''}${noche ? ' eo-noche' : ''}" viewBox="${grande ? '0 4 640 184' : '10 62 608 108'}" role="img" aria-label="${esc(texto)}" data-eo-on="${fin ? 1 : 0}">
     <defs><radialGradient id="eoHalo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f2c14e" stop-opacity=".55"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></radialGradient></defs>
     <g class="eo-sol"><circle cx="560" cy="48" r="18" fill="#f2c14e"/><g class="eo-rayo" stroke="#f2c14e" stroke-width="3" stroke-linecap="round"><line x1="560" y1="18" x2="560" y2="10"/><line x1="560" y1="78" x2="560" y2="86"/><line x1="530" y1="48" x2="522" y2="48"/><line x1="590" y1="48" x2="598" y2="48"/><line x1="539" y1="27" x2="533" y2="21"/><line x1="581" y1="69" x2="587" y2="75"/><line x1="539" y1="69" x2="533" y2="75"/><line x1="581" y1="27" x2="587" y2="21"/></g></g>
     <g class="eo-luna"><circle cx="560" cy="48" r="16" fill="#e9e4cf"/><circle cx="567" cy="42" r="14" fill="#2a3647"/></g>
     <g class="eo-estrella" fill="#fff"><circle cx="90" cy="30" r="1.6"/><circle cx="180" cy="52" r="1.2"/><circle cx="300" cy="24" r="1.6"/><circle cx="420" cy="60" r="1.2"/><circle cx="480" cy="22" r="1.4"/><circle cx="250" cy="70" r="1"/></g>
-    <rect x="-3000" y="150" width="6640" height="70" fill="#d9d6c8"/><rect x="-3000" y="158" width="6640" height="26" fill="#5f6366"/>
-    <line x1="-3000" y1="171" x2="3640" y2="171" stroke="#f1efe6" stroke-width="2" stroke-dasharray="14 12"/>
+    <g class="eo-calle"><rect x="-3000" y="150" width="6640" height="70" fill="#d9d6c8"/><rect x="-3000" y="158" width="6640" height="26" fill="#5f6366"/>
+    <line x1="-3000" y1="171" x2="3640" y2="171" stroke="#f1efe6" stroke-width="2" stroke-dasharray="14 12"/></g>
+    <line class="eo-suelo" x1="14" y1="167" x2="614" y2="167" stroke-width="2.5" stroke-linecap="round"/>
     <rect x="24" y="96" width="96" height="62" fill="#8f8a7b"/><polygon points="18,98 72,70 126,98" fill="#6e695c"/><rect x="58" y="120" width="30" height="38" fill="#4d4a42"/>
     <text x="72" y="112" text-anchor="middle" font-family="Barlow, sans-serif" font-size="11" font-weight="600" fill="#f1efe6">ALMACÉN</text>
     <circle class="eo-halo" cx="548" cy="118" r="80" fill="url(#eoHalo)"/>
@@ -5356,7 +5361,7 @@ const porCliente = (a, b) => String(a.cliente || a.titulo || '').localeCompare(S
  * población, en letra que se lea en la furgoneta. Si la obra aún no tiene
  * número, el nombre hace de título.
  */
-function cabeceraObraHTML(o) {
+function cabeceraObraHTML(o, lado) {
   const cod = codigoObra(o);
   const descr = o.nombre && o.nombre !== o.cliente ? o.nombre : '';
   return `<div class="row g8" style="align-items:center;flex-wrap:wrap">
@@ -5365,9 +5370,14 @@ function cabeceraObraHTML(o) {
       <span class="grow"></span>
       <span class="row g8" style="align-items:center"><span class="dot" style="width:8px;height:8px;background:${obraCerrada(o) ? 'rgba(var(--tinta-rgb),.22)' : o.estado === 'planificada' ? 'var(--ambar)' : 'var(--verde)'}"></span><span class="lbl">${esc(estadoObraTxt(o))}</span></span>
     </div>
-    <div style="font:600 16px/1.3 var(--sans);margin-top:${cod ? '9px' : '6px'}">${esc(descr || o.cliente || (cod ? o.titulo : '') || 'Sin cliente')}</div>
-    ${descr && o.cliente ? `<div class="sub" style="margin-top:2px">${esc(o.cliente)}</div>` : ''}
-    ${direccionObra(o) ? `<div style="font:400 15px/1.35 var(--sans);color:var(--t2);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(direccionObra(o))}</div>` : ''}`;
+    <div class="row" style="align-items:flex-end;gap:12px;margin-top:${cod ? '9px' : '6px'}">
+      <div class="grow" style="min-width:0">
+        <div style="font:600 16px/1.3 var(--sans)">${esc(descr || o.cliente || (cod ? o.titulo : '') || 'Sin cliente')}</div>
+        ${descr && o.cliente ? `<div class="sub" style="margin-top:2px">${esc(o.cliente)}</div>` : ''}
+        ${direccionObra(o) ? `<div style="font:400 15px/1.35 var(--sans);color:var(--t2);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(direccionObra(o))}</div>` : ''}
+      </div>
+      ${lado || ''}
+    </div>`;
 }
 
 // La lista de obras de la pestaña elegida, filtrada por lo que se ha escrito.
@@ -5385,14 +5395,13 @@ function obrasListaHTML() {
   return `
     ${!lista.length && cerradas ? '<div class="card"><div class="h2">Ninguna obra terminada</div><div class="sub" style="margin-top:6px">Aquí pasan las obras al terminarse: solas, cuando todas sus fases llegan al 100 %, o al marcarlas como cerradas desde su ficha.</div></div>' : ''}
     ${lista.length ? lista.map((o) => `<div class="card" data-a="verObra" data-id="${o.id}" style="margin-bottom:11px;cursor:pointer">
-      ${cabeceraObraHTML(o)}
-      <div class="row" style="align-items:flex-end;gap:18px;margin-top:13px;padding-top:12px;border-top:1px solid var(--l1)">
+      ${cabeceraObraHTML(o, (() => { const a = avanceObra(o.id); return a ? `<div style="flex:0 0 42%;max-width:250px;min-width:0">${escenaObraHTML(o)}<div class="tiny" style="text-align:right;margin-top:3px;white-space:nowrap">Avance ${a.pct} % · ${a.hechas} de ${a.total}</div></div>` : ''; })())}
+      <div class="row" style="align-items:flex-end;gap:18px;margin-top:11px;padding-top:10px;border-top:1px solid var(--l1)">
         <div><div class="lbl">Horas</div><div class="num" style="font-size:18px;margin-top:5px">${durMin(minutosObra(o.id))}</div></div>
         <div><div class="lbl">Partes</div><div class="num" style="font-size:18px;margin-top:5px">${S.partes.filter((p) => p.obraId === o.id && p.estado !== 'anulado').length}</div></div>
         <div class="grow"></div>
         <div class="tiny ell" style="max-width:140px">${empleadosDeObra(o.id).map((x) => esc(x.nombre)).join(' · ')}</div>
       </div>
-      ${(() => { const a = avanceObra(o.id); if (!a) return ''; return `<div style="margin-top:12px">${escenaObraHTML(o)}<div class="row" style="justify-content:space-between;align-items:baseline;margin-top:6px"><span class="lbl">Avance ${a.pct} %</span><span class="tiny">${a.hechas} de ${a.total} subfases</span></div></div>`; })()}
     </div>`).join('') : (cerradas ? '' : `<div class="card"><div class="h2">Sin obras todavía</div><div class="sub" style="margin-top:6px">${puedeCrear() ? 'Dale a “+ Nueva” para crear la primera.' : 'Todavía no hay obras dadas de alta.'}</div></div>`)}
   `;
 }
@@ -18661,7 +18670,7 @@ function nav(v) {
   const items = esColaborador()
     ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px']]   // el Perfil, desde la foto de la cabecera (V38.4)
     : esPresupuestos()
-    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px'], ['obras', 'Obras', '5px']]
+    ? [['agenda', 'Agenda', '5px'], ['clientes', 'Clientes', '3px'], ['presupuestos', 'Presup.', '2px'], ['obras', 'Obras', '5px'], ['estudios', 'Solar', '99px 99px 3px 3px'], ['facturas', 'Facturas', '4px']]   // V38.9 (Enzo): Obras al medio; Solar y Facturas, a la derecha
     : esAdmin()
     ? [['hoy', 'Hoy', '99px'], ['empleados', 'Empleados', '4px'], ['obras', 'Obras', '5px'], ['partes', 'Partes', '3px'], ['horas', 'Horas', '2px'], ['agenda', 'Agenda', '6px']]
     : puedeCrear()

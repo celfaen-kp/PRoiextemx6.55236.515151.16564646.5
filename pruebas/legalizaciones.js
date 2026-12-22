@@ -35,6 +35,8 @@ yoSoy('u0');
 // V38.7 (Enzo, 22-12-2026): «la pestaña Legalización la dejemos debajo de + Nueva en la sección de Obra».
 comprueba('presupuestos: ya no es pestaña de la barra', nav('agenda').indexOf('data-v="legalizaciones"') < 0 && nav('agenda').indexOf('Legaliz.') < 0 && nav('agenda').indexOf('data-v="ajustes"') === -1);
 comprueba('presupuestos: la barra sigue con Solar, Facturas y Obras', ['estudios', 'facturas', 'obras'].every(function (v) { return nav('agenda').indexOf('data-v="' + v + '"') > -1; }));
+// V38.9 (Enzo, 22-12-2026): «abajo dejemos Solar y Facturas a la derecha y pasa Obra al medio».
+comprueba('presupuestos: Obras va al medio, y Solar y Facturas a la derecha', (function () { var h = nav('agenda'), p = function (v) { return h.indexOf('data-v="' + v + '"'); }; return p('agenda') < p('clientes') && p('clientes') < p('presupuestos') && p('presupuestos') < p('obras') && p('obras') < p('estudios') && p('estudios') < p('facturas'); })());
 V.view = 'obras';
 comprueba('en Obras, el botón «Legalizaciones» debajo de «+ Nueva»', /data-a="nuevaObra"[^>]*>\+ Nueva<\/button>\s*<button class="pill" data-a="legDesdeObras"[^>]*>Legalizaciones<\/button>/.test(vObras()));
 A.legDesdeObras();

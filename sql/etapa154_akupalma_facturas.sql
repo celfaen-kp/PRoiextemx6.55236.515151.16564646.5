@@ -1,0 +1,53 @@
+-- =============================================================================
+-- Sysefen · etapa 154 · artículos comprados a akuPalma (Enzo, 22-12-2026)
+--
+-- Enzo pasó el catálogo de lo comprado a Acumuladores Palma S.L. (akuPalma),
+-- sacado de sus 18 facturas y 2 notas de crédito del 30-09-2025 al 16-12-2026
+-- (65 artículos), para tenerlo en la tabla productos. Venía de que en la
+-- fotovoltaica aislada no le salían las baterías Rolls ni Turbo Energy.
+--
+-- ESTE ARCHIVO NO LLEVA PRECIOS: el repositorio es público. El SQL que se
+-- ejecutó está en subir-a-supabase/etapa154_akupalma_facturas_completo.sql
+-- (fuera de Git, con el guion que lo genera, etapa154_generar.py) y el CSV y
+-- el Excel recibidos, en el Drive («SYSEFEN DATA/07-Tarifas para app»,
+-- akupalma-articulos-facturas-2026-12-22).
+--
+-- CRITERIO, el que fijó Enzo el 2-12-2026 para lo que viene de un proveedor
+-- (etapas 135 a 137): precio de tarifa = PVP del proveedor, descuento de
+-- proveedor = el de la última factura, venta al PVP (recargo = 1 ÷ (1 −
+-- descuento)) y aplica_cdc = false.
+--
+-- QUÉ HIZO (ya ejecutado):
+--   1) 54 productos nuevos en la tarifa «Fotovoltaica 2026», con
+--      atributos.proveedor = 'akupalma', pvp_proveedor, dto_proveedor_pct, la
+--      última factura y el nombre tal como viene en ella (nombre_factura):
+--        · 4 baterías de 48 V, familia «bateria» y capacidad_kwh = 5,12, para
+--          que salgan en el desplegable de la aislada: dos Rolls S48-100LFP
+--          (con y sin «-ESS»), Turbo Energy Lithium Series y Leoch LR51.2-100
+--          (su capacidad no viene en la factura: 51,2 V × 100 Ah).
+--        · Victron MultiPlus-II 48/5000 y 48/8000, SmartSolar MPPT 250/60 y
+--          250/70, grupo Alfa AGWB-25TI, SMA Sunny Boy 5.0 y Fronius Wattpilot
+--          Go, como «equipo» (nunca «inversor», que el presupuestador de red
+--          usa para elegir solo).
+--        · Fronius Smart Meter TS 5kA-3 como «contador».
+--        · El resto como «accesorio»: cables Victron y de batería, embarrados,
+--          fusibles y portafusibles, terminales, armario y soporte.
+--      Cuatro de ellos se compraron y se abonaron por completo (cable de
+--      35 mm² negro y rojo, un MultiPlus-II 48/5000 y el terminal 35/08):
+--      entran con activo = false, a la espera de lo que diga Enzo.
+--      Tres terminales (50/06, 50/10 y 70/10) vienen sin descuento: con el
+--      criterio de arriba se venden a su coste, sin margen. Por decidir.
+--   2) El SmartSolar MPPT 250/100, que ya estaba al 35 %, pasa al 38 % de la
+--      última factura (mismo PVP, coste más bajo). Queda en precios_cambios.
+--   3) Los diez que ya estaban: se les apunta atributos.proveedor = 'akupalma'
+--      donde faltaba. Sus precios no se tocan: ya tenían el mismo PVP y un
+--      descuento igual o mayor (de ofertas anteriores).
+--   4) El Fronius Smart Meter TS 100A-1 no se duplica: ya está con el precio
+--      de BayWa, más barato; el de akuPalma queda en atributos.coste_akupalma.
+--
+-- SIN HACER: los MultiPlus-II 5000 y 8000, los MPPT 250/60 y 250/70 y el grupo
+-- de 25 kVA no están en los desplegables de la aislada (van por tablas con
+-- datos de ficha en presupuestar/aislada.js y en index.html): se añaden a mano
+-- al presupuesto hasta que se metan ahí.
+-- =============================================================================
+select 'Esta etapa ya está ejecutada. El SQL con precios está fuera de Git.' as nota;
