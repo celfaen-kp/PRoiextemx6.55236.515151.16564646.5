@@ -186,7 +186,9 @@ setTimeout(function () {
   A.presuSueltoChip('cubierta', 'plana_transitable');
   comprueba('en plana: lastres, y el elevador ya no entra solo (Enzo, 3-12-2026: «sácame el elevador por defecto»)', vPresuNuevo().indexOf('Lastres de hormigón Sun Ballast') > -1 && vPresuNuevo().indexOf('4 h de elevador') < 0 && vPresuNuevo().indexOf('El elevador no entra solo') > -1);
   A.presuSueltoChip('cubierta', 'chapa_sandwich');
-  comprueba('en chapa avisa de que sale de las reglas antiguas', vPresuNuevo().indexOf('reglas antiguas') > -1);
+  comprueba('en chapa cuenta que van microrails y presores, sin perfil (Enzo, 22-12-2026)', vPresuNuevo().indexOf('microrails Sunfer S61') > -1 && vPresuNuevo().indexOf('reglas antiguas') < 0);
+  A.presuSueltoChip('cubierta', 'pergola');
+  comprueba('en pérgola sigue avisando de que sale de las reglas antiguas', vPresuNuevo().indexOf('reglas antiguas') > -1);
   A.presuSueltoChip('cubierta', 'teja_arabe');
   comprueba('sin batería: en las opciones del presupuesto no hay batería', bateriaBaseFV().con === false && soloPanelesFV() === true && soloBateriaFV() === false);
   A.presuSueltoChip('alcance', 'bateria_paneles');

@@ -1,0 +1,25 @@
+-- Sysefen · Etapa 155 · Estructura para chapa y panel sándwich con microrails (Enzo, 22-12-2026)
+--   «Para estructura de paneles sándwich es igual pero cambia los pinchos; no es como teja, que lleva tacos
+--   químicos y tal: son unos microrails, luego el resto de estructura… es para modificar la descripción de la
+--   misma también; en la estructura a panel sándwich, o a chapa también sirve… y se ponen 4 por placa, y se va
+--   compartiendo dependiendo de las filas y de las que estén a sus lados… eso es PVP y el margen es de 42 %.»
+--
+--   NOTA SIN PRECIOS (el repositorio es público). El SQL que se ejecutó, con el PVP y el descuento, está fuera
+--   de Git: subir-a-supabase/etapa155_microrail_chapa_completo.sql. Ejecutado el 22-12-2026.
+--
+--   1) Modelo fotovoltaico vigente (motor_modelos): entra precios.microrail_s61 (microrail Sunfer S61 para
+--      anclaje a chapa, EAN 8400000975452) con su coste = PVP de la captura menos el margen dicho por Enzo.
+--      Con ese precio en el modelo, el presupuestador cubre la chapa (supabase/functions/presupuestar/fv.js,
+--      estructuraChapa): microrails = 2 × (paneles + filas), más los presores y el conector de tierra de la teja;
+--      sin perfil, uniones, pinchos, taco químico, malla ni tejas. Sin ese precio, la chapa vuelve a salir de
+--      las reglas del capítulo 02. Apuntado en precios_cambios.
+--   2) Catálogo: FV-02-004 («Soporte para chapa / espárrago / minirraíl», que estaba pendiente a 0 €) pasa a ser
+--      «Microrail Sunfer S61 para anclaje a chapa o panel sándwich», con el criterio de los proveedores a PVP
+--      (tarifa = PVP, descuento de proveedor = el margen, recargo = 1 ÷ (1 − descuento), aplica_cdc = false).
+--   3) Partida ESTR_CHAPA (la de las reglas antiguas): fuera el perfil, las uniones y el tornillo de fijación
+--      del raíl; el soporte se cuenta 2 × (n_paneles + n_filas); descripción con «chapa o panel sándwich».
+--
+--   Supuestos sin confirmar por Enzo: que con microrails no va perfil continuo; que el 42 % es el margen sobre
+--   el PVP (coste = PVP × 0,58); tornillería y sellado no se cuentan aparte; el proveedor está sin apuntar.
+--   Si Ramón recarga un modelo_fv.json sin precios.microrail_s61, hay que volver a ponerlo.
+select 1;

@@ -19,7 +19,7 @@
 // =============================================================================
 
 import { calcular, preciosProducto, MOTOR_VERSION } from './motor.js';
-import { calcularFV, entradaDesdeDatos, lineasPresupuesto } from './fv.js';
+import { calcularFV, entradaDesdeDatos, lineasPresupuesto, estructuraDelModelo } from './fv.js';
 
 const FV_COMPLEMENTO = /^(04|09|10|14) · /;
 const FV_SUELTAS = new Set(['FV-07-010', 'FV-07-011', 'FV-05-005', 'FV-05-006', 'FV-03-008', 'FV-13-002']);
@@ -106,7 +106,8 @@ export function presupuestarFV(datos, mod, cfg) {
   const conBateria = String(datos.baterias || '') === 'si' || Number(datos.baterias_kwh) > 0;
   const fronius = m.entrada.sis === 'Fronius';
   const huawei = m.entrada.sis === 'Huawei';
-  const estructuraNueva = m.entrada.cubierta === 'Teja' || m.entrada.cubierta === 'Plana';
+  // Teja y plana, y chapa o panel sándwich si el modelo trae el microrail (Enzo, 22-12-2026).
+  const estructuraNueva = estructuraDelModelo(m.entrada.cubierta, modelo);
   // Con batería, o «dejar preparado» para ella, Fronius va en Plus (híbrido),
   // que el modelo v2 no trae: lo elige el motor por capítulos (Ramón, 13-10-2026).
   const preparado = String(datos.baterias || '') === 'dejar_preparado';
@@ -408,14 +409,15 @@ export function presupuestarSoloPaneles(datos, mod, cfg, opciones) {
   }
 
   // --- la estructura
-  const cubiertaModelo = entrada.cubierta === 'Teja' || entrada.cubierta === 'Plana';
+  const cubiertaModelo = estructuraDelModelo(entrada.cubierta, modelo);
   let variablesViejo = {};
   if (cubiertaModelo) {
     const est = r.partidas.filter((x) => x.bloque === 'ESTRUCTURA' && x.cantidad > 0);
     const coste = r2(est.reduce((s, x) => s + x.coste, 0));
     const texto = (est.find((x) => x.texto) || {}).texto || 'Estructura de los paneles';
     if (est.length) lineas.push(linea({
-      descripcion: (entrada.cubierta === 'Teja' ? 'Estructura coplanar de aluminio para teja' : 'Estructura con lastres de hormigón para cubierta plana') + ' (' + n + (n === 1 ? ' panel)' : ' paneles)'),
+      descripcion: (entrada.cubierta === 'Teja' ? 'Estructura coplanar de aluminio para teja' : entrada.cubierta === 'Chapa' ? 'Estructura coplanar de aluminio para chapa o panel sándwich'
+        : 'Estructura con lastres de hormigón para cubierta plana') + ' (' + n + (n === 1 ? ' panel)' : ' paneles)'),
       detalle_tecnico: texto,
       cantidad: 1, unidad: 'ud', precio_tarifa: r2(conMargen(coste)), precio_coste: coste,
       origen_inputs: { auto: AUTO, grupo: 'Estructura', desglose: est.map(renglon) },

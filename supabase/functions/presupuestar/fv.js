@@ -70,6 +70,17 @@ export const ENTRADA_POR_DEFECTO = {
 };
 export const BLOQUES_MATERIAL = ['MÓDULOS FOTOVOLTAICOS', 'INVERSOR', 'MEDICIÓN Y MONITORIZACIÓN', 'ESTRUCTURA', 'MATERIAL ELÉCTRICO'];
 
+/* La estructura para chapa y panel sándwich (Enzo, 22-12-2026): microrails Sunfer S61 en vez de pinchos y taco
+ * químico. El presupuestador la cubre solo si el modelo trae el precio (precios.microrail_s61.coste); sin él, la
+ * chapa sigue como antes (A MEDIDA en el v2; en el híbrido, las reglas del capítulo 02). */
+export const PARTIDA_MICRORAIL = 'Microrail Sunfer S61 para chapa o panel sándwich';
+export function estructuraChapa(cubierta, modelo) {
+  const p = modelo && modelo.precios && modelo.precios.microrail_s61;
+  return cubierta === 'Chapa' && !!p && Number(p.coste) > 0;
+}
+/** ¿Pone el presupuestador la estructura de esa cubierta ('Teja' | 'Plana' | 'Chapa' | 'Otra')? */
+export function estructuraDelModelo(cubierta, modelo) { return cubierta === 'Teja' || cubierta === 'Plana' || estructuraChapa(cubierta, modelo); }
+
 /**
  * El cálculo. `entrada` lleva los campos de ENTRADA_POR_DEFECTO (los que
  * falten toman el valor por defecto); `modelo` es el modelo_fv.json.
@@ -194,9 +205,17 @@ export function calcularFV(entrada, modelo, opciones) {
   const teja = e.cubierta === 'Teja' ? 1 : 0;
   const plana = e.cubierta === 'Plana' ? 1 : 0;
   const lastres = plana * filas * (pan_fila + 1);           // Ramón: (paneles por fila + 1) × filas
-  const cubiertaRara = e.cubierta !== 'Teja' && e.cubierta !== 'Plana';
+  // Chapa y panel sándwich (Enzo, 22-12-2026): «es igual pero cambia los pinchos; no es como teja, que lleva
+  // tacos químicos; son unos microrails… se ponen 4 por placa y se van compartiendo dependiendo de las filas y de
+  // las que estén a sus lados». El panel va sobre microrails Sunfer S61 anclados a la chapa, sin perfil continuo:
+  // dos por cada lado de panel, y el de en medio lo comparten los dos vecinos → 2 × (paneles + filas). Encima,
+  // los mismos presores de la teja. Solo si el modelo trae su precio (precios.microrail_s61); si no, como antes.
+  const chapa = estructuraChapa(e.cubierta, modelo) ? 1 : 0;
+  const microrails = chapa * 2 * (n_pan + filas);
+  const cubiertaRara = e.cubierta !== 'Teja' && e.cubierta !== 'Plana' && !chapa;
   const bloqueo = ((fv && kw_inv === null) || (cubiertaRara && op.chapaAMedida !== false)) ? 1 : 0;
-  const av_est = e.cubierta === 'Chapa' ? 'Estructura A MEDIDA: cubierta de chapa'
+  const av_est = chapa ? 'Chapa o panel sándwich: ' + microrails + ' microrails Sunfer S61 (dos por cada lado de panel, compartidos con el panel de al lado en la fila), sin perfil continuo. Tornillería y sellado no van contados aparte. Revisar.'
+    : e.cubierta === 'Chapa' ? 'Estructura A MEDIDA: cubierta de chapa'
     : (plana ? 'Cubierta plana: comprobar sobrecarga (' + lastres + ' lastres × 70 kg = ' + (lastres * 70) + ' kg) y medios para subir los lastres' : '');
   const subv = e.subv === 'Sí', cee = e.cee === 'Sí';
   const eur_h = P.eur_h, eur_km = P.eur_km;
@@ -260,8 +279,10 @@ export function calcularFV(entrada, modelo, opciones) {
     ['ESTRUCTURA', 'Perfil G1 4,8 m', 'ud', teja * roundup(m_perfil / 4.8), PR.perfil_g1_4m8.coste,
       'Estructura coplanar de aluminio para teja (' + filas + ' filas, montaje ' + String(e.orient).toLowerCase() + '): perfiles, presores y anclajes químicos', av_est],
     ['ESTRUCTURA', 'Unión de perfiles UG1', 'ud', teja * filas * 2 * (roundup(largo_fila / 4.8) - 1), PR.union_ug1.coste, '', ''],
-    ['ESTRUCTURA', 'Presor final', 'ud', teja * filas * 4, PR.presor_final.coste, '', ''],
-    ['ESTRUCTURA', 'Presor intermedio', 'ud', teja * filas * 2 * (pan_fila - 1), PR.presor_intermedio.coste, '', ''],
+    ['ESTRUCTURA', PARTIDA_MICRORAIL, 'ud', microrails, chapa ? num(PR.microrail_s61.coste) : 0,
+      'Estructura coplanar de aluminio para cubierta de chapa o panel sándwich (' + filas + ' filas, montaje ' + String(e.orient).toLowerCase() + '): microrails Sunfer S61 anclados a la cubierta y presores de aluminio', chapa ? av_est : ''],
+    ['ESTRUCTURA', 'Presor final', 'ud', (teja + chapa) * filas * 4, PR.presor_final.coste, '', ''],
+    ['ESTRUCTURA', 'Presor intermedio', 'ud', (teja + chapa) * filas * 2 * (pan_fila - 1), PR.presor_intermedio.coste, '', ''],
     ['ESTRUCTURA', 'Pincho VR para teja 250 mm', 'ud', teja * anclajes, PR.pincho_vr_teja.coste, '', ''],
     ['ESTRUCTURA', 'Taco químico Würth 300 ml', 'ud', teja * roundup(anclajes / P.anc_cartucho), PR.taco_quimico_300ml.coste, '', ''],
     ['ESTRUCTURA', 'Malla metálica Würth', 'ud', teja * roundup(anclajes / P.anc_malla), PR.malla_wurth.coste, '', ''],
@@ -335,6 +356,7 @@ export function calcularFV(entrada, modelo, opciones) {
     'Enphase IQ Gateway Metered (Envoy)': rPr('enphase_envoy', 'coste', fB), 'Enphase CT': rPr('enphase_ct', 'coste', fB), 'Enphase Q-Relay': rPr('enphase_qrelay', mt_k, fB),
     'Perfil G1 4,8 m': rPr('perfil_g1_4m8'), 'Unión de perfiles UG1': rPr('union_ug1'), 'Presor final': rPr('presor_final'), 'Presor intermedio': rPr('presor_intermedio'),
     'Pincho VR para teja 250 mm': rPr('pincho_vr_teja'), 'Taco químico Würth 300 ml': rPr('taco_quimico_300ml'), 'Malla metálica Würth': rPr('malla_wurth'),
+    [PARTIDA_MICRORAIL]: PR.microrail_s61 ? rPr('microrail_s61') : null,
     'Conector de tierra Sunfer': rPr('conector_tierra_sunfer'), 'Tejas de reposición': rPr('teja_reposicion'),
     'Lastre Sun Ballast 10° LONG 70 kg': rPr('lastre_sunballast_10'), 'Kit presor central Sun Ballast (bolsa 10)': rPr('kit_presor_central_sb'),
     'Kit presor final Sun Ballast (bolsa 10)': rPr('kit_presor_final_sb'), 'Lámina protectora de goma Sun Ballast 15×25 cm (2 piezas)': rPr('lamina_goma_sb'),

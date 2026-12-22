@@ -594,10 +594,23 @@ comprueba('en plana: lastres Sun Ballast (paneles + 1 en una fila), sin perfiles
 comprueba('y el elevador mínimo del modelo, aparte, con su aviso', !!lin(aPl, 'Elevador de carga') && lin(aPl, 'Elevador de carga').cantidad === PA('horas_elev_plana') && lin(aPl, 'Elevador de carga').precio_tarifa === PA('pvp_elev') && aPl.incidencias.some(function (i) { return i.campo === 'horas_elevador'; }));
 comprueba('en suelo, igual que en plana', !!lin(presupuestarSoloPaneles(PAN({ paneles_manual: 6, tipo_cubierta: 'suelo' }), modAmp, config), 'Estructura con lastres'));
 comprueba('en teja con horas de elevador apuntadas, entran', lin(presupuestarSoloPaneles(PAN({ paneles_manual: 4, horas_elevador: 2 }), modAmp, config), 'Elevador de carga').cantidad === 2);
-var aCh = presupuestarSoloPaneles(PAN({ paneles_manual: 5, tipo_cubierta: 'chapa_sandwich' }), modAmp, config);
+// Sin el precio del microrail en el modelo, la chapa sigue saliendo de las reglas antiguas.
+var modSinMr = JSON.parse(JSON.stringify(modAmp)); delete modSinMr.datos.precios.microrail_s61;
+var aCh = presupuestarSoloPaneles(PAN({ paneles_manual: 5, tipo_cubierta: 'chapa_sandwich' }), modSinMr, config);
 comprueba('en chapa: la estructura sale de las reglas del capítulo 02 y avisa de revisarla', aCh.lineas.some(function (l) { return /chapa/i.test(l.descripcion) && l.seccion === 'Ampliación de paneles'; }) && aCh.incidencias.some(function (i) { return i.campo === 'tipo_cubierta' && i.mensaje.indexOf('reglas antiguas') > 0; })
   && !!lin(aCh, 'Módulo fotovoltaico') && !!lin(aCh, 'Montaje'));
 comprueba('en chapa tampoco entra nada del resto de la instalación', !aCh.lineas.some(function (l) { return /^FV-0[13-9]-|^FV-1\d-|FRONIUS|SMART-METER/.test(String(l.producto_ref)); }));
+// Con él (Enzo, 22-12-2026): microrails Sunfer S61 y presores, en una línea como la de teja.
+var modMr = JSON.parse(JSON.stringify(modAmp)); modMr.datos.precios.microrail_s61 = { coste: 3, proveedor: null };
+var aMr = presupuestarSoloPaneles(PAN({ paneles_manual: 5, tipo_cubierta: 'chapa_sandwich', filas_paneles: [{ paneles: 5 }] }), modMr, config), leMr = lin(aMr, 'Estructura coplanar de aluminio para chapa o panel sándwich');
+comprueba('en chapa con el microrail en el modelo: una línea de estructura «para chapa o panel sándwich (5 paneles)»', !!leMr && /\(5 paneles\)/.test(leMr.descripcion) && /microrails Sunfer S61/.test(leMr.detalle_tecnico));
+igual('con 12 microrails (2 × (5 + 1)), 4 presores finales, 8 intermedios y 5 conectores de tierra', leMr.origen_inputs.desglose.map(function (x) { return x.cantidad; }).join(), '12,4,8,5');
+comprueba('sin perfiles ni pinchos, y ya no sale nada de las reglas antiguas', !leMr.origen_inputs.desglose.some(function (x) { return /Perfil|Pincho|Taco/.test(x.nombre); }) && !aMr.lineas.some(function (l) { return /^FV-02-/.test(String(l.producto_ref)); }) && !aMr.incidencias.some(function (i) { return /reglas antiguas/.test(i.mensaje); }));
+comprueba('avisa de cómo ha contado los microrails, para revisar', aMr.incidencias.some(function (i) { return i.campo === 'tipo_cubierta' && /12 microrails/.test(i.mensaje); }));
+igual('y el coste de la línea: 12 × 3 + lo demás del modelo', leMr.precio_coste, Math.round((12 * 3 + 4 * modMr.datos.precios.presor_final.coste + 8 * modMr.datos.precios.presor_intermedio.coste + 5 * modMr.datos.precios.conector_tierra_sunfer.coste) * 100) / 100);
+var fMr = presupuestarFV(con({ paneles_manual: 10, tipo_cubierta: 'chapa_sandwich' }), modMr, config), fSin = presupuestarFV(con({ paneles_manual: 10, tipo_cubierta: 'chapa_sandwich' }), modSinMr, config);
+comprueba('instalación completa en chapa: con el microrail no sale el capítulo 02 antiguo; sin él, sí', !fMr.lineas.some(function (l) { return /^02 · /.test(String(l.seccion)); }) && fSin.lineas.some(function (l) { return /^02 · /.test(String(l.seccion)); }));
+comprueba('ni el aviso de «el modelo v2 no la cubre»', !fMr.incidencias.some(function (i) { return /no la cubre/.test(i.mensaje); }) && fSin.incidencias.some(function (i) { return /no la cubre/.test(i.mensaje); }));
 var aSin = presupuestarSoloPaneles(PAN({}), modAmp, config);
 comprueba('sin paneles: ninguna línea y un error que lo dice', aSin.lineas.length === 0 && aSin.incidencias.length === 1 && aSin.incidencias[0].nivel === 'error' && aSin.incidencias[0].campo === 'paneles_manual' && extrasSoloPaneles(PAN({})).length === 0);
 comprueba('con Enphase apuntado avisa de los microinversores', presupuestarSoloPaneles(PAN({ paneles_manual: 2, inversor_marca: 'enphase' }), modAmp, config).incidencias.some(function (i) { return i.mensaje.indexOf('microinversores Enphase') > 0; }));

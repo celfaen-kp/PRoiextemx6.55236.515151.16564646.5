@@ -17,6 +17,8 @@ var ventaJornada = modelo.parametros.venta_jornada; delete modelo.parametros.ven
 // Y con la documentación y legalización en una partida a 400 € (Enzo, 10-11-2026).
 var ventaDoc = modelo.parametros.venta_documentacion; delete modelo.parametros.venta_documentacion;
 var horasDoc = modelo.parametros.horas_documentacion; delete modelo.parametros.horas_documentacion;
+// Y con el microrail de la chapa (Enzo, 22-12-2026): los casos de Ramón son con la chapa A MEDIDA.
+delete modelo.precios.microrail_s61;
 var casos = JSON.parse(read(RUTA_TARIFAS + '/casos_prueba_fv.json').replace(/^﻿/, ''));
 var cerca = function (a, b, tol) { return Math.abs(Number(a) - Number(b)) <= tol; };
 
@@ -99,7 +101,7 @@ var ls = lineasPresupuesto(r0, modelo, { modelo_version: 'v2' });
 igual('una línea llave en mano', ls.length, 1);
 igual('a 7.690 de venta', ls[0].precio_tarifa, 7690);
 igual('y 3.840,93 de coste', ls[0].precio_coste, 3840.93);
-comprueba('con el desglose de las 60 partidas por dentro (59 + el medidor de Huawei, 23-11-2026)', ls[0].origen_inputs.desglose.length === 60);
+comprueba('con el desglose de las 61 partidas por dentro (59 + el medidor de Huawei, 23-11-2026, + el microrail de chapa, 22-12-2026)', ls[0].origen_inputs.desglose.length === 61);
 comprueba('el detalle para el cliente lleva los bloques, sin precios', /MÓDULOS FOTOVOLTAICOS: 10 módulos/.test(ls[0].detalle_tecnico) && !/€/.test(ls[0].detalle_tecnico));
 comprueba('la descripción dice paneles, kWp y suministro', ls[0].descripcion === 'Instalación fotovoltaica llave en mano (10 paneles, 5,10 kWp, monofásico)');
 var ped = ls[0].origen_inputs.pedido;
@@ -353,5 +355,37 @@ igual('de la ficha: inversor_marca huawei', entradaDesdeDatos({ suministro: 'tri
 var oiHW = lineasPresupuesto(hTri, modeloHW, {})[0].origen_inputs;
 igual('el desplegable ofrece los Huawei trifásicos, y marca el que se acaba', oiHW.opciones.inversores.map(function (i) { return i.kw + (i.usar ? '' : '*'); }).join(','), '5,10,10*,25,30');
 igual('app: repreciar sin tocar da el mismo precio', fv2Repreciar(oiHW, oiHW.desglose).precio_objetivo, hTri.precio_objetivo);
+
+titulo('chapa y panel sándwich con microrails (Enzo, 22-12-2026)');
+// «Es igual pero cambia los pinchos… son unos microrails… se ponen 4 por placa y se van compartiendo dependiendo de las
+// filas y de las que estén a sus lados». El coste de aquí es inventado: el de verdad va en el modelo (precios.microrail_s61).
+var MR = 'Microrail Sunfer S61 para chapa o panel sándwich';
+var modCh = JSON.parse(JSON.stringify(modelo)); modCh.precios.microrail_s61 = { coste: 3, proveedor: null };
+var entCh = function (n, filas) { return entradaDesdeDatos({ paneles_manual: n, tipo_cubierta: 'chapa_sandwich', filas_paneles: filas.map(function (x) { return { paneles: x }; }) }, modCh).entrada; };
+var estCh = function (r) { var o = {}; r.partidas.filter(function (x) { return x.bloque === 'ESTRUCTURA' && x.cantidad > 0; }).forEach(function (x) { o[x.partida] = x.cantidad; }); return o; };
+comprueba('el modelo cubre la chapa solo si trae el precio del microrail', estructuraChapa('Chapa', modCh) && !estructuraChapa('Chapa', modelo) && !estructuraChapa('Teja', modCh)
+  && estructuraDelModelo('Chapa', modCh) && !estructuraDelModelo('Chapa', modelo) && estructuraDelModelo('Teja', modelo) && estructuraDelModelo('Plana', modelo) && !estructuraDelModelo('Otra', modCh));
+var c6 = calcularFV(entCh(6, [6]), modCh);
+igual('6 en una fila: 14 microrails (se comparten los de en medio), 4 presores finales y 10 intermedios', JSON.stringify(estCh(c6)), JSON.stringify((function () { var o = {}; o[MR] = 14; o['Presor final'] = 4; o['Presor intermedio'] = 10; o['Conector de tierra Sunfer'] = 6; return o; })()));
+var c10 = calcularFV(entCh(10, [10]), modCh);
+igual('10 en una fila: 22 microrails, 4 presores finales y 18 intermedios', [estCh(c10)[MR], estCh(c10)['Presor final'], estCh(c10)['Presor intermedio'], estCh(c10)['Conector de tierra Sunfer']].join(), '22,4,18,10');
+var c10b = calcularFV(entCh(10, [5, 5]), modCh);
+igual('10 en dos filas de 5: 24 microrails, 8 presores finales y 16 intermedios', [estCh(c10b)[MR], estCh(c10b)['Presor final'], estCh(c10b)['Presor intermedio']].join(), '24,8,16');
+igual('7 en dos filas (4 y 3): 2 × (7 + 2) = 18 microrails', estCh(calcularFV(entCh(7, [4, 3]), modCh))[MR], 18);
+comprueba('sin perfiles, uniones, pinchos, taco químico, malla, tejas ni lastres', !Object.keys(estCh(c10)).some(function (k) { return /Perfil|Unión|Pincho|Taco|Malla|Tejas|Lastre/.test(k); }));
+comprueba('da precio (no es A MEDIDA) y avisa de cómo los ha contado, para revisar', c10.bloqueo === 0 && c10.pvp_final > 0 && c10.avisos.some(function (a) { return /22 microrails Sunfer S61/.test(a) && /Revisar/.test(a); }) && !c10.avisos.some(function (a) { return /A MEDIDA/.test(a); }));
+var pmr = c10.partidas.filter(function (x) { return x.partida === MR; })[0];
+igual('cada microrail, a su coste: 22 × 3 €', Math.round(pmr.coste * 100) / 100, 66);
+var txCh = lineasCliente(c10).ESTRUCTURA;
+comprueba('el texto para el cliente habla de chapa o panel sándwich y de microrails, no de teja', txCh.length === 1 && /chapa o panel sándwich/.test(txCh[0]) && /microrails Sunfer S61/.test(txCh[0]) && !/teja|químic/.test(txCh[0]));
+// Frente a la misma instalación en teja: cambia solo la estructura.
+var t10 = calcularFV(entradaDesdeDatos({ paneles_manual: 10, tipo_cubierta: 'teja_arabe', filas_paneles: [{ paneles: 10 }] }, modCh).entrada, modCh);
+var costeEst = function (r) { return r.partidas.filter(function (x) { return x.bloque === 'ESTRUCTURA'; }).reduce(function (t, x) { return t + x.coste; }, 0); };
+comprueba('en teja no entra ningún microrail y sigue con sus pinchos', !estCh(t10)[MR] && estCh(t10)['Pincho VR para teja 250 mm'] > 0);
+var otras = t10.partidas.filter(function (x, i) { return x.bloque !== 'ESTRUCTURA' && Math.abs(x.coste - c10.partidas[i].coste) > 0.001; }).map(function (x) { return x.bloque; });
+igual('y fuera de la estructura solo cambia el pequeño material, que es un tanto por ciento del material', otras.join(), 'PEQUEÑO MATERIAL');
+comprueba('la estructura de chapa sale más barata que la de teja', costeEst(c10) < costeEst(t10) && c10.pvp_final < t10.pvp_final);
+comprueba('una pérgola sigue A MEDIDA', calcularFV(entradaDesdeDatos({ paneles_manual: 10, tipo_cubierta: 'pergola' }, modCh).entrada, modCh).bloqueo === 1);
+comprueba('el pedido de material lleva los microrails', JSON.stringify(pedidoMaterial(c10, modCh)).indexOf('Microrail Sunfer S61') > -1);
 
 resultado();
