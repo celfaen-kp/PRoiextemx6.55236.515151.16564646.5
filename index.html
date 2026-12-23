@@ -730,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '39.5'; // versión visible de la app (única fuente)
+const APP_VERSION = '39.6'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -16018,6 +16018,7 @@ A.ag = (a, d, e) => {
     case 'ag_ccNuevos': if (V.correoCli && !V.correoCli.busy) { V.correoCli.cols = CORREO_CLI_NUEVOS.slice(); V.correoCli.confirmar = null; V.correoCli.resultado = null; } return render();
     case 'ag_ccNinguna': if (V.correoCli && !V.correoCli.busy) { V.correoCli.cols = []; V.correoCli.confirmar = null; V.correoCli.resultado = null; } return render();
     case 'ag_ccLista': if (V.correoCli) V.correoCli.verLista = !V.correoCli.verLista; return render();
+    case 'ag_ccNavidad': if (V.correoCli && !V.correoCli.busy) { V.correoCli.navidad = !V.correoCli.navidad; V.correoCli.confirmar = null; } return render();
     case 'ag_ccQuitar': { const s = V.correoCli; if (s && !s.busy && d.id) { if (s.fuera[d.id]) delete s.fuera[d.id]; else s.fuera[d.id] = true; s.confirmar = null; } return render(); }
     case 'ag_ccPropuesto': if (V.correoCli && !V.correoCli.busy) { V.correoCli.asunto = CORREO_CLI_PROPUESTO.asunto; V.correoCli.mensaje = CORREO_CLI_PROPUESTO.mensaje; V.correoCli.confirmar = null; correoCliGuardarBorrador(); } return render();
     case 'ag_ccPrueba': return correoCliPrueba();
@@ -17213,6 +17214,11 @@ const CORREO_CLI_PROPUESTO = {
     + 'Gracias por haber contado con nosotros para su proyecto. Seguimos trabajando en su solicitud y nos pondremos en contacto con usted para dar el siguiente paso.\n\n'
     + 'Que pase unas muy felices fiestas.',
 };
+/* El logo de Navidad en la cabecera (Enzo, 23-12-2026: «al logo de Sysefen ponle un gorrito navideño y algo
+ * de nieve»). Es una casilla de esta pantalla: sale marcada del 1 de diciembre al 6 de enero y se puede quitar.
+ * El dibujo es logo-email-navidad.png (herramientas/navidad/logo-navidad.py); el resto de correos no cambia. */
+const correoCliEsNavidad = (f) => { const d = f || new Date(), m = d.getMonth(), dia = d.getDate(); return m === 11 || (m === 0 && dia <= 6); };
+const correoCliLogo = (s) => (s && s.navidad === true ? { src: 'logo-email-navidad.png?v=1', ancho: 210 } : { src: 'logo-email.png', ancho: 150 });
 const correoCliAsunto = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const correoCliMensaje = (s) => String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 /** Qué le falta al correo para poder salir (lo mismo que mira la función). '' si está bien. */
@@ -17256,6 +17262,7 @@ function correoCliAbrir() {
   try { b = JSON.parse(localStorage.getItem('correo_cli_borrador') || 'null'); } catch (_) { /* sin borrador */ }
   V.correoCli = {
     cols: CORREO_CLI_NUEVOS.slice(), fuera: {}, verLista: false, busy: false, probando: false, progreso: null, resultado: null, confirmar: null,
+    navidad: correoCliEsNavidad(),
     asunto: b && typeof b.asunto === 'string' ? b.asunto : CORREO_CLI_PROPUESTO.asunto,
     mensaje: b && typeof b.mensaje === 'string' ? b.mensaje : CORREO_CLI_PROPUESTO.mensaje,
   };
@@ -17265,14 +17272,16 @@ function correoCliGuardarBorrador() {
   const s = V.correoCli; if (!s) return;
   try { localStorage.setItem('correo_cli_borrador', JSON.stringify({ asunto: s.asunto, mensaje: s.mensaje })); } catch (_) { /* da igual */ }
 }
-/** Cómo queda el correo, con el nombre del primero de la lista. */
+/** Cómo queda el correo, con el nombre del primero de la lista: es el ejemplo, a cada uno le llega con el suyo. */
 function correoCliVistaHTML(s, nombre) {
+  const logo = correoCliLogo(s);
   const parrafos = correoCliMensaje(s.mensaje).split(/\n\n+/).filter(Boolean).map((p) => `<p style="margin:0 0 10px">${p.split('\n').map(esc).join('<br>')}</p>`).join('');
   return `<div class="tiny" style="margin-bottom:8px">Asunto: <b style="color:var(--tinta)">${esc(correoCliAsunto(s.asunto) || '—')}</b></div>
+    <div id="ag-cc-logo" style="background:var(--masc);border-radius:12px;padding:12px 14px;margin-bottom:12px;line-height:0"><img src="${logo.src}" alt="Sysefen" style="width:${logo.ancho}px;max-width:80%;height:auto"></div>
     <div style="font:600 17px var(--sans);margin-bottom:10px">Hola, ${esc(nombre || 'nombre del cliente')}</div>
     <div style="font:400 14px/1.5 var(--sans)">${parrafos || '<p class="tiny" style="margin:0 0 10px">Sin mensaje todavía.</p>'}
       <p style="margin:0 0 10px">Un saludo,<br><b>El equipo de Sysefen</b></p></div>
-    <div class="tiny">Debajo van el teléfono y la línea para dejar de recibir correos.</div>`;
+    <div class="tiny">Debajo van el teléfono y la línea para dejar de recibir correos.${nombre ? ' El nombre es el del primero de la lista, de ejemplo: a cada cliente le llega con el suyo.' : ''}</div>`;
 }
 async function correoCliPrueba() {
   const s = V.correoCli; if (!s || s.busy || s.probando) return;
@@ -17281,7 +17290,7 @@ async function correoCliPrueba() {
   const d = correoCliDestinos(s);
   s.probando = true; render();
   try {
-    const r = await visitasDB.correoClientes({ asunto: s.asunto, mensaje: s.mensaje, prueba: true, nombre_prueba: d.van.length ? d.van[0].c.nombre : '' });
+    const r = await visitasDB.correoClientes({ asunto: s.asunto, mensaje: s.mensaje, navidad: s.navidad === true, prueba: true, nombre_prueba: d.van.length ? d.van[0].c.nombre : '' });
     toast('Prueba enviada a ' + ((r && r.para) || 'tu correo') + '.');
   } catch (e) { avisar('La prueba no ha salido: ' + agErrorTxt(e)); }
   s.probando = false; render();
@@ -17300,7 +17309,7 @@ async function correoCliEnviar() {
   const res = { total: ids.length, enviados: 0, ya: 0, fuera: [], errores: [], avisos: [], corte: '' };
   try {
     for (let i = 0; i < ids.length; i += CORREO_CLI_TANDA) {
-      const r = (await visitasDB.correoClientes({ cliente_ids: ids.slice(i, i + CORREO_CLI_TANDA), asunto: s.asunto, mensaje: s.mensaje })) || {};
+      const r = (await visitasDB.correoClientes({ cliente_ids: ids.slice(i, i + CORREO_CLI_TANDA), asunto: s.asunto, mensaje: s.mensaje, navidad: s.navidad === true })) || {};
       res.enviados += (r.enviados || []).length;
       (r.fuera || []).forEach((f) => { if (f.motivo === 'ya_enviado') res.ya++; else res.fuera.push((nombres[f.id] || 'Cliente') + ': ' + (f.texto || f.motivo)); });
       (r.errores || []).forEach((f) => res.errores.push((nombres[f.id] || 'Cliente') + ': ' + f.error));
@@ -17354,6 +17363,9 @@ function vCorreoClientes() {
       <textarea class="inp" id="ag-cc-mensaje" data-f="ag_cc" data-k="mensaje" rows="11" maxlength="4000" ${s.busy ? 'disabled' : ''}>${esc(s.mensaje)}</textarea>
       <div class="tiny">El saludo con el nombre y la despedida los pone la app. Sale del buzón de contacto y las respuestas llegan a él.
         <span data-a="ag_ccPropuesto" style="cursor:pointer;text-decoration:underline">Volver al texto propuesto</span></div></div>
+    <div class="campo"><div class="lbl">Cabecera</div>
+      <div class="wrap"><span class="chip ${s.navidad ? 'sel' : ''}" data-a="ag_ccNavidad" style="cursor:pointer">Logo de Navidad · gorro y nieve</span></div>
+      <div class="tiny">${s.navidad ? 'El correo sale con el logo de Navidad arriba. Tócalo para dejar el de siempre.' : 'El correo sale con el logo de siempre.'}</div></div>
     <div class="campo"><div class="lbl">Así lo verá</div>
       <div class="card" id="ag-cc-vista">${correoCliVistaHTML(s, n ? d.van[0].c.nombre : '')}</div></div>
     <button class="pill" data-a="ag_ccPrueba" style="margin-top:12px;padding:12px;width:100%;text-align:center" ${s.probando || s.busy ? 'disabled' : ''}>${s.probando ? 'Enviando la prueba…' : 'Enviarme una prueba a mi correo'}</button>

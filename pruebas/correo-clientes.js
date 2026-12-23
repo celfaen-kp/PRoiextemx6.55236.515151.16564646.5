@@ -6,7 +6,7 @@
 (function () {
 var fn = read(RUTA_TMP + '/correo-clientes.ts'), sql = read(RUTA_TMP + '/etapa157.sql'), fnP = read(RUTA_TMP + '/presupuesto-cliente.ts');
 var trozo = function (t, marca) { var a = t.indexOf('// --- PURO: inicio (' + marca + ')'), b = t.indexOf('// --- PURO: fin (' + marca + ')'); return a > -1 && b > a ? t.slice(a, b).replace(/: any\b/g, '') : ''; };
-var F = new Function(trozo(fn, 'correo a clientes') + '\n return { MAX: CC_MAX_TANDA, esEmail: ccEsEmail, asunto: ccAsunto, mensaje: ccMensaje, valida: ccValida, parrafos: ccParrafos, fuera: ccMotivoFuera, MOTIVOS: CC_MOTIVO_TXT, texto: ccTexto, BAJA: CC_BAJA };')();
+var F = new Function(trozo(fn, 'correo a clientes') + '\n return { MAX: CC_MAX_TANDA, esEmail: ccEsEmail, asunto: ccAsunto, mensaje: ccMensaje, valida: ccValida, parrafos: ccParrafos, fuera: ccMotivoFuera, MOTIVOS: CC_MOTIVO_TXT, texto: ccTexto, BAJA: CC_BAJA, logo: ccLogo };')();
 var remitente = new Function(trozo(fn, 'remitente del correo a clientes') + '\n return remitenteCliente;')();
 
 titulo('la función: el asunto y el mensaje');
@@ -21,6 +21,14 @@ igual('lo que se escriba no se cuela como HTML', F.parrafos('<b>hola</b> & "adi�
 igual('el texto llano lleva el saludo, la despedida y cómo darse de baja', F.texto('Marina Coll', 'Feliz Navidad.', '+34 600 000 000', true),
   'Hola Marina Coll:\n\nFeliz Navidad.\n\nUn saludo,\nEl equipo de Sysefen\nSysefen · Eficiencia Energética · +34 600 000 000\n\n(Si prefiere no recibir más correos como este, responda a este mensaje y dejaremos de escribirle.)');
 comprueba('sin buzón al que contestar, la baja es por teléfono', /llámenos al \+34 600 000 000 y dejaremos de escribirle/.test(F.texto('Marina', 'Feliz Navidad.', '+34 600 000 000', false)));
+
+titulo('la función: la cabecera, con el logo de siempre o el de Navidad');
+igual('sin pedirlo, el logo de siempre', F.logo(undefined).archivo + ' ' + F.logo(false).ancho, 'logo-email.png 150');
+igual('si se pide, el de Navidad, algo más ancho', F.logo(true).archivo + ' ' + F.logo(true).ancho, 'logo-email-navidad.png 210');
+comprueba('solo con un sí de verdad', F.logo('true').archivo === 'logo-email.png' && F.logo(1).archivo === 'logo-email.png');
+comprueba('lo pide la app en cada llamada y llega a la plantilla', fn.indexOf('const navidad = b.navidad === true;') > -1 && fn.indexOf('html: correoHTML(nombre, asunto, mensaje, !!buzon, navidad) }') > -1 && fn.indexOf('const logo = ccLogo(navidad);') > -1);
+comprueba('la imagen sale de la web de la app, con su ancho', fn.indexOf('<img src="${ccEsc(APP_URL + logo.archivo)}" width="${logo.ancho}" alt="Sysefen"') > -1);
+comprueba('el texto llano no cambia con la Navidad', F.texto.length === 4);
 
 titulo('la función: a quién no se le escribe');
 var ya = { ids: { c9: true }, emails: { 'repe@ejemplo.com': true } };
@@ -90,6 +98,20 @@ comprueba('dice cuántos lo recibirán y cuántos quedan fuera', h.indexOf('4 cl
 comprueba('el botón dice a cuántos sale', h.indexOf('>Enviar a 4 clientes</button>') > -1);
 comprueba('enseña cómo queda, con el nombre del primero', h.indexOf('Hola, Ana Nueva') > -1 && h.indexOf('El equipo de Sysefen') > -1);
 comprueba('y deja mandarse una prueba', h.indexOf('data-a="ag_ccPrueba"') > -1 && h.indexOf('Enviarme una prueba a mi correo') > -1);
+comprueba('y dice que ese nombre es de ejemplo', h.indexOf('El nombre es el del primero de la lista, de ejemplo: a cada cliente le llega con el suyo.') > -1);
+
+titulo('la app: el logo de Navidad en la cabecera');
+comprueba('sale marcado del 1 de diciembre al 6 de enero', correoCliEsNavidad(new Date(2026, 11, 1)) && correoCliEsNavidad(new Date(2026, 11, 23)) && correoCliEsNavidad(new Date(2027, 0, 6)));
+comprueba('y el resto del año, no', !correoCliEsNavidad(new Date(2026, 10, 30)) && !correoCliEsNavidad(new Date(2027, 0, 7)) && !correoCliEsNavidad(new Date(2027, 5, 15)));
+comprueba('al abrir la pantalla va según la fecha de hoy', V.correoCli.navidad === correoCliEsNavidad(new Date()));
+V.correoCli.navidad = true; yoSoy(); h = vCorreoClientes();
+comprueba('marcado: la casilla y el logo con gorro en «Así lo verá»', /class="chip sel" data-a="ag_ccNavidad"/.test(h) && /id="ag-cc-logo"[^>]*><img src="logo-email-navidad\.png\?v=1"/.test(h) && h.indexOf('El correo sale con el logo de Navidad arriba.') > -1);
+comprueba('sobre fondo claro en los dos temas', /id="ag-cc-logo" style="background:var\(--masc\)/.test(h));
+V.correoCli.confirmar = 4; A.ag('ag_ccNavidad', {}); yoSoy(); h = vCorreoClientes();
+comprueba('se quita de un toque: vuelve el logo de siempre', V.correoCli.navidad === false && /class="chip " data-a="ag_ccNavidad"/.test(h) && /id="ag-cc-logo"[^>]*><img src="logo-email\.png"/.test(h) && h.indexOf('logo-email-navidad') < 0);
+comprueba('y si estaba en «¿Seguro?», vuelve a preguntar', V.correoCli.confirmar === null);
+V.correoCli.busy = true; A.ag('ag_ccNavidad', {}); comprueba('mientras envía no se cambia', V.correoCli.navidad === false); V.correoCli.busy = false;
+A.ag('ag_ccNavidad', {}); yoSoy(); comprueba('y se vuelve a poner', V.correoCli.navidad === true);
 A.ag('ag_ccLista', {}); yoSoy();
 A.ag('ag_ccQuitar', { id: 'c3' }); yoSoy();
 d = correoCliDestinos(V.correoCli);
@@ -133,7 +155,7 @@ visitasDB = new Proxy({}, { get: function (t, k) {
     return Promise.resolve({ enviados: c.cliente_ids.filter(function (id) { return id !== 'c5'; }), fuera: c.cliente_ids.indexOf('c5') > -1 ? [{ id: 'c5', motivo: 'ya_enviado', texto: 'ya recibió este correo' }] : [], errores: [], avisos: [] });
   };
 } });
-correoCliAbrir(); yoSoy();
+correoCliAbrir(); V.correoCli.navidad = true; yoSoy();
 var todo = Promise.resolve().then(function () {
   return correoCliEnviar();
 }).then(function () {
@@ -147,6 +169,7 @@ var todo = Promise.resolve().then(function () {
   yoSoy();
   comprueba('el segundo toque envía, solo a los que van', pedidos.length === 1 && pedidos[0].cliente_ids.join(',') === 'c1,c3,c4,c5' && !pedidos[0].prueba && !pedidos[0].solo_ver);
   comprueba('con el asunto y el mensaje de la pantalla', pedidos[0].asunto === V.correoCli.asunto && pedidos[0].mensaje === V.correoCli.mensaje);
+  comprueba('y con el logo de Navidad, que estaba marcado', pedidos[0].navidad === true);
   var r = V.correoCli.resultado;
   comprueba('y cuenta lo que ha pasado', r && r.enviados === 3 && r.ya === 1 && r.total === 4 && !V.correoCli.busy);
   var h2 = vCorreoClientes();
@@ -164,11 +187,12 @@ var todo = Promise.resolve().then(function () {
 }).then(function () {
   yoSoy(); falla = false;
   comprueba('si se corta, lo dice y no sigue', pedidos.length === 1 && V.correoCli.resultado && /sin conexión/.test(V.correoCli.resultado.corte) && vCorreoClientes().indexOf('Vuelve a pulsar Enviar: solo saldrán los que falten') > -1);
-  pedidos = [];
+  pedidos = []; V.correoCli.navidad = false;
   return correoCliPrueba();
 }).then(function () {
   yoSoy();
   comprueba('la prueba no lleva clientes: va a quien la pide', pedidos.length === 1 && pedidos[0].prueba === true && !pedidos[0].cliente_ids && pedidos[0].nombre_prueba === 'Cliente 00');
+  comprueba('y lleva la cabecera que haya en la pantalla: aquí, la de siempre', pedidos[0].navidad === false);
   visitasDB = dbAntes;
   comprueba('la app llama a la función correo-clientes', read(RUTA_TMP + '/visitas-db.js').indexOf("return invocar('correo-clientes', cuerpo);") > -1);
   V.user = null; V.view = 'login'; V.correoCli = null;

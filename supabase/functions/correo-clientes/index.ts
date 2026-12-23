@@ -46,7 +46,6 @@ const json = (cuerpo: unknown, status = 200) =>
 
 const REMITENTE = 'Sysefen <noreply@sysefen.com>';
 const APP_URL = 'https://celfaen-kp.github.io/PRoiextemx6.55236.515151.16564646.5/';
-const LOGO_URL = APP_URL + 'logo-email.png';
 const TEL = '+34 696 284 058';
 const TEL_LINK = 'tel:+34696284058';
 
@@ -102,6 +101,12 @@ const CC_MOTIVO_TXT: any = {
   no_existe: 'la ficha ya no existe', sin_email: 'no tiene email en su ficha', baja: 'pidió no recibir correos',
   ya_enviado: 'ya recibió este correo',
 };
+// La cabecera: el logo de siempre o, si se pide, el de Navidad, con gorro y nieve (Enzo, 23-12-2026:
+// «al logo de Sysefen ponle un gorrito navideño y algo de nieve»). El de Navidad va algo más ancho:
+// lleva el gorro y los copos alrededor, y al ancho de siempre no se verían.
+const CC_LOGO = { archivo: 'logo-email.png', ancho: 150, tope: 60 };
+const CC_LOGO_NAVIDAD = { archivo: 'logo-email-navidad.png', ancho: 210, tope: 80 };
+const ccLogo = (navidad: any) => (navidad === true ? CC_LOGO_NAVIDAD : CC_LOGO);
 const CC_DESPEDIDA = 'Un saludo,\nEl equipo de Sysefen';
 const CC_BAJA = 'Si prefiere no recibir más correos como este, responda a este mensaje y dejaremos de escribirle.';
 const CC_BAJA_SIN_BUZON = 'Si prefiere no recibir más correos como este, llámenos al ';
@@ -119,7 +124,8 @@ const COLOR = {
 };
 const FUENTE = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 
-function correoHTML(nombre: string, asunto: string, mensaje: string, hayBuzon: boolean) {
+function correoHTML(nombre: string, asunto: string, mensaje: string, hayBuzon: boolean, navidad = false) {
+  const logo = ccLogo(navidad);
   const parrafos = ccParrafos(mensaje)
     .map((p: string) => `<p style="margin:0 0 18px;font-size:15px;line-height:23px;color:${COLOR.tinta};">${p}</p>`).join('');
   const baja = hayBuzon ? ccEsc(CC_BAJA) : ccEsc(CC_BAJA_SIN_BUZON) + ccEsc(TEL) + ' y dejaremos de escribirle.';
@@ -133,7 +139,7 @@ function correoHTML(nombre: string, asunto: string, mensaje: string, hayBuzon: b
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:${COLOR.blanco};border-radius:16px;overflow:hidden;">
       <tr><td style="height:5px;background:${COLOR.verde};font-size:0;line-height:0;">&nbsp;</td></tr>
       <tr><td style="padding:26px 32px 18px;border-bottom:1px solid ${COLOR.linea};">
-        <img src="${ccEsc(LOGO_URL)}" width="150" alt="Sysefen" style="display:block;width:150px;max-width:60%;height:auto;border:0;">
+        <img src="${ccEsc(APP_URL + logo.archivo)}" width="${logo.ancho}" alt="Sysefen" style="display:block;width:${logo.ancho}px;max-width:${logo.tope}%;height:auto;border:0;">
       </td></tr>
       <tr><td style="padding:28px 32px 8px;font-family:${FUENTE};color:${COLOR.tinta};">
         <h1 style="margin:0 0 16px;font-size:24px;line-height:30px;font-weight:700;color:${COLOR.tinta};">${ccEsc('Hola, ' + nombre)}</h1>
@@ -183,6 +189,7 @@ Deno.serve(async (req) => {
   if (falta) return json({ error: falta }, 400);
   const soloVer = b.solo_ver === true;
   const prueba = b.prueba === true;
+  const navidad = b.navidad === true;   // la cabecera con el logo de Navidad
 
   const RESEND = Deno.env.get('RESEND_API_KEY') || '';
   if (!soloVer && !RESEND) return json({ error: 'Falta el secreto RESEND_API_KEY.' }, 500);
@@ -192,7 +199,7 @@ Deno.serve(async (req) => {
   try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); const v = String(aj?.valor || '').trim(); if (ccEsEmail(v)) buzon = v; } catch (_) { /* sin ajuste */ }
   const mandar = async (para: string, nombre: string) => {
     const cuerpo = Object.assign(
-      { to: [para], subject: asunto, text: ccTexto(nombre, mensaje, TEL, !!buzon), html: correoHTML(nombre, asunto, mensaje, !!buzon) },
+      { to: [para], subject: asunto, text: ccTexto(nombre, mensaje, TEL, !!buzon), html: correoHTML(nombre, asunto, mensaje, !!buzon, navidad) },
       buzon ? { reply_to: buzon } : {});
     const enviar = (from: string) => fetch('https://api.resend.com/emails', {
       method: 'POST',
