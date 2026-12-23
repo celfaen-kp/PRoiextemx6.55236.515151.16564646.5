@@ -36,6 +36,43 @@ const CATEGORIAS: Record<string, string> = {
   aire_acondicionado: 'aire acondicionado',
 };
 
+// --- PURO: inicio (idioma del calendario) ---
+// La cita que el CLIENTE guarda en su calendario va en el idioma de la cita (citas.idioma,
+// sql/etapa156), el mismo de sus correos; la de quien va, en español. Es una copia corta de
+// los textos de `recordatorio-citas`: las categorías tienen que decir lo mismo en las dos
+// (lo comprueba pruebas/cita-idiomas.js, que carga este trozo tal cual).
+const ICS_IDIOMAS = ['es', 'en', 'ca', 'de'];
+function icsIdioma(x: any) {
+  const k = String(x == null ? '' : x).trim().toLowerCase();
+  return ICS_IDIOMAS.indexOf(k) >= 0 ? k : 'es';
+}
+const ICS_TXT: any = {
+  es: { cats: { aerotermia: 'aerotermia', solar: 'paneles solares', electricidad: 'electricidad', aire_acondicionado: 'aire acondicionado' },
+    y: ' y ', titulo: 'Visita de Sysefen', atendera: (n: any) => 'Le atenderá ' + n },
+  en: { cats: { aerotermia: 'aerothermal heat pump', solar: 'solar panels', electricidad: 'electrical work', aire_acondicionado: 'air conditioning' },
+    y: ' and ', titulo: 'Sysefen visit', atendera: (n: any) => n + ' will be assisting you' },
+  ca: { cats: { aerotermia: 'aerotèrmia', solar: 'plaques solars', electricidad: 'electricitat', aire_acondicionado: 'aire condicionat' },
+    y: ' i ', titulo: 'Visita de Sysefen', atendera: (n: any) => "L'atendrà " + n },
+  de: { cats: { aerotermia: 'Wärmepumpe (Aerothermie)', solar: 'Photovoltaik', electricidad: 'Elektroinstallation', aire_acondicionado: 'Klimaanlage' },
+    y: ' und ', titulo: 'Besuch von Sysefen', atendera: (n: any) => 'Ihr Kontakt vor Ort: ' + n },
+};
+function icsCategorias(cats: any, idioma: any) {
+  const T = ICS_TXT[icsIdioma(idioma)];
+  const n = (Array.isArray(cats) ? cats : []).map((c: any) => T.cats[c] || String(c));
+  return n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + T.y + n[n.length - 1];
+}
+// Título y detalle de la cita tal como la ve el cliente en su calendario.
+function icsCliente(idioma: any, cats: any, tecnico: any, tel: any) {
+  const T = ICS_TXT[icsIdioma(idioma)];
+  const m = icsCategorias(cats, idioma);
+  const M = m ? m.charAt(0).toUpperCase() + m.slice(1) : '';
+  return {
+    titulo: T.titulo + (M ? ' · ' + M : ''),
+    detalle: [M, tecnico ? T.atendera(tecnico) : '', 'Sysefen · ' + tel].filter(Boolean).join('\n'),
+  };
+}
+// --- PURO: fin (idioma del calendario) ---
+
 const texto = (cuerpo: string, status = 200) =>
   new Response(cuerpo, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 
@@ -119,7 +156,7 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
   const { data: c, error } = await sb.from('citas')
-    .select(`id, inicio, duracion_min, categorias, direccion, poblacion, nota, estado,
+    .select(`id, inicio, duracion_min, categorias, direccion, poblacion, nota, estado, idioma,
       cliente:clientes_cache(nombre, direccion, poblacion),
       empleado:empleados!citas_empleado_id_fkey(nombre)`)
     .eq('id', citaId).maybeSingle();
@@ -131,12 +168,14 @@ Deno.serve(async (req) => {
   const motivo = lista((c.categorias || []).map((x: string) => CATEGORIAS[x] || x));
   const anulada = c.estado === 'anulada';
 
+  // La de quien va, en español; la del cliente, en el idioma de la cita.
+  const delCliente = icsCliente(c.idioma, c.categorias, limpio(c.empleado?.nombre), TEL);
   const titulo = quien === 't'
     ? (anulada ? 'ANULADA · ' : '') + (limpio(c.cliente?.nombre) || 'Cliente') + (motivo ? ' · ' + mayus(motivo) : '')
-    : 'Visita de Sysefen' + (motivo ? ' · ' + mayus(motivo) : '');
+    : delCliente.titulo;
   const detalle = quien === 't'
     ? [motivo ? mayus(motivo) : '', limpio(c.nota) ? 'Nota: ' + limpio(c.nota) : '', 'Sysefen · ' + TEL].filter(Boolean).join('\n')
-    : [motivo ? mayus(motivo) : '', limpio(c.empleado?.nombre) ? 'Le atenderá ' + limpio(c.empleado.nombre) : '', 'Sysefen · ' + TEL].filter(Boolean).join('\n');
+    : delCliente.detalle;
 
   const ics = citaICS({ id: c.id, inicio: c.inicio, duracion_min: c.duracion_min, titulo, donde, detalle, anulada });
 

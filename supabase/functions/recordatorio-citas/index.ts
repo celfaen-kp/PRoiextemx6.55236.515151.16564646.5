@@ -77,11 +77,257 @@ function remitenteCliente(buzon: any) {
   return /^[^\s@<>"',;]+@[^\s@<>"',;]+$/.test(b) && b.split('@')[1] === DOMINIO_REMITENTE ? 'Sysefen <' + b + '>' : '';
 }
 // --- PURO: fin (remitente del aviso) ---
+// --- PURO: inicio (idioma de la cita) ---
+// Los correos de la cita AL CLIENTE, en su idioma (Enzo, 23-12-2026: «quiero enviar los correos de
+// las citas en otros idiomas; las modificaciones y la cancelación deben ir en el idioma en que se
+// envió el primero… y a los técnicos, que nos lleguen en español»). El idioma se guarda en la cita
+// al crearla (citas.idioma, sql/etapa156) y de ahí lo leen la confirmación, el cambio, el
+// recordatorio del día antes, la anulación y el archivo de calendario (`cita-ics`, que lleva una
+// copia corta de estos textos). Lo de quien va no pasa por aquí: sigue en español.
+// Traducidos por Claude, sin revisar por un hablante. En español dicen lo mismo que decían.
+// JavaScript llano: pruebas/cita-idiomas.js carga este trozo tal cual (le quita el tipo).
+const IDIOMAS_CITA = ['es', 'en', 'ca', 'de'];
+const NOMBRE_IDIOMA_CITA: any = { es: 'español', en: 'inglés', ca: 'catalán', de: 'alemán' };
+const ZONA_CITA = 'Europe/Madrid';
+function idiomaCita(x: any) {
+  const k = String(x == null ? '' : x).trim().toLowerCase();
+  return IDIOMAS_CITA.indexOf(k) >= 0 ? k : 'es';
+}
+const mayusCita = (s: any) => { const t = String(s || ''); return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; };
+// En catalán, «de» se apostrofa delante de vocal o hache: d'abril, d'electricitat.
+const deCa = (s: any) => (/^[aeiouàèéíòóúh]/i.test(String(s || '')) ? "d'" : 'de ') + s;
+const MARCA_CITA = 'Sysefen · Eficiencia Energética';
+
+const TXT_CITA: any = {
+  es: {
+    cats: { aerotermia: 'aerotermia', solar: 'paneles solares', electricidad: 'electricidad', aire_acondicionado: 'aire acondicionado' },
+    y: ' y ',
+    motivo: (l: any) => 'instalación de ' + l,
+    para: (m: any) => (m ? ' para la ' + m : ' con Sysefen'),
+    dias: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+    meses: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+    fecha: (w: any, d: any, m: any) => w + ', ' + d + ' de ' + m,
+    hoy: 'hoy', manana: 'mañana',
+    aLas: (h: any) => 'a las ' + h,
+    dur: { una: '1 hora', horas: ' horas', h: ' h ', min: ' min', minutos: ' minutos' },
+    rotulo: { nueva: 'Cita confirmada', cambio: 'Cambio de cita', anulada: 'Cita anulada', recordatorio: 'Recordatorio de cita' },
+    asuntoPara: (m: any) => ' para la ' + m,
+    asuntoRecordatorio: (m: any) => (m ? 'Su cita para la ' + m : 'Recordatorio de su cita con Sysefen'),
+    hola: (n: any) => 'Hola ' + n + ':',
+    holaTitulo: (n: any) => 'Hola, ' + n,
+    tAnulada: (p: any, dia: any, h: any, tel: any) => 'Le informamos de que su cita' + p + ' del ' + dia + ' a las ' + h + ' ha quedado anulada. Disculpe las molestias.\n\nSi desea concertar una nueva cita, puede llamarnos al ' + tel + '.',
+    tCambio: (p: any) => 'Le informamos de que su cita' + p + ' ha cambiado de día y hora.',
+    tAntes: (dia: any, h: any) => 'Antes era: ' + dia + ', a las ' + h + '.',
+    tQueda: (dia: any, h: any, dnd: any) => 'Queda así: ' + dia + ', a las ' + h + (dnd ? ', en ' + dnd : '') + '.',
+    tNueva: (p: any, dia: any, h: any, dnd: any) => 'Hemos agendado su cita' + p + ': ' + dia + ', a las ' + h + (dnd ? ', en ' + dnd : '') + '.',
+    tRecordaremos: 'Le enviaremos un recordatorio el día antes.',
+    tRecordatorio: (p: any, dia: any, h: any, dnd: any) => 'Le recordamos su cita' + p + ': ' + dia + ', a las ' + h + (dnd ? ', en ' + dnd : '') + '.',
+    tCambiar: (tel: any) => 'Si usted lo desea, puede cambiar su cita contactando con nosotros en el ' + tel + '.',
+    atendera: (n: any) => 'Le atenderá ' + n + '.',
+    despedida: 'Un saludo,',
+    pAnulada: (p: any) => 'Le informamos de que su cita' + p + ' ha quedado anulada. Disculpe las molestias.',
+    pNueva: (p: any) => 'Hemos agendado su cita' + p + '. Le enviaremos un recordatorio el día antes.',
+    pCambio: (p: any) => 'Le informamos de que su cita' + p + ' ha cambiado de día y hora. Queda así:',
+    pRecordatorio: (p: any) => 'Le recordamos su cita' + p + '.',
+    estaba: 'Estaba prevista', nuevaFecha: 'Nueva fecha', suCita: 'Su cita', horas: 'horas',
+    lAntes: 'Antes era', lDireccion: 'Dirección', lMotivo: 'Motivo', lAtendera: 'Le atenderá', lDuracion: 'Duración aprox.',
+    bAnadir: 'Añadir a mi calendario', bQuitar: 'Quitarla de mi calendario',
+    cNueva: 'Si desea concertar una nueva cita, puede llamarnos al',
+    cCambiar: 'Si usted lo desea, puede cambiar su cita contactando con nosotros en el',
+    pieResponda: 'Si necesita cualquier cosa, puede responder a este correo.',
+    pieNoResponda: 'Este correo se envía automáticamente. Por favor, no responda a esta dirección.',
+  },
+  en: {
+    cats: { aerotermia: 'aerothermal heat pump', solar: 'solar panels', electricidad: 'electrical work', aire_acondicionado: 'air conditioning' },
+    y: ' and ',
+    motivo: (l: any) => 'installation of ' + l,
+    para: (m: any) => (m ? ' for the ' + m : ' with Sysefen'),
+    dias: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    meses: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    fecha: (w: any, d: any, m: any) => w + ' ' + d + ' ' + m,
+    hoy: 'today', manana: 'tomorrow',
+    aLas: (h: any) => 'at ' + h,
+    dur: { una: '1 hour', horas: ' hours', h: ' h ', min: ' min', minutos: ' minutes' },
+    rotulo: { nueva: 'Appointment confirmed', cambio: 'Appointment changed', anulada: 'Appointment cancelled', recordatorio: 'Appointment reminder' },
+    asuntoPara: (m: any) => ' for the ' + m,
+    asuntoRecordatorio: (m: any) => (m ? 'Your appointment for the ' + m : 'Reminder of your appointment with Sysefen'),
+    hola: (n: any) => 'Hello ' + n + ',',
+    holaTitulo: (n: any) => 'Hello, ' + n,
+    tAnulada: (p: any, dia: any, h: any, tel: any) => 'We are writing to let you know that your appointment' + p + ' on ' + dia + ' at ' + h + ' has been cancelled. We apologise for the inconvenience.\n\nIf you would like to arrange a new appointment, you can call us on ' + tel + '.',
+    tCambio: (p: any) => 'We are writing to let you know that the day and time of your appointment' + p + ' have changed.',
+    tAntes: (dia: any, h: any) => 'Previous date: ' + dia + ' at ' + h + '.',
+    tQueda: (dia: any, h: any, dnd: any) => 'New date: ' + dia + ' at ' + h + (dnd ? ', at ' + dnd : '') + '.',
+    tNueva: (p: any, dia: any, h: any, dnd: any) => 'We have scheduled your appointment' + p + ': ' + dia + ' at ' + h + (dnd ? ', at ' + dnd : '') + '.',
+    tRecordaremos: 'We will send you a reminder the day before.',
+    tRecordatorio: (p: any, dia: any, h: any, dnd: any) => 'This is a reminder of your appointment' + p + ': ' + dia + ' at ' + h + (dnd ? ', at ' + dnd : '') + '.',
+    tCambiar: (tel: any) => 'If you wish, you can change your appointment by contacting us on ' + tel + '.',
+    atendera: (n: any) => n + ' will be assisting you.',
+    despedida: 'Kind regards,',
+    pAnulada: (p: any) => 'We are writing to let you know that your appointment' + p + ' has been cancelled. We apologise for the inconvenience.',
+    pNueva: (p: any) => 'We have scheduled your appointment' + p + '. We will send you a reminder the day before.',
+    pCambio: (p: any) => 'We are writing to let you know that the day and time of your appointment' + p + ' have changed. The new details are:',
+    pRecordatorio: (p: any) => 'This is a reminder of your appointment' + p + '.',
+    estaba: 'Was scheduled for', nuevaFecha: 'New date', suCita: 'Your appointment', horas: 'hrs',
+    lAntes: 'Previously', lDireccion: 'Address', lMotivo: 'Reason', lAtendera: 'Assisted by', lDuracion: 'Approx. duration',
+    bAnadir: 'Add to my calendar', bQuitar: 'Remove from my calendar',
+    cNueva: 'If you would like to arrange a new appointment, you can call us on',
+    cCambiar: 'If you wish, you can change your appointment by contacting us on',
+    pieResponda: 'If you need anything, you can reply to this email.',
+    pieNoResponda: 'This email is sent automatically. Please do not reply to this address.',
+  },
+  ca: {
+    cats: { aerotermia: 'aerotèrmia', solar: 'plaques solars', electricidad: 'electricitat', aire_acondicionado: 'aire condicionat' },
+    y: ' i ',
+    motivo: (l: any) => 'instal·lació ' + deCa(l),
+    para: (m: any) => (m ? ' per a la ' + m : ' amb Sysefen'),
+    dias: ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte'],
+    meses: ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'],
+    fecha: (w: any, d: any, m: any) => w + ', ' + d + ' ' + deCa(m),
+    hoy: 'avui', manana: 'demà',
+    aLas: (h: any) => 'a les ' + h,
+    dur: { una: '1 hora', horas: ' hores', h: ' h ', min: ' min', minutos: ' minuts' },
+    rotulo: { nueva: 'Cita confirmada', cambio: 'Canvi de cita', anulada: 'Cita anul·lada', recordatorio: 'Recordatori de cita' },
+    asuntoPara: (m: any) => ' per a la ' + m,
+    asuntoRecordatorio: (m: any) => (m ? 'La seva cita per a la ' + m : 'Recordatori de la seva cita amb Sysefen'),
+    hola: (n: any) => 'Hola ' + n + ':',
+    holaTitulo: (n: any) => 'Hola, ' + n,
+    tAnulada: (p: any, dia: any, h: any, tel: any) => "L'informem que la seva cita" + p + ' del ' + dia + ' a les ' + h + ' ha quedat anul·lada. Disculpi les molèsties.\n\nSi vol concertar una nova cita, ens pot trucar al ' + tel + '.',
+    tCambio: (p: any) => "L'informem que la seva cita" + p + ' ha canviat de dia i hora.',
+    tAntes: (dia: any, h: any) => 'Abans era: ' + dia + ', a les ' + h + '.',
+    tQueda: (dia: any, h: any, dnd: any) => 'Queda així: ' + dia + ', a les ' + h + (dnd ? ', a ' + dnd : '') + '.',
+    tNueva: (p: any, dia: any, h: any, dnd: any) => 'Hem agendat la seva cita' + p + ': ' + dia + ', a les ' + h + (dnd ? ', a ' + dnd : '') + '.',
+    tRecordaremos: 'Li enviarem un recordatori el dia abans.',
+    tRecordatorio: (p: any, dia: any, h: any, dnd: any) => 'Li recordem la seva cita' + p + ': ' + dia + ', a les ' + h + (dnd ? ', a ' + dnd : '') + '.',
+    tCambiar: (tel: any) => 'Si ho desitja, pot canviar la seva cita contactant amb nosaltres al ' + tel + '.',
+    atendera: (n: any) => "L'atendrà " + n + '.',
+    despedida: 'Una salutació,',
+    pAnulada: (p: any) => "L'informem que la seva cita" + p + ' ha quedat anul·lada. Disculpi les molèsties.',
+    pNueva: (p: any) => 'Hem agendat la seva cita' + p + '. Li enviarem un recordatori el dia abans.',
+    pCambio: (p: any) => "L'informem que la seva cita" + p + ' ha canviat de dia i hora. Queda així:',
+    pRecordatorio: (p: any) => 'Li recordem la seva cita' + p + '.',
+    estaba: 'Estava prevista', nuevaFecha: 'Nova data', suCita: 'La seva cita', horas: 'hores',
+    lAntes: 'Abans era', lDireccion: 'Adreça', lMotivo: 'Motiu', lAtendera: "L'atendrà", lDuracion: 'Durada aprox.',
+    bAnadir: 'Afegir al meu calendari', bQuitar: 'Treure-la del meu calendari',
+    cNueva: 'Si vol concertar una nova cita, ens pot trucar al',
+    cCambiar: 'Si ho desitja, pot canviar la seva cita contactant amb nosaltres al',
+    pieResponda: 'Si necessita qualsevol cosa, pot respondre a aquest correu.',
+    pieNoResponda: "Aquest correu s'envia automàticament. Si us plau, no respongui a aquesta adreça.",
+  },
+  de: {
+    cats: { aerotermia: 'Wärmepumpe (Aerothermie)', solar: 'Photovoltaik', electricidad: 'Elektroinstallation', aire_acondicionado: 'Klimaanlage' },
+    y: ' und ',
+    motivo: (l: any) => l,
+    para: (m: any) => (m ? ' zum Thema ' + m : ' mit Sysefen'),
+    dias: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'],
+    meses: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+    fecha: (w: any, d: any, m: any) => w + ', ' + d + '. ' + m,
+    hoy: 'heute', manana: 'morgen',
+    aLas: (h: any) => 'um ' + h + ' Uhr',
+    dur: { una: '1 Stunde', horas: ' Stunden', h: ' Std. ', min: ' Min.', minutos: ' Minuten' },
+    rotulo: { nueva: 'Termin bestätigt', cambio: 'Terminänderung', anulada: 'Termin abgesagt', recordatorio: 'Terminerinnerung' },
+    asuntoPara: (m: any) => ': ' + m,
+    asuntoRecordatorio: (m: any) => (m ? 'Ihr Termin zum Thema ' + m : 'Erinnerung an Ihren Termin mit Sysefen'),
+    hola: (n: any) => 'Guten Tag ' + n + ',',
+    holaTitulo: (n: any) => 'Guten Tag, ' + n,
+    tAnulada: (p: any, dia: any, h: any, tel: any) => 'wir möchten Sie darüber informieren, dass Ihr Termin' + p + ' am ' + dia + ' um ' + h + ' Uhr abgesagt wurde. Wir bitten um Entschuldigung für die Unannehmlichkeiten.\n\nWenn Sie einen neuen Termin vereinbaren möchten, erreichen Sie uns telefonisch unter ' + tel + '.',
+    tCambio: (p: any) => 'wir möchten Sie darüber informieren, dass sich Tag und Uhrzeit Ihres Termins' + p + ' geändert haben.',
+    tAntes: (dia: any, h: any) => 'Bisher: ' + dia + ', um ' + h + ' Uhr.',
+    tQueda: (dia: any, h: any, dnd: any) => 'Neu: ' + dia + ', um ' + h + ' Uhr' + (dnd ? ', ' + dnd : '') + '.',
+    tNueva: (p: any, dia: any, h: any, dnd: any) => 'wir haben Ihren Termin' + p + ' eingetragen: ' + dia + ', um ' + h + ' Uhr' + (dnd ? ', ' + dnd : '') + '.',
+    tRecordaremos: 'Am Vortag senden wir Ihnen eine Erinnerung.',
+    tRecordatorio: (p: any, dia: any, h: any, dnd: any) => 'wir erinnern Sie an Ihren Termin' + p + ': ' + dia + ', um ' + h + ' Uhr' + (dnd ? ', ' + dnd : '') + '.',
+    tCambiar: (tel: any) => 'Wenn Sie möchten, können Sie Ihren Termin ändern, indem Sie uns unter ' + tel + ' kontaktieren.',
+    atendera: (n: any) => 'Ihr Kontakt vor Ort: ' + n + '.',
+    despedida: 'Mit freundlichen Grüßen',
+    pAnulada: (p: any) => 'Wir möchten Sie darüber informieren, dass Ihr Termin' + p + ' abgesagt wurde. Wir bitten um Entschuldigung für die Unannehmlichkeiten.',
+    pNueva: (p: any) => 'Wir haben Ihren Termin' + p + ' eingetragen. Am Vortag senden wir Ihnen eine Erinnerung.',
+    pCambio: (p: any) => 'Wir möchten Sie darüber informieren, dass sich Tag und Uhrzeit Ihres Termins' + p + ' geändert haben. Der neue Termin:',
+    pRecordatorio: (p: any) => 'Wir erinnern Sie an Ihren Termin' + p + '.',
+    estaba: 'War geplant für', nuevaFecha: 'Neuer Termin', suCita: 'Ihr Termin', horas: 'Uhr',
+    lAntes: 'Bisher', lDireccion: 'Adresse', lMotivo: 'Thema', lAtendera: 'Kontakt vor Ort', lDuracion: 'Dauer ca.',
+    bAnadir: 'Zu meinem Kalender hinzufügen', bQuitar: 'Aus meinem Kalender entfernen',
+    cNueva: 'Wenn Sie einen neuen Termin vereinbaren möchten, erreichen Sie uns telefonisch unter',
+    cCambiar: 'Wenn Sie möchten, können Sie Ihren Termin ändern. Sie erreichen uns unter',
+    pieResponda: 'Wenn Sie etwas benötigen, können Sie auf diese E-Mail antworten.',
+    pieNoResponda: 'Diese E-Mail wird automatisch versendet. Bitte antworten Sie nicht an diese Adresse.',
+  },
+};
+
+// «paneles solares y electricidad», en el idioma de la cita. Una categoría que no esté en la lista sale tal cual.
+function categoriasCita(cats: any, idioma: any) {
+  const T = TXT_CITA[idiomaCita(idioma)];
+  const n = (Array.isArray(cats) ? cats : []).map((c: any) => T.cats[c] || String(c));
+  return n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + T.y + n[n.length - 1];
+}
+// El motivo, como va en la frase y en la fila «Motivo»: «instalación de paneles solares». Sin categorías, nada.
+function motivoCita(cats: any, idioma: any) {
+  const l = categoriasCita(cats, idioma);
+  return l ? TXT_CITA[idiomaCita(idioma)].motivo(l) : '';
+}
+// El día en hora de Mallorca, escrito a mano para que no dependa de lo que traiga el servidor:
+// «miércoles, 16 de septiembre», «Wednesday 16 September», «dimecres, 16 de setembre», «Mittwoch, 16. September».
+function diaLargoCita(iso: any, idioma: any) {
+  const T = TXT_CITA[idiomaCita(idioma)];
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_CITA }).format(new Date(iso));
+  const p = ymd.split('-');
+  const w = new Date(ymd + 'T12:00:00Z').getUTCDay();
+  return T.fecha(T.dias[w], Number(p[2]), T.meses[Number(p[1]) - 1]);
+}
+const diaZonaCita = (d: any) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_CITA }).format(d);
+// «hoy», «mañana, miércoles, 16 de septiembre» o el día.
+function cuandoCita(iso: any, ahora: any, idioma: any) {
+  const T = TXT_CITA[idiomaCita(idioma)];
+  const dia = diaZonaCita(new Date(iso));
+  if (dia === diaZonaCita(ahora)) return T.hoy;
+  if (dia === diaZonaCita(new Date(ahora.getTime() + 24 * 3600 * 1000))) return T.manana + ', ' + diaLargoCita(iso, idioma);
+  return diaLargoCita(iso, idioma);
+}
+// Para el asunto y la etiqueta: «hoy», «mañana» o el día.
+function cuandoCortoCita(iso: any, ahora: any, idioma: any) {
+  const T = TXT_CITA[idiomaCita(idioma)];
+  const c = cuandoCita(iso, ahora, idioma);
+  return c.indexOf(T.manana + ',') === 0 ? T.manana : c;
+}
+function duracionCita(min: any, idioma: any) {
+  const D = TXT_CITA[idiomaCita(idioma)].dur;
+  const m = Number(min) || 60;
+  if (m < 60) return m + D.minutos;
+  if (m % 60) return Math.floor(m / 60) + D.h + (m % 60) + D.min;
+  return m === 60 ? D.una : (m / 60) + D.horas;
+}
+// tipo: 'nueva' | 'cambio' | 'anulada' | 'recordatorio'. x = { motivo, cuando, hora }
+function asuntoCitaCliente(idioma: any, tipo: any, x: any) {
+  const T = TXT_CITA[idiomaCita(idioma)];
+  const cabeza = tipo === 'recordatorio'
+    ? T.asuntoRecordatorio(x.motivo)
+    : T.rotulo[tipo] + (x.motivo && tipo !== 'anulada' ? T.asuntoPara(x.motivo) : '');
+  return cabeza + ' · ' + x.cuando + ' ' + T.aLas(x.hora);
+}
+// El correo en texto llano. x = { nombre, motivo, dia, hora, donde, tecnico, antesDia, antesHora, tel, pie }
+function textoCitaCliente(idioma: any, tipo: any, x: any) {
+  const T = TXT_CITA[idiomaCita(idioma)];
+  const p = T.para(x.motivo);
+  const tec = x.tecnico ? '\n' + T.atendera(x.tecnico) : '';
+  let cuerpo = '';
+  if (tipo === 'anulada') cuerpo = T.tAnulada(p, x.dia, x.hora, x.tel);
+  else if (tipo === 'cambio') {
+    cuerpo = T.tCambio(p) + '\n' + (x.antesDia ? T.tAntes(x.antesDia, x.antesHora) + '\n' : '') +
+      T.tQueda(x.dia, x.hora, x.donde) + tec + '\n\n' + T.tCambiar(x.tel);
+  } else if (tipo === 'nueva') {
+    cuerpo = T.tNueva(p, x.dia, x.hora, x.donde) + tec + '\n\n' + T.tRecordaremos + '\n' + T.tCambiar(x.tel);
+  } else cuerpo = T.tRecordatorio(p, x.dia, x.hora, x.donde) + tec + '\n\n' + T.tCambiar(x.tel);
+  return T.hola(x.nombre) + '\n\n' + cuerpo + '\n\n' + T.despedida + '\n' + MARCA_CITA + '\n\n(' + x.pie + ')';
+}
+// El pie: si hay buzón al que contestar (contacto), lo dice; si no, pide que no se responda.
+function pieCita(idioma: any, hayBuzon: any) {
+  const T = TXT_CITA[idiomaCita(idioma)];
+  return hayBuzon ? T.pieResponda : T.pieNoResponda;
+}
+// --- PURO: fin (idioma de la cita) ---
 // El pie de los correos de cita al cliente: si hay buzón al que contestar (contacto), lo dice;
-// si no, pide que no se responda. Se decide al empezar cada llamada, con el ajuste.
-const PIE_NO_RESPONDA = 'Este correo se envía automáticamente. Por favor, no responda a esta dirección.';
-const PIE_RESPONDA = 'Si necesita cualquier cosa, puede responder a este correo.';
-let pieCliente = PIE_NO_RESPONDA;
+// si no, pide que no se responda. Se decide al empezar cada llamada, con el ajuste; el texto,
+// en el idioma de la cita (pieCita).
+let hayBuzonCli = false;
 
 function mismaClave(a: string, b: string) {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
@@ -170,9 +416,9 @@ function escHtml(s: unknown) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
 }
 
-function marcoCorreo({ logoUrl, preheader, cuerpo, pie }: { logoUrl: string; preheader: string; cuerpo: string; pie: string }) {
+function marcoCorreo({ logoUrl, preheader, cuerpo, pie, idioma }: { logoUrl: string; preheader: string; cuerpo: string; pie: string; idioma?: string }) {
   return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${idiomaCita(idioma)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>Sysefen</title></head>
 <body style="margin:0;padding:0;background:${COLOR.papel};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escHtml(preheader)}</div>
@@ -206,14 +452,14 @@ function filaDato(etiqueta: string, valor: string | null | undefined) {
 }
 
 // Bloque destacado de día y hora.
-function bloqueCuando({ etiqueta, dia, hora, apagado }: { etiqueta: string; dia: string; hora: string; apagado?: boolean }) {
+function bloqueCuando({ etiqueta, dia, hora, apagado, horas }: { etiqueta: string; dia: string; hora: string; apagado?: boolean; horas?: string }) {
   const acento = apagado ? COLOR.suave : COLOR.verde;
   const tachado = apagado ? 'text-decoration:line-through;' : '';
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${COLOR.papel};border-radius:12px;">
     <tr>
       <td style="padding:18px 20px;width:112px;vertical-align:middle;border-right:1px solid ${COLOR.linea};">
         <div style="font-size:34px;line-height:36px;font-weight:700;color:${COLOR.tinta};letter-spacing:-1px;${tachado}">${escHtml(hora)}</div>
-        <div style="font-size:11px;line-height:16px;color:${COLOR.suave};letter-spacing:1px;text-transform:uppercase;">horas</div>
+        <div style="font-size:11px;line-height:16px;color:${COLOR.suave};letter-spacing:1px;text-transform:uppercase;">${escHtml(horas || 'horas')}</div>
       </td>
       <td style="padding:18px 20px;vertical-align:middle;">
         <div style="font-size:11px;line-height:16px;font-weight:700;color:${acento};letter-spacing:1.5px;text-transform:uppercase;">${escHtml(etiqueta)}</div>
@@ -228,45 +474,41 @@ const titular = (txt: string) => `<h1 style="margin:8px 0 10px;font-size:24px;li
 const parrafo = (txt: string) => `<p style="margin:0 0 20px;font-size:15px;line-height:23px;color:${COLOR.tinta};">${escHtml(txt)}</p>`;
 
 /**
- * Correo al cliente.
- * d = { logoUrl, nombre, etiqueta: 'Mañana', dia: 'Miércoles, 16 de septiembre', hora: '10:00',
+ * Correo al cliente, en el idioma de la cita (d.idioma; sin él, español).
+ * d = { logoUrl, idioma, nombre, etiqueta: 'Mañana', dia: 'Miércoles, 16 de septiembre', hora: '10:00',
  *       direccion, motivo, tecnico, duracion }
+ * Lo que llega ya escrito (etiqueta, día, motivo, duración) lo trae quien llama en ese mismo idioma.
  */
 // deno-lint-ignore no-explicit-any
 function correoClienteHTML(d: any) {
+  const T = TXT_CITA[idiomaCita(d.idioma)];
+  const p = T.para(d.motivo);
   const cuerpo = `
-    ${eyebrow(d.anulada ? 'Cita anulada' : d.confirmacion ? 'Cita confirmada' : d.antes ? 'Cambio de cita' : 'Recordatorio de cita')}
-    ${titular('Hola, ' + d.nombre)}
-    ${parrafo(d.anulada
-      ? 'Le informamos de que su cita' + (d.motivo ? ' para la ' + d.motivo : ' con Sysefen') + ' ha quedado anulada. Disculpe las molestias.'
-      : d.confirmacion
-        ? 'Hemos agendado su cita' + (d.motivo ? ' para la ' + d.motivo : ' con Sysefen') + '. Le enviaremos un recordatorio el día antes.'
-        : d.antes
-          ? 'Le informamos de que su cita' + (d.motivo ? ' para la ' + d.motivo : ' con Sysefen') + ' ha cambiado de día y hora. Queda así:'
-          : 'Le recordamos su cita' + (d.motivo ? ' para la ' + d.motivo : ' con Sysefen') + '.')}
-    ${bloqueCuando({ etiqueta: d.anulada ? 'Estaba prevista' : d.antes ? 'Nueva fecha · ' + d.etiqueta : d.etiqueta, dia: d.dia, hora: d.hora, apagado: d.anulada })}
+    ${eyebrow(T.rotulo[d.anulada ? 'anulada' : d.confirmacion ? 'nueva' : d.antes ? 'cambio' : 'recordatorio'])}
+    ${titular(T.holaTitulo(d.nombre))}
+    ${parrafo(d.anulada ? T.pAnulada(p) : d.confirmacion ? T.pNueva(p) : d.antes ? T.pCambio(p) : T.pRecordatorio(p))}
+    ${bloqueCuando({ etiqueta: d.anulada ? T.estaba : d.antes ? T.nuevaFecha + ' · ' + d.etiqueta : d.etiqueta, dia: d.dia, hora: d.hora, apagado: d.anulada, horas: T.horas })}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;">
-      ${filaDato('Antes era', d.antes)}
-      ${filaDato('Dirección', d.direccion)}
-      ${filaDato('Motivo', d.motivo ? d.motivo.charAt(0).toUpperCase() + d.motivo.slice(1) : '')}
-      ${filaDato('Le atenderá', d.tecnico)}
-      ${filaDato('Duración aprox.', d.duracion)}
+      ${filaDato(T.lAntes, d.antes)}
+      ${filaDato(T.lDireccion, d.direccion)}
+      ${filaDato(T.lMotivo, d.motivo ? d.motivo.charAt(0).toUpperCase() + d.motivo.slice(1) : '')}
+      ${filaDato(T.lAtendera, d.tecnico)}
+      ${filaDato(T.lDuracion, d.duracion)}
     </table>
     ${d.calendario ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;">
       <tr><td style="border:1.5px solid ${COLOR.verde};border-radius:99px;">
-        <a href="${escHtml(d.calendario)}" style="display:inline-block;padding:12px 24px;font-family:${FUENTE};font-size:13px;font-weight:700;letter-spacing:.5px;color:${COLOR.verde};text-decoration:none;">${d.calendarioQuitar ? 'Quitarla de mi calendario' : 'Añadir a mi calendario'}</a>
+        <a href="${escHtml(d.calendario)}" style="display:inline-block;padding:12px 24px;font-family:${FUENTE};font-size:13px;font-weight:700;letter-spacing:.5px;color:${COLOR.verde};text-decoration:none;">${escHtml(d.calendarioQuitar ? T.bQuitar : T.bAnadir)}</a>
       </td></tr>
     </table>` : ''}
-    <p style="margin:22px 0 0;font-size:14px;line-height:22px;color:${COLOR.suave};">${d.anulada
-      ? 'Si desea concertar una nueva cita, puede llamarnos al'
-      : 'Si usted lo desea, puede cambiar su cita contactando con nosotros en el'} <a href="${TEL_LINK}" style="color:${COLOR.verde};text-decoration:none;font-weight:700;">${escHtml(TEL)}</a>.</p>`;
+    <p style="margin:22px 0 0;font-size:14px;line-height:22px;color:${COLOR.suave};">${escHtml(d.anulada ? T.cNueva : T.cCambiar)} <a href="${TEL_LINK}" style="color:${COLOR.verde};text-decoration:none;font-weight:700;">${escHtml(TEL)}</a>.</p>`;
   return marcoCorreo({
     logoUrl: d.logoUrl,
+    idioma: d.idioma,
     preheader: d.anulada
-      ? `Cita anulada · ${d.dia} a las ${d.hora}`
-      : `${d.etiqueta} a las ${d.hora}${d.direccion ? ' · ' + d.direccion : ''}`,
+      ? `${T.rotulo.anulada} · ${d.dia} ${T.aLas(d.hora)}`
+      : `${d.etiqueta} ${T.aLas(d.hora)}${d.direccion ? ' · ' + d.direccion : ''}`,
     cuerpo,
-    pie: pieCliente,
+    pie: escHtml(pieCita(d.idioma, hayBuzonCli)),
   });
 }
 
@@ -290,6 +532,7 @@ function correoTecnicoHTML(d: any) {
           <div style="font-size:16px;line-height:22px;font-weight:700;color:${COLOR.tinta};padding-top:4px;">${escHtml(c.cliente)}</div>
           ${c.direccion ? `<div style="font-size:14px;line-height:20px;color:${COLOR.tinta};padding-top:2px;">${escHtml(c.direccion)}</div>` : ''}
           ${c.motivo ? `<div style="font-size:13px;line-height:19px;color:${COLOR.suave};padding-top:2px;">${escHtml(c.motivo)}</div>` : ''}
+          ${c.idiomaCliente ? `<div style="font-size:13px;line-height:19px;color:${COLOR.suave};padding-top:2px;">El cliente recibe los correos en ${escHtml(c.idiomaCliente)}.</div>` : ''}
         </td>
       </tr>
     </table>`).join('');
@@ -408,7 +651,7 @@ Deno.serve(async (req) => {
   // contacto»), si está puesto en ajustes.correo_respuestas; lo de los técnicos y la oficina, no cambia.
   let buzonCli = '';
   try { const { data: aj } = await sb.from('ajustes').select('valor').eq('clave', 'correo_respuestas').maybeSingle(); const v = String(aj?.valor || '').trim(); if (esEmail(v)) buzonCli = v; } catch (_) { /* sin ajuste */ }
-  pieCliente = buzonCli ? PIE_RESPONDA : PIE_NO_RESPONDA;
+  hayBuzonCli = !!buzonCli;
   // deno-lint-ignore no-explicit-any
   const alResend = async (cuerpo: any, alCliente?: boolean) => {
     const enviar = (from: string) => fetch('https://api.resend.com/emails', {
@@ -477,43 +720,36 @@ Deno.serve(async (req) => {
     const motivoU = c.categorias?.length ? 'instalación de ' + listaCategorias(c.categorias) : '';
     const diaU = mayus(diaLargo(c.inicio));
     const horaU = hora(c.inicio);
-    const rotuloU = tipo === 'anulada' ? 'Cita anulada' : tipo === 'cambio' ? 'Cambio de cita' : 'Cita confirmada';
 
     const correos: { para: string; asunto: string; texto: string; html: string; quien: string }[] = [];
 
+    // Al cliente, en el idioma de la cita: el que se eligió al crearla. El cambio y la anulación
+    // salen así en el mismo idioma que la confirmación.
+    const idi = idiomaCita(c.idioma);
     if (esEmail(c.cliente?.email)) {
-      const asunto = `${rotuloU}${motivoU && tipo !== 'anulada' ? ` para la ${motivoU}` : ''} · ${diaU} a las ${horaU}`;
-      const texto =
-        `Hola ${c.cliente.nombre}:\n\n` +
-        (tipo === 'anulada'
-          ? `Le informamos de que su cita${motivoU ? ` para la ${motivoU}` : ' con Sysefen'} del ${diaU} a las ${horaU} ha quedado anulada. Disculpe las molestias.\n\n` +
-            `Si desea concertar una nueva cita, puede llamarnos al ${TEL}.`
-          : tipo === 'cambio'
-            ? `Le informamos de que su cita${motivoU ? ` para la ${motivoU}` : ' con Sysefen'} ha cambiado de día y hora.\n` +
-              (c.cambio_desde ? `Antes era: ${mayus(diaLargo(c.cambio_desde))}, a las ${hora(c.cambio_desde)}.\n` : '') +
-              `Queda así: ${diaU}, a las ${horaU}${dondeU ? `, en ${dondeU}` : ''}.` +
-              `${c.empleado?.nombre ? `\nLe atenderá ${c.empleado.nombre}.` : ''}\n\n` +
-              `Si usted lo desea, puede cambiar su cita contactando con nosotros en el ${TEL}.`
-            : `Hemos agendado su cita${motivoU ? ` para la ${motivoU}` : ' con Sysefen'}: ` +
-              `${diaU}, a las ${horaU}${dondeU ? `, en ${dondeU}` : ''}.` +
-              `${c.empleado?.nombre ? `\nLe atenderá ${c.empleado.nombre}.` : ''}\n\n` +
-              `Le enviaremos un recordatorio el día antes.\n` +
-              `Si usted lo desea, puede cambiar su cita contactando con nosotros en el ${TEL}.`) +
-        `\n\nUn saludo,\nSysefen · Eficiencia Energética\n\n` +
-        `(${pieCliente})`;
+      const motivoCli = motivoCita(c.categorias, idi);
+      const diaCli = mayusCita(diaLargoCita(c.inicio, idi));
+      const antesDia = tipo === 'cambio' && c.cambio_desde ? mayusCita(diaLargoCita(c.cambio_desde, idi)) : '';
+      const antesHora = antesDia ? hora(c.cambio_desde) : '';
+      const asunto = asuntoCitaCliente(idi, tipo, { motivo: motivoCli, cuando: diaCli, hora: horaU });
+      const texto = textoCitaCliente(idi, tipo, {
+        nombre: c.cliente.nombre, motivo: motivoCli, dia: diaCli, hora: horaU, donde: dondeU,
+        tecnico: c.empleado?.nombre || '', antesDia, antesHora, tel: TEL, pie: pieCita(idi, hayBuzonCli),
+      });
       // También en la anulación: el mismo enlace devuelve entonces una cancelación,
       // que le quita la cita del calendario de un toque.
       const enlaceCliente = await urlCalendario(CLAVE, c.id, 'c');
       correos.push({
         quien: 'cliente', para: String(c.cliente.email).trim(), asunto, texto,
         html: correoClienteHTML({
+          idioma: idi,
           calendario: enlaceCliente, calendarioQuitar: tipo === 'anulada',
           logoUrl: LOGO_URL, nombre: c.cliente.nombre,
-          etiqueta: tipo === 'nueva' ? 'Su cita' : mayus(cuandoCorto(c.inicio, ahoraU)),
-          dia: diaU, hora: horaU, direccion: dondeU, motivo: motivoU,
-          tecnico: c.empleado?.nombre || '', duracion: duracionTxt(c.duracion_min || 60),
+          etiqueta: tipo === 'nueva' ? TXT_CITA[idi].suCita : mayusCita(cuandoCortoCita(c.inicio, ahoraU, idi)),
+          dia: diaCli, hora: horaU, direccion: dondeU, motivo: motivoCli,
+          tecnico: c.empleado?.nombre || '', duracion: duracionCita(c.duracion_min || 60, idi),
           confirmacion: tipo === 'nueva', anulada: tipo === 'anulada',
-          antes: tipo === 'cambio' && c.cambio_desde ? `${mayus(diaLargo(c.cambio_desde))}, ${hora(c.cambio_desde)}` : '',
+          antes: antesDia ? `${antesDia}, ${antesHora}` : '',
         }),
       });
     }
@@ -531,6 +767,7 @@ Deno.serve(async (req) => {
         `${motivoU ? `\n  ${mayus(motivoU)}` : ''}` +
         `${tipo === 'cambio' && c.cambio_desde ? `\n  Antes era: ${mayus(diaLargo(c.cambio_desde))}, ${hora(c.cambio_desde)}` : ''}` +
         `${c.nota ? `\n  Nota: ${c.nota}` : ''}` +
+        `${idi !== 'es' ? `\n  El cliente recibe los correos en ${NOMBRE_IDIOMA_CITA[idi]}.` : ''}` +
         `\n\nLo tienes todo en la Agenda de la app: ${APP_URL}`;
       const enlaceTecnico = await urlCalendario(CLAVE, c.id, 't');
       correos.push({
@@ -542,6 +779,7 @@ Deno.serve(async (req) => {
             etiqueta: tipo === 'anulada' ? 'Anulada' : mayus(cuandoCorto(c.inicio, ahoraU)),
             dia: diaCorto(c.inicio), hora: horaU, duracion: duracionTxt(c.duracion_min || 60),
             cliente: quienCli, direccion: dondeU, motivo: mayus(motivoU),
+            idiomaCliente: idi !== 'es' ? NOMBRE_IDIOMA_CITA[idi] : '',
           }],
         }),
       });
@@ -1058,7 +1296,7 @@ Deno.serve(async (req) => {
   }
 
   const { data, error } = await sb.from('citas')
-    .select(`id, inicio, duracion_min, categorias, direccion, poblacion, cambio_desde,
+    .select(`id, inicio, duracion_min, categorias, direccion, poblacion, cambio_desde, idioma,
       cliente:clientes_cache(nombre, email, direccion, poblacion),
       empleado:empleados!citas_empleado_id_fkey(nombre, email_avisos)`)
     .eq('estado', 'pendiente')
@@ -1070,7 +1308,7 @@ Deno.serve(async (req) => {
 
   type Cita = {
     id: string; inicio: string; duracion_min: number; categorias: string[];
-    direccion: string | null; poblacion: string | null; cambio_desde: string | null;
+    direccion: string | null; poblacion: string | null; cambio_desde: string | null; idioma: string | null;
     cliente: { nombre: string; email: string | null; direccion: string | null; poblacion: string | null } | null;
     empleado: { nombre: string; email_avisos: string | null } | null;
   };
@@ -1090,33 +1328,30 @@ Deno.serve(async (req) => {
     enlaces.set(c.id, { c: await urlCalendario(CLAVE, c.id, 'c'), t: await urlCalendario(CLAVE, c.id, 't') });
   }
 
-  const aClientes = citas.filter((c) => esEmail(c.cliente?.email)).map((c) => ({
-    para: String(c.cliente!.email).trim(),
-    asunto: c.cambio_desde
-      ? `Cambio de cita${motivoDe(c) ? ` para la ${motivoDe(c)}` : ''} · ${cuandoCorto(c.inicio, ahora)} a las ${hora(c.inicio)}`
-      : motivoDe(c)
-        ? `Su cita para la ${motivoDe(c)} · ${cuandoCorto(c.inicio, ahora)} a las ${hora(c.inicio)}`
-        : `Recordatorio de su cita con Sysefen · ${cuandoCorto(c.inicio, ahora)} a las ${hora(c.inicio)}`,
-    texto:
-      `Hola ${c.cliente!.nombre}:\n\n` +
-      (c.cambio_desde
-        ? `Le informamos de que su cita${motivoDe(c) ? ` para la ${motivoDe(c)}` : ' con Sysefen'} ha cambiado de día y hora.\n` +
-          `Antes era: ${mayus(diaLargo(c.cambio_desde))}, a las ${hora(c.cambio_desde)}.\n` +
-          `Queda así: ${cuando(c.inicio, ahora)}, a las ${hora(c.inicio)}${dondeDe(c) ? `, en ${dondeDe(c)}` : ''}.`
-        : `Le recordamos su cita${motivoDe(c) ? ` para la ${motivoDe(c)}` : ' con Sysefen'}: ` +
-          `${cuando(c.inicio, ahora)}, a las ${hora(c.inicio)}${dondeDe(c) ? `, en ${dondeDe(c)}` : ''}.`) +
-      `${c.empleado?.nombre ? `\nLe atenderá ${c.empleado.nombre}.` : ''}\n\n` +
-      `Si usted lo desea, puede cambiar su cita contactando con nosotros en el ${TEL}.\n\n` +
-      `Un saludo,\nSysefen · Eficiencia Energética\n\n` +
-      `(${pieCliente})`,
-    html: correoClienteHTML({
-      calendario: (enlaces.get(c.id) || {}).c || '',
-      logoUrl: LOGO_URL, nombre: c.cliente!.nombre, etiqueta: mayus(cuandoCorto(c.inicio, ahora)),
-      dia: mayus(diaLargo(c.inicio)), hora: hora(c.inicio), direccion: dondeDe(c), motivo: motivoDe(c),
-      tecnico: c.empleado?.nombre || '', duracion: duracionTxt(c.duracion_min || 60),
-      antes: c.cambio_desde ? `${mayus(diaLargo(c.cambio_desde))}, ${hora(c.cambio_desde)}` : '',
-    }),
-  }));
+  // Cada uno en el idioma de su cita (el de la confirmación).
+  const aClientes = citas.filter((c) => esEmail(c.cliente?.email)).map((c) => {
+    const idi = idiomaCita(c.idioma);
+    const motivoCli = motivoCita(c.categorias, idi);
+    const tipoCli = c.cambio_desde ? 'cambio' : 'recordatorio';
+    const antesDia = c.cambio_desde ? mayusCita(diaLargoCita(c.cambio_desde, idi)) : '';
+    const antesHora = c.cambio_desde ? hora(c.cambio_desde) : '';
+    return {
+      para: String(c.cliente!.email).trim(),
+      asunto: asuntoCitaCliente(idi, tipoCli, { motivo: motivoCli, cuando: cuandoCortoCita(c.inicio, ahora, idi), hora: hora(c.inicio) }),
+      texto: textoCitaCliente(idi, tipoCli, {
+        nombre: c.cliente!.nombre, motivo: motivoCli, dia: cuandoCita(c.inicio, ahora, idi), hora: hora(c.inicio), donde: dondeDe(c),
+        tecnico: c.empleado?.nombre || '', antesDia, antesHora, tel: TEL, pie: pieCita(idi, hayBuzonCli),
+      }),
+      html: correoClienteHTML({
+        idioma: idi,
+        calendario: (enlaces.get(c.id) || {}).c || '',
+        logoUrl: LOGO_URL, nombre: c.cliente!.nombre, etiqueta: mayusCita(cuandoCortoCita(c.inicio, ahora, idi)),
+        dia: mayusCita(diaLargoCita(c.inicio, idi)), hora: hora(c.inicio), direccion: dondeDe(c), motivo: motivoCli,
+        tecnico: c.empleado?.nombre || '', duracion: duracionCita(c.duracion_min || 60, idi),
+        antes: antesDia ? `${antesDia}, ${antesHora}` : '',
+      }),
+    };
+  });
 
   // --- correos a técnicos: una lista por persona ----------------------------------
   const porTecnico = new Map<string, { nombre: string; citas: Cita[] }>();

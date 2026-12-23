@@ -730,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '39.2'; // versión visible de la app (única fuente)
+const APP_VERSION = '39.3'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -16035,6 +16035,7 @@ A.ag = (a, d, e) => {
     case 'ag_citaDur': if (cd) { sincronizarRuedas(); cd.duracion = +d.m; } return render();
     case 'ag_citaCat': if (cd) { sincronizarRuedas(); const i = cd.categorias.indexOf(d.c); if (i >= 0) cd.categorias.splice(i, 1); else cd.categorias.push(d.c); } return render();
     case 'ag_citaQuien': if (cd) { sincronizarRuedas(); cd.empleadoId = cd.empleadoId === d.id ? null : d.id; } return render();
+    case 'ag_citaIdioma': if (cd) { sincronizarRuedas(); cd.idioma = idiomas.idiomaValido(d.k); } return render();
     case 'ag_guardarCita': return agGuardarCita();
     case 'ag_estado': return agCambiarEstado(d.id, d.e);
     case 'ag_contactado': if (e) e.stopPropagation(); return A.agContactado(d.id, d.e);
@@ -16371,6 +16372,7 @@ function agNuevaCita(clienteId, desdeAlta) {
   V.citaDraft = {
     id: null, clienteId, desdeAlta: !!desdeAlta, dia: agSumaDias(agHoy(), 1), horaMin: 600, duracion: 60,
     categorias: [], empleadoId: miEmpId() || null, direccion: c.direccion || '', poblacion: c.poblacion || '', nota: '',
+    idioma: agIdiomaCliente(clienteId),
   };
   V.agConfirmar = null;
   V.view = 'citaNueva'; scrollMemo.citaNueva = 0; render();
@@ -16383,9 +16385,23 @@ function agEditarCita(id) {
     horaMin: ini ? ini.getHours() * 60 + ini.getMinutes() : 600, duracion: x.duracion_min || 60,
     categorias: (x.categorias || []).slice(), empleadoId: x.empleado_id || null,
     direccion: x.direccion || '', poblacion: x.poblacion || '', nota: x.nota || '',
+    // El idioma en que se le mandó la confirmación: el cambio sale en el mismo.
+    idioma: idiomas.idiomaValido(x.idioma),
   };
   V.agConfirmar = null;
   V.view = 'citaNueva'; scrollMemo.citaNueva = 0; render();
+}
+/**
+ * En qué idioma se le escribe a un cliente al darle una cita nueva: el de su última cita
+ * (si ya se le escribió en inglés, se sigue en inglés); si no tiene ninguna, español.
+ * Enzo, 23-12-2026: «quiero enviar los correos de las citas en otros idiomas; las modificaciones
+ * y la cancelación deben ir en el idioma en que se envió el primero… y a los técnicos, que nos
+ * lleguen en español». El idioma se guarda en la cita (citas.idioma, sql/etapa156).
+ */
+function agIdiomaCliente(clienteId) {
+  const suyas = ((V.agenda && V.agenda.citas) || []).filter((x) => x.cliente_id === clienteId && x.idioma)
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  return idiomas.idiomaValido(suyas.length ? suyas[0].idioma : 'es');
 }
 async function agGuardarCita() {
   sincronizarRuedas();
@@ -16407,6 +16423,7 @@ async function agGuardarCita() {
     cliente_id: d.clienteId, inicio, duracion_min: d.duracion, categorias: d.categorias, empleado_id: d.empleadoId,
     direccion: String(d.direccion || '').trim() || null, poblacion: String(d.poblacion || '').trim() || null,
     nota: String(d.nota || '').trim() || null,
+    idioma: idiomas.idiomaValido(d.idioma),
   };
   if (d.id) {
     fila.id = d.id;
@@ -17245,6 +17262,9 @@ function vCitaNueva() {
       <input class="inp" id="ag-cita-direccion" data-f="ag_cita" data-k="direccion" value="${esc(d.direccion)}" placeholder="Calle y número"></div>
     <div class="campo"><div class="lbl">Población</div>
       <input class="inp" id="ag-cita-poblacion" data-f="ag_cita" data-k="poblacion" value="${esc(d.poblacion)}" autocapitalize="words"></div>
+    <div class="campo"><div class="lbl">Idioma de los correos al cliente</div>
+      <div class="wrap">${idiomas.IDIOMAS.map(([key, nombre]) => `<span class="chip ${idiomas.idiomaValido(d.idioma) === key ? 'sel' : ''}" data-a="ag_citaIdioma" data-k="${key}" style="cursor:pointer">${nombre}</span>`).join('')}</div>
+      <div class="tiny">La confirmación, el recordatorio, los cambios y la anulación le llegan en este idioma. A quien va, siempre en español.</div></div>
     <div class="campo"><div class="lbl">Nota para la visita</div>
       <textarea class="inp" id="ag-cita-nota" data-f="ag_cita" data-k="nota" rows="3" placeholder="Dónde aparcar, qué tiene ahora, a quién preguntar…">${esc(d.nota)}</textarea></div>
   </div>
@@ -17336,6 +17356,7 @@ function vCitaVer() {
       ${fila('Teléfono', esc(c.telefono || ''))}
       ${fila('Email', esc(c.email || ''))}
       ${fila('Nota', esc(x.nota || ''))}
+      ${idiomas.idiomaValido(x.idioma) !== 'es' ? fila('Correos al cliente', 'En ' + esc(idiomas.nombreIdioma(idiomas.idiomaValido(x.idioma)))) : ''}
       ${fila('Confirmación', agConfirmTxt(x, c))}
       ${fila('Aviso 24 h antes', agAvisoTxt(x, c))}
       ${x.estado === 'anulada' ? fila('Anulación', x.anulacion_enviada_at ? 'Avisada ' + fechaCorta(x.anulacion_enviada_at) + ' ' + hhmm(x.anulacion_enviada_at) : (c.email ? 'Sin avisar' : 'Sin envío: el cliente no tiene email')) : ''}

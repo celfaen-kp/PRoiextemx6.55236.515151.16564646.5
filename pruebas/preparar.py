@@ -148,6 +148,9 @@ if ruta.exists():
 for origen, destino in (('firmar.html', 'firmar.html'), ('sitio-firma/index.html', 'sitio-firma.html'),
                         ('supabase/functions/presupuesto-cliente/index.ts', 'presupuesto-cliente.ts'),
                         ('supabase/functions/recordatorio-citas/index.ts', 'recordatorio-citas.ts'),
+                        # El idioma de la cita (23-12-2026): el calendario del cliente y la columna.
+                        ('supabase/functions/cita-ics/index.ts', 'cita-ics.ts'),
+                        ('sql/etapa156_idioma_de_la_cita.sql', 'etapa156.sql'),
                         # De quién salen los correos al cliente (18-12-2026).
                         ('supabase/functions/teamleader-factura/index.ts', 'teamleader-factura.ts'),
                         ('supabase/functions/correo-visita/index.ts', 'correo-visita.ts'),

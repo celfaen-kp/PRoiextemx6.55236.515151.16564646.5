@@ -40,6 +40,6 @@ comprueba('el correo de visita se responde al buzón', fnV.indexOf('buzon ? { re
 comprueba('y entonces ya no pide que no se responda', fnV.indexOf('d.responder ? PIE_RESPONDA : PIE_NO_RESPONDA') > -1 && fnV.split('no responda a esta dirección').length === 2);
 comprueba('los correos de cita al cliente llevan remitente y respuesta de contacto', fnR.indexOf("m.quien === 'cliente'); okU++") > -1 && fnR.indexOf('m.html, true); clientesOk++') > -1 && fnR.indexOf('alCliente && buzonCli ? { reply_to: buzonCli } : {}') > -1);
 comprueba('los de los técnicos no cambian', fnR.indexOf('try { await enviarCorreo(m.para, m.asunto, m.texto, m.html); tecnicosOk++; }') > -1);
-comprueba('el pie de la cita depende de si hay buzón', fnR.indexOf('pieCliente = buzonCli ? PIE_RESPONDA : PIE_NO_RESPONDA;') > -1 && fnR.split('no responda a esta dirección').length === 2);
+comprueba('el pie de la cita depende de si hay buzón', fnR.indexOf('hayBuzonCli = !!buzonCli;') > -1 && fnR.indexOf('pieCita(d.idioma, hayBuzonCli)') > -1 && fnR.split('no responda a esta dirección').length === 2);
 comprueba('el envío del presupuesto deja copia oculta en el buzón, sin repetirlo si ya va en el correo', envio.indexOf('{ bcc: [buzon] }') > -1 && envio.indexOf('toLowerCase() === buzon.toLowerCase()') > -1);
 resultado();
