@@ -319,6 +319,7 @@
     'pres-cita': () => { base('u5'); V.view = 'citaVer'; V.citaVerId = 'x1'; },
     'pres-clientes': () => { base('u5'); V.view = 'clientes'; },
     'pres-tablero': () => { base('u5'); V.view = 'clientes'; },   // el mismo tablero, a lo ancho (ordenador)
+    'pres-correo-clientes': () => { base('u5'); m.A.ag('ag_ccAbrir', {}); },   // el correo a clientes por fases (V39.4)
     'pres-tablero-2': () => { base('u5'); V.view = 'clientes'; window.__scrollX = 1560; },   // y sus columnas de la derecha
     'pres-clientes-lista': () => { base('u5'); V.agenda.vista = 'lista'; V.agenda.filtroCli = 'esperando'; V.view = 'clientes'; },
     'pres-cliente': () => { base('u5'); V.view = 'clienteVer'; V.clienteVerId = 'c5'; },

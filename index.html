@@ -730,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '39.3'; // versión visible de la app (única fuente)
+const APP_VERSION = '39.4'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -4999,6 +4999,7 @@ function render() {
   else if (v === 'agenda' && verAgenda()) html = vAgenda();
   else if (v === 'clientes' && verAgenda()) html = vClientes();
   else if (v === 'clienteNuevo' && puedeCitar()) html = vClienteNuevo();
+  else if (v === 'correoClientes' && puedeEscribirClientes()) html = vCorreoClientes();
   else if (v === 'clienteVer' && verAgenda()) html = vClienteVer();
   else if (v === 'citaNueva' && puedeCitar()) html = vCitaNueva();
   else if (v === 'citaVer' && verAgenda()) html = vCitaVer();
@@ -5080,7 +5081,7 @@ function restaurarBorradorParte() {
 }
 // ¿Hay algo a medias que una recarga se llevaría por delante?
 const enFaena = () => /^p[123]$/.test(V.view)
-  || ['alta', 'visitaNueva', 'imputar', 'imputarGrupo', 'imputarEmp', 'presuNuevo', 'clienteNuevo', 'citaNueva'].includes(V.view)
+  || ['alta', 'visitaNueva', 'imputar', 'imputarGrupo', 'imputarEmp', 'presuNuevo', 'clienteNuevo', 'citaNueva', 'correoClientes'].includes(V.view)
   || !!V.sheet || !!V.presuEdit || !!V.parteBusy || !!V.visitaBusy   // la cita a medias va en una hoja: ya cuenta con V.sheet
   // Un presupuesto en marcha (Enzo, 6-11-2026: el cartel le cortó uno a medias y
   // lo perdió): calculando, guardando, con un resultado sin guardar o con un
@@ -7264,7 +7265,7 @@ Object.assign(V, {
   visitaVer: null, confirmarDescartar: false,
 });
 
-const VISITA_VISTAS = ['visitas', 'visita', 'visitaNueva', 'ajustes', 'estudios', 'estudio', 'presupuestos', 'presuNuevo', 'presupuestoVer', 'agenda', 'clientes', 'clienteNuevo', 'clienteVer', 'citaNueva', 'citaVer'];
+const VISITA_VISTAS = ['visitas', 'visita', 'visitaNueva', 'ajustes', 'estudios', 'estudio', 'presupuestos', 'presuNuevo', 'presupuestoVer', 'agenda', 'clientes', 'clienteNuevo', 'clienteVer', 'citaNueva', 'citaVer', 'correoClientes'];
 const PASOS_VISITA = ['Cliente', 'El inmueble', '¿Qué se presupuesta?', 'Fichas', 'Cierre'];
 const KEY_VISITA = 'sysefen.visita.borrador';
 const CAMPOS_COMUN = vSchemas.COMUN.secciones.flatMap((s) => s.campos);
@@ -14668,7 +14669,7 @@ Object.assign(V, {
   clienteDraft: null, citaDraft: null, clienteVerId: null, citaVerId: null, agBusy: false, agConfirmar: null,
 });
 
-const AG_VISTAS = ['agenda', 'clientes', 'clienteNuevo', 'clienteVer', 'citaNueva', 'citaVer'];
+const AG_VISTAS = ['agenda', 'clientes', 'clienteNuevo', 'clienteVer', 'citaNueva', 'citaVer', 'correoClientes'];
 const AG_TIPOS = [['particular', 'Particular'], ['empresa', 'Empresa'], ['comunidad', 'Comunidad']];
 const AG_ORIGENES = [['recomendacion', 'Recomendación'], ['web', 'Web'], ['crm', 'Teamleader'], ['llamada', 'Llamada'], ['cliente_existente', 'Cliente de siempre'], ['constructora', 'Constructora'], ['vaillant', 'Vaillant'], ['saunier', 'Saunier Duval'], ['meta', 'Meta']];
 // Cómo se llama el origen de un cliente. Los que meten los agentes por la función
@@ -16012,6 +16013,16 @@ A.ag = (a, d, e) => {
       return render();
     }
     case 'ag_filtroCli': V.agenda.filtroCli = d.f; return render();
+    case 'ag_ccAbrir': return correoCliAbrir();
+    case 'ag_ccCol': { const s = V.correoCli; if (s && !s.busy) { const i = s.cols.indexOf(d.k); if (i >= 0) s.cols.splice(i, 1); else s.cols.push(d.k); s.confirmar = null; s.resultado = null; } return render(); }
+    case 'ag_ccNuevos': if (V.correoCli && !V.correoCli.busy) { V.correoCli.cols = CORREO_CLI_NUEVOS.slice(); V.correoCli.confirmar = null; V.correoCli.resultado = null; } return render();
+    case 'ag_ccNinguna': if (V.correoCli && !V.correoCli.busy) { V.correoCli.cols = []; V.correoCli.confirmar = null; V.correoCli.resultado = null; } return render();
+    case 'ag_ccLista': if (V.correoCli) V.correoCli.verLista = !V.correoCli.verLista; return render();
+    case 'ag_ccQuitar': { const s = V.correoCli; if (s && !s.busy && d.id) { if (s.fuera[d.id]) delete s.fuera[d.id]; else s.fuera[d.id] = true; s.confirmar = null; } return render(); }
+    case 'ag_ccPropuesto': if (V.correoCli && !V.correoCli.busy) { V.correoCli.asunto = CORREO_CLI_PROPUESTO.asunto; V.correoCli.mensaje = CORREO_CLI_PROPUESTO.mensaje; V.correoCli.confirmar = null; correoCliGuardarBorrador(); } return render();
+    case 'ag_ccPrueba': return correoCliPrueba();
+    case 'ag_ccEnviar': return correoCliEnviar();
+    case 'ag_cliSinCorreos': if (V.clienteDraft) V.clienteDraft.sin_correos = !V.clienteDraft.sin_correos; return render();
     case 'ag_sinCita': V.agenda.filtroCli = 'sin_cita'; V.view = 'clientes'; return render();
     case 'ag_visitas': return A.ir('visitas');
     case 'ag_volver': V.volverPila = []; V.volverA = null; V.view = d.v; if (d.v === 'clientes') V.agenda.verUltimo = true; return render();
@@ -16068,7 +16079,7 @@ function agEditarCliente(id) {
   V.clienteDraft = {
     id: c.id, nombre: c.nombre || '', tipo: c.tipo || (c.tl_tipo === 'company' ? 'empresa' : 'particular'),
     telefono: c.telefono || '', email: c.email || '', nif: c.nif || '', direccion: c.direccion || '',
-    poblacion: c.poblacion || '', origen: c.origen || null, nota: c.nota || '',
+    poblacion: c.poblacion || '', origen: c.origen || null, nota: c.nota || '', sin_correos: c.sin_correos === true,
   };
   V.view = 'clienteNuevo'; scrollMemo.clienteNuevo = 0; render();
 }
@@ -16084,6 +16095,7 @@ async function agGuardarCliente(conCita) {
       id: d.id, nombre: t('nombre'), tipo: d.tipo, tl_tipo: d.tipo === 'particular' ? 'contact' : 'company',
       telefono: t('telefono') || null, email: t('email').toLowerCase() || null, nif: t('nif') || null,
       direccion: t('direccion') || null, poblacion: t('poblacion') || null, origen: d.origen || null, nota: t('nota') || null,
+      ...(d.id ? { sin_correos: d.sin_correos === true } : {}),
     });
     V.agBusy = false; V.clienteDraft = null;
     clienteADrive(g.id);
@@ -17090,6 +17102,7 @@ function vClientes() {
       <div class="row g8">
         ${puedeCitar() ? `<button class="pill" data-a="ag_vista" style="padding:8px 12px;background:${ag.vista === 'tablero' ? 'var(--verde)' : 'var(--l1)'};color:${ag.vista === 'tablero' ? '#fff' : 'var(--tinta)'}">${ag.vista === 'tablero' ? 'Lista' : 'Tablero'}</button>` : ''}
         ${esAdmin() || rol() === 'presupuestos' ? `<button class="pill" data-a="tlSincronizar" style="padding:8px 12px;background:var(--l1);color:var(--tinta)" ${V.tlSyncBusy ? 'disabled' : ''} title="Traer de Teamleader lo enviado, aceptado o rechazado">${V.tlSyncBusy ? '…' : '↻'}</button>` : ''}
+        ${puedeEscribirClientes() ? '<button class="pill" data-a="ag_ccAbrir" style="padding:8px 12px;background:var(--l1);color:var(--tinta)" title="Escribir un correo a los clientes de una o varias fases" aria-label="Correo a clientes">✉</button>' : ''}
         ${puedeCitar() && !esColaborador() ? '<button class="pill" data-a="ag_nuevoCliente" style="background:var(--tinta-f);color:#fff">+ Cliente</button>' : ''}
       </div>
     </div>
@@ -17181,6 +17194,183 @@ function crmResultadosHTML() {
   return '';
 }
 
+/* ---------- Correo a clientes por fases (V39.4) ----------
+ * Enzo, 23-12-2026: «necesito enviar un correo a cada cliente nuevo, hasta los pendientes de enviar
+ * presupuesto; a los que se les envió y lo que sea les mandaremos otro de saludo. Creamos primero el
+ * de los nuevos; los que no tengan email en su ficha quedan excluidos».
+ * Se eligen las fases del tablero, se repasa la lista y el texto, y se envía: un correo por cliente,
+ * con su nombre, desde el buzón de contacto (función correo-clientes, sql/etapa157). Quien no tiene
+ * email o pidió no recibir correos queda fuera; a nadie le llega dos veces el mismo asunto. */
+const puedeEscribirClientes = () => esAdmin() || rol() === 'presupuestos';
+const CORREO_CLI_TANDA = 10;   // clientes por llamada a la función
+// Las fases de «cliente nuevo»: desde que entra hasta que tiene el presupuesto por enviar.
+const CORREO_CLI_NUEVOS = ['sin_cita', 'no_responde', 'citado', 'visitado', 'presupuestado'];
+// El texto que se propone para los nuevos (Enzo, 23-12-2026: «un saludo por Navidad y Año Nuevo»).
+// Es un punto de partida: se cambia en la pantalla antes de enviar.
+const CORREO_CLI_PROPUESTO = {
+  asunto: 'Feliz Navidad y próspero Año Nuevo · Sysefen',
+  mensaje: 'Desde Sysefen queremos desearle una feliz Navidad y un próspero Año Nuevo.\n\n'
+    + 'Gracias por haber contado con nosotros para su proyecto. Seguimos trabajando en su solicitud y nos pondremos en contacto con usted para dar el siguiente paso.\n\n'
+    + 'Que pase unas muy felices fiestas.',
+};
+const correoCliAsunto = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const correoCliMensaje = (s) => String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+/** Qué le falta al correo para poder salir (lo mismo que mira la función). '' si está bien. */
+function correoCliFalta(s) {
+  const a = correoCliAsunto(s && s.asunto), m = correoCliMensaje(s && s.mensaje);
+  if (a.length < 4) return 'Falta el asunto.';
+  if (a.length > 150) return 'El asunto es demasiado largo (máximo 150 letras).';
+  if (m.length < 20) return 'Falta el mensaje.';
+  if (m.length > 4000) return 'El mensaje es demasiado largo (máximo 4000 letras).';
+  return '';
+}
+/**
+ * A quién le toca, con las fases elegidas: `van` (tienen email y nadie los ha quitado), `sinEmail`,
+ * `baja` (pidieron no recibir correos) y `quitados` (apartados a mano de este envío). Dos fichas con
+ * la misma dirección cuentan una vez: la segunda va a `repetidos`.
+ */
+function correoCliDestinos(s, clientes) {
+  const cols = (s && s.cols) || [];
+  const r = { van: [], sinEmail: [], baja: [], quitados: [], repetidos: [], porCol: {} };
+  const vistos = {};
+  (clientes || (V.agenda && V.agenda.clientes) || []).forEach((c) => {
+    const e = agEstadoCliente(c);
+    r.porCol[e.k] = (r.porCol[e.k] || 0) + 1;
+    if (!cols.includes(e.k)) return;
+    const x = { c, e };
+    const email = String(c.email || '').trim().toLowerCase();
+    if (!esCorreo(email)) return r.sinEmail.push(x);
+    if (c.sin_correos === true) return r.baja.push(x);
+    if (s.fuera && s.fuera[c.id]) return r.quitados.push(x);
+    if (vistos[email]) return r.repetidos.push(x);
+    vistos[email] = true;
+    r.van.push(x);
+  });
+  const porNombre = (a, b) => String(a.c.nombre || '').localeCompare(String(b.c.nombre || ''), 'es');
+  ['van', 'sinEmail', 'baja', 'quitados', 'repetidos'].forEach((k) => r[k].sort(porNombre));
+  return r;
+}
+function correoCliAbrir() {
+  if (!puedeEscribirClientes()) return;
+  let b = null;
+  try { b = JSON.parse(localStorage.getItem('correo_cli_borrador') || 'null'); } catch (_) { /* sin borrador */ }
+  V.correoCli = {
+    cols: CORREO_CLI_NUEVOS.slice(), fuera: {}, verLista: false, busy: false, probando: false, progreso: null, resultado: null, confirmar: null,
+    asunto: b && typeof b.asunto === 'string' ? b.asunto : CORREO_CLI_PROPUESTO.asunto,
+    mensaje: b && typeof b.mensaje === 'string' ? b.mensaje : CORREO_CLI_PROPUESTO.mensaje,
+  };
+  V.view = 'correoClientes'; scrollMemo.correoClientes = 0; render();
+}
+function correoCliGuardarBorrador() {
+  const s = V.correoCli; if (!s) return;
+  try { localStorage.setItem('correo_cli_borrador', JSON.stringify({ asunto: s.asunto, mensaje: s.mensaje })); } catch (_) { /* da igual */ }
+}
+/** Cómo queda el correo, con el nombre del primero de la lista. */
+function correoCliVistaHTML(s, nombre) {
+  const parrafos = correoCliMensaje(s.mensaje).split(/\n\n+/).filter(Boolean).map((p) => `<p style="margin:0 0 10px">${p.split('\n').map(esc).join('<br>')}</p>`).join('');
+  return `<div class="tiny" style="margin-bottom:8px">Asunto: <b style="color:var(--tinta)">${esc(correoCliAsunto(s.asunto) || '—')}</b></div>
+    <div style="font:600 17px var(--sans);margin-bottom:10px">Hola, ${esc(nombre || 'nombre del cliente')}</div>
+    <div style="font:400 14px/1.5 var(--sans)">${parrafos || '<p class="tiny" style="margin:0 0 10px">Sin mensaje todavía.</p>'}
+      <p style="margin:0 0 10px">Un saludo,<br><b>El equipo de Sysefen</b></p></div>
+    <div class="tiny">Debajo van el teléfono y la línea para dejar de recibir correos.</div>`;
+}
+async function correoCliPrueba() {
+  const s = V.correoCli; if (!s || s.busy || s.probando) return;
+  const falta = correoCliFalta(s); if (falta) { avisar(falta); return; }
+  if (!navigator.onLine) { avisar('Sin conexión: la prueba no ha salido.'); return; }
+  const d = correoCliDestinos(s);
+  s.probando = true; render();
+  try {
+    const r = await visitasDB.correoClientes({ asunto: s.asunto, mensaje: s.mensaje, prueba: true, nombre_prueba: d.van.length ? d.van[0].c.nombre : '' });
+    toast('Prueba enviada a ' + ((r && r.para) || 'tu correo') + '.');
+  } catch (e) { avisar('La prueba no ha salido: ' + agErrorTxt(e)); }
+  s.probando = false; render();
+}
+async function correoCliEnviar() {
+  const s = V.correoCli; if (!s || s.busy) return;
+  const falta = correoCliFalta(s); if (falta) { avisar(falta); return; }
+  const d = correoCliDestinos(s);
+  const ids = d.van.map((x) => x.c.id);
+  if (!ids.length) { avisar('No hay ningún cliente con email en las fases elegidas.'); return; }
+  if (!navigator.onLine) { avisar('Sin conexión: no se ha enviado nada.'); return; }
+  // Dos toques: el segundo, con el mismo número de clientes a la vista.
+  if (s.confirmar !== ids.length) { s.confirmar = ids.length; render(); return; }
+  const nombres = {}; d.van.forEach((x) => { nombres[x.c.id] = x.c.nombre || 'Cliente'; });
+  s.confirmar = null; s.busy = true; s.resultado = null; s.progreso = { hechos: 0, total: ids.length }; render();
+  const res = { total: ids.length, enviados: 0, ya: 0, fuera: [], errores: [], avisos: [], corte: '' };
+  try {
+    for (let i = 0; i < ids.length; i += CORREO_CLI_TANDA) {
+      const r = (await visitasDB.correoClientes({ cliente_ids: ids.slice(i, i + CORREO_CLI_TANDA), asunto: s.asunto, mensaje: s.mensaje })) || {};
+      res.enviados += (r.enviados || []).length;
+      (r.fuera || []).forEach((f) => { if (f.motivo === 'ya_enviado') res.ya++; else res.fuera.push((nombres[f.id] || 'Cliente') + ': ' + (f.texto || f.motivo)); });
+      (r.errores || []).forEach((f) => res.errores.push((nombres[f.id] || 'Cliente') + ': ' + f.error));
+      (r.avisos || []).forEach((t) => res.avisos.push(t));
+      s.progreso.hechos = Math.min(ids.length, i + CORREO_CLI_TANDA);
+      if (V.view === 'correoClientes') render();
+    }
+  } catch (e) { res.corte = agErrorTxt(e); }
+  s.busy = false; s.progreso = null; s.resultado = res;
+  V.bitacora = {};   // cada correo queda apuntado en la bitácora del cliente: que se vuelva a leer
+  if (V.view === 'correoClientes') render();
+  if (res.corte || res.errores.length) avisar(res.corte ? 'El envío se ha cortado: ' + res.corte + '. Vuelve a pulsar Enviar: solo saldrán los que falten.' : res.errores.length + ' correos no han salido. Mira el detalle.');
+  else toast(res.enviados === 1 ? 'Correo enviado a 1 cliente.' : 'Correo enviado a ' + res.enviados + ' clientes.');
+}
+function vCorreoClientes() {
+  const s = V.correoCli;
+  if (!s) { V.view = 'clientes'; return vClientes(); }
+  const d = correoCliDestinos(s);
+  const n = d.van.length;
+  const falta = correoCliFalta(s);
+  const fuera = [[d.sinEmail, 'sin email en su ficha'], [d.baja, 'pidieron no recibir correos'], [d.repetidos, 'con la misma dirección que otro de la lista'], [d.quitados, 'quitados a mano']]
+    .filter(([l]) => l.length);
+  const filaCli = (x, quitado) => `<div data-a="ag_ccQuitar" data-id="${x.c.id}" style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--l1);cursor:pointer">
+      <span style="flex:1;min-width:0;font:400 14px var(--sans);color:var(--tinta);${quitado ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(x.c.nombre || 'Cliente')}<br><span class="tiny">${esc(x.e.txt || '')}</span></span>
+      <span class="tiny" style="flex:none;color:${quitado ? 'var(--verde)' : 'var(--rojo)'}">${quitado ? 'Volver a poner' : 'Quitar'}</span></div>`;
+  const r = s.resultado;
+  const lista = (t, items, color) => (items.length ? `<div class="tiny" style="margin-top:8px;color:${color}">${esc(t)}</div>${items.slice(0, 30).map((x) => `<div class="tiny">· ${esc(x)}</div>`).join('')}${items.length > 30 ? `<div class="tiny">… y ${items.length - 30} más.</div>` : ''}` : '');
+  return `<div class="hdr-dark">
+    <div class="volver" data-a="ag_volver" data-v="clientes">‹ Clientes</div>
+    <div style="font:600 27px/1.1 var(--cond)">Correo a clientes</div>
+    <div class="sub" style="color:rgba(255,255,255,.5);margin-top:6px">El mismo correo, con el nombre de cada uno, a las fases que elijas.</div>
+  </div>
+  <div class="scroll pad sin-marca" style="padding-bottom:30px">
+    <div class="campo" style="margin-top:0"><div class="lbl">A quién · fases del tablero</div>
+      <div class="wrap">${TABLERO_COLS.map(([k, titulo]) => `<span class="chip ${s.cols.includes(k) ? 'sel' : ''}" data-a="ag_ccCol" data-k="${k}" style="cursor:pointer">${esc(titulo)}${d.porCol[k] ? ' · ' + d.porCol[k] : ''}</span>`).join('')}</div>
+      <div class="wrap" style="margin-top:8px"><span class="pill" data-a="ag_ccNuevos" style="cursor:pointer;padding:8px 12px">Nuevos, hasta presupuesto por enviar</span><span class="pill" data-a="ag_ccNinguna" style="cursor:pointer;padding:8px 12px">Ninguna</span></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div style="font:600 17px var(--sans)">${n === 1 ? '1 cliente lo recibirá' : n + ' clientes lo recibirán'}</div>
+      ${fuera.length ? `<div class="sub" style="font-size:13px;margin-top:6px">Quedan fuera: ${fuera.map(([l, t]) => l.length + ' ' + t).join(' · ')}.</div>` : ''}
+      <div class="tiny" style="margin-top:6px">A quien ya haya recibido un correo con este mismo asunto no se le repite.</div>
+      ${n || fuera.length ? `<div class="tiny" data-a="ag_ccLista" style="margin-top:10px;cursor:pointer;text-decoration:underline">${s.verLista ? 'Ocultar la lista' : 'Ver la lista y quitar a alguno'}</div>` : ''}
+      ${s.verLista ? `<div style="margin-top:8px">${d.van.map((x) => filaCli(x, false)).join('')}${d.quitados.map((x) => filaCli(x, true)).join('')}
+        ${d.sinEmail.length ? `<div class="tiny" style="margin-top:10px">Sin email: ${d.sinEmail.map((x) => esc(x.c.nombre || 'Cliente')).join(', ')}.</div>` : ''}
+        ${d.baja.length ? `<div class="tiny" style="margin-top:6px">Pidieron no recibir correos: ${d.baja.map((x) => esc(x.c.nombre || 'Cliente')).join(', ')}.</div>` : ''}
+        ${d.repetidos.length ? `<div class="tiny" style="margin-top:6px">Misma dirección que otro: ${d.repetidos.map((x) => esc(x.c.nombre || 'Cliente')).join(', ')}.</div>` : ''}</div>` : ''}
+    </div>
+    <div class="campo"><div class="lbl">Asunto</div>
+      <input class="inp" id="ag-cc-asunto" data-f="ag_cc" data-k="asunto" value="${esc(s.asunto)}" maxlength="150" ${s.busy ? 'disabled' : ''}></div>
+    <div class="campo"><div class="lbl">Mensaje</div>
+      <textarea class="inp" id="ag-cc-mensaje" data-f="ag_cc" data-k="mensaje" rows="11" maxlength="4000" ${s.busy ? 'disabled' : ''}>${esc(s.mensaje)}</textarea>
+      <div class="tiny">El saludo con el nombre y la despedida los pone la app. Sale del buzón de contacto y las respuestas llegan a él.
+        <span data-a="ag_ccPropuesto" style="cursor:pointer;text-decoration:underline">Volver al texto propuesto</span></div></div>
+    <div class="campo"><div class="lbl">Así lo verá</div>
+      <div class="card" id="ag-cc-vista">${correoCliVistaHTML(s, n ? d.van[0].c.nombre : '')}</div></div>
+    <button class="pill" data-a="ag_ccPrueba" style="margin-top:12px;padding:12px;width:100%;text-align:center" ${s.probando || s.busy ? 'disabled' : ''}>${s.probando ? 'Enviando la prueba…' : 'Enviarme una prueba a mi correo'}</button>
+    ${r ? `<div class="card" style="margin-top:14px">
+      <div style="font:600 16px var(--sans)">${r.enviados === 1 ? 'Enviado a 1 cliente' : 'Enviado a ' + r.enviados + ' clientes'}${r.total !== r.enviados ? ' de ' + r.total : ''}</div>
+      ${r.ya ? `<div class="tiny" style="margin-top:6px">${r.ya === 1 ? '1 ya lo había recibido' : r.ya + ' ya lo habían recibido'}: no se les ha repetido.</div>` : ''}
+      ${r.corte ? `<div class="tiny" style="margin-top:6px;color:var(--rojo)">Se cortó a medias: ${esc(r.corte)}. Vuelve a pulsar Enviar: solo saldrán los que falten.</div>` : ''}
+      ${lista('No han salido:', r.errores, 'var(--rojo)')}${lista('Quedaron fuera:', r.fuera, 'var(--t3)')}${lista('Avisos:', r.avisos, 'var(--ambar-o)')}
+      <div class="tiny" style="margin-top:8px">Cada correo queda apuntado en la bitácora de su cliente.</div></div>` : ''}
+  </div>
+  <div class="pie"><button class="btn ${s.confirmar === n && n ? 'btn-rojo' : 'btn-verde'}" data-a="ag_ccEnviar" ${s.busy || !n || falta ? 'disabled' : ''} ${s.confirmar === n && n ? 'style="color:#fff"' : ''}>${
+    s.busy ? 'Enviando… ' + (s.progreso ? s.progreso.hechos + ' de ' + s.progreso.total : '')
+      : !n ? 'Nadie a quien escribir' : falta ? esc(falta)
+        : s.confirmar === n ? '¿Seguro? Toca otra vez: sale a ' + n + (n === 1 ? ' cliente' : ' clientes')
+          : 'Enviar a ' + n + (n === 1 ? ' cliente' : ' clientes')}</button></div>`;
+}
+
 function vClienteNuevo() {
   const d = V.clienteDraft;
   if (!d) { V.view = 'clientes'; return vClientes(); }
@@ -17209,6 +17399,9 @@ function vClienteNuevo() {
       <div class="wrap">${AG_ORIGENES.map(([k, l]) => `<span class="chip ${d.origen === k ? 'sel' : ''}" data-a="ag_cliOrigen" data-o="${k}" style="cursor:pointer">${l}</span>`).join('')}</div></div>
     <div class="campo"><div class="lbl">Nota</div>
       <textarea class="inp" id="ag-cli-nota" data-f="ag_cli" data-k="nota" rows="3" placeholder="Lo que contó al llamar, cómo llegar…">${esc(d.nota)}</textarea></div>
+    ${d.id ? `<div class="campo"><div class="lbl">Correos de saludo</div>
+      <div class="wrap"><span class="chip ${d.sin_correos ? 'sel' : ''}" data-a="ag_cliSinCorreos" style="cursor:pointer">${d.sin_correos ? '✓ ' : ''}No enviarle correos de saludo</span></div>
+      <div class="tiny">Márcalo si pide que no le escribamos. Los de su cita y su presupuesto le siguen llegando.</div></div>` : ''}
     <div class="tiny" style="margin-top:12px">Solo el nombre es obligatorio. El resto se puede completar después.</div>
     ${nuevo ? '<div class="tiny" style="margin-top:6px"><b>Guardar cliente</b> lo deja en «Nuevos · sin cita» para llamarle; la cita se le da después desde su ficha, si hace falta.</div>' : ''}
   </div>
@@ -20658,6 +20851,17 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (f === 'ag_cli') { if (V.clienteDraft) V.clienteDraft[t.dataset.k] = t.value; return; }
+  if (f === 'ag_cc') {
+    const s = V.correoCli;
+    if (s && !s.busy && (t.dataset.k === 'asunto' || t.dataset.k === 'mensaje')) {
+      s[t.dataset.k] = t.value; correoCliGuardarBorrador();
+      const antes = s.confirmar; s.confirmar = null;
+      const el = document.getElementById('ag-cc-vista');
+      if (antes != null) render();   // el botón estaba en «¿Seguro?»: vuelve a su sitio
+      else if (el) { const d = correoCliDestinos(s); el.innerHTML = correoCliVistaHTML(s, d.van.length ? d.van[0].c.nombre : ''); }
+    }
+    return;
+  }
   if (f === 'ag_cita') { if (V.citaDraft) V.citaDraft[t.dataset.k] = t.value; return; }
   if (f === 'ag_citaFecha') { if (V.citaDraft) { sincronizarRuedas(); V.citaDraft.dia = t.value || null; render(); } return; }
   if (f === 'loginNombre') { V.loginNombre = t.value; return; }

@@ -1067,6 +1067,10 @@ export async function teamleaderDesconectar() {
 export async function avisarVencimientoPresupuesto(id) {
   return invocar('recordatorio-citas', { vencimiento_presupuesto_id: id });
 }
+/** Un mismo correo a una lista de clientes, o una prueba a quien lo pide (función correo-clientes, sql/etapa157). */
+export async function correoClientes(cuerpo) {
+  return invocar('correo-clientes', cuerpo);
+}
 export async function avisarCita(citaId, otraVez) {
   return invocar('recordatorio-citas', { cita_id: citaId, otra_vez: otraVez === true ? true : undefined });
 }
