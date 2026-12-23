@@ -72,7 +72,8 @@ if ruta.exists():
     (FUERA / 'estudio-servidor.js').write_text('var ESTUDIO = (function () {\n' + (m.group(1) if m else '')
         + '\nreturn { TEMPERATURAS: ES_TEMPERATURAS, PERDIDAS: ES_PERDIDAS_PCT, PANELES: PANELES_ESTUDIO, PANEL_DEFECTO: PANEL_ESTUDIO_DEFECTO,'
         + ' INVERSORES: INVERSORES_ESTUDIO, extremos: esPanelExtremos, limites: esLimites, mejorGrupo: esMejorGrupo, reparto: esReparto, repartoMicro: esRepartoMicro, entradaEco: esEntradaEco, verano: esVerano, horaOficial: esHoraOficial, produccionHoraria: esProduccionHoraria, consumoHorario: esConsumoHorario, balance: esBalance, ahorro: esAhorro, MES_DE_HORA: ES_MES_DE_HORA, BAT_RENDIMIENTO: ES_BAT_RENDIMIENTO, ANIOS_AHORRO: ES_ANIOS_AHORRO,'
-        + ' candidatos: esCandidatos, entrada: esEntrada, pvgisClave: esPvgisClave, pvgisUrl: esPvgisUrl, pvgisLeer: esPvgisLeer, produccion: esProduccion };\n})();\n')
+        + ' candidatos: esCandidatos, entrada: esEntrada, pvgisClave: esPvgisClave, pvgisUrl: esPvgisUrl, pvgisLeer: esPvgisLeer, produccion: esProduccion,'
+        + ' solKm: esSolKm, solCercano: esSolCercano, solInterpolar: esSolInterpolar, solPerdidas: esSolPerdidas, solPosicion: esSolPosicion, solHorario: esSolHorario, SOL_KM_MAX: ES_SOL_KM_MAX, precioRef: esPrecioRef };\n})();\n')
     (FUERA / 'estudio-servidor.ts').write_text(ruta.read_text())
 
 # El asistente de la oficina (función asistente): su lógica es JavaScript llano entre dos marcas.
@@ -154,6 +155,8 @@ for origen, destino in (('firmar.html', 'firmar.html'), ('sitio-firma/index.html
                         # Correo a clientes por fases (23-12-2026).
                         ('supabase/functions/correo-clientes/index.ts', 'correo-clientes.ts'),
                         ('sql/etapa157_correo_a_clientes.sql', 'etapa157.sql'),
+                        # La tabla de sol del estudio solar (23-12-2026).
+                        ('sql/etapa158_tabla_de_sol.sql', 'etapa158.sql'),
                         # De quién salen los correos al cliente (18-12-2026).
                         ('supabase/functions/teamleader-factura/index.ts', 'teamleader-factura.ts'),
                         ('supabase/functions/correo-visita/index.ts', 'correo-visita.ts'),

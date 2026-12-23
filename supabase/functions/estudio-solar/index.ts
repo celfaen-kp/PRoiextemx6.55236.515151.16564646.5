@@ -436,7 +436,7 @@ function esPvgisLeer(j) {
 }
 /** Suma la producción de los faldones a partir de lo que rinde 1 kWp en cada uno. */
 function esProduccion(faldones, panel, rendimientos) {
-  let kwh = 0, falta = false;
+  let kwh = 0, falta = false, deTabla = false, km = 0;
   const mensual = new Array(12).fill(0);
   let conMeses = true;
   const lista = faldones.map((f) => {
@@ -444,11 +444,112 @@ function esProduccion(faldones, panel, rendimientos) {
     if (!r) { if (f.n) falta = true; return { id: f.id, nombre: f.nombre, n: f.n, kwp: esR(kwp, 2), azimut: f.azimut, inclinacion: f.inclinacion, kwh_kwp: null, kwh: null }; }
     kwh += kwp * r.kwh_kwp;
     if (r.mensual) r.mensual.forEach((m, i) => { mensual[i] += kwp * m; }); else if (f.n) conMeses = false;
+    if (r.origen === 'tabla' && f.n) { deTabla = true; if (r.km != null) km = Math.max(km, esN(r.km)); }
     return { id: f.id, nombre: f.nombre, n: f.n, kwp: esR(kwp, 2), azimut: f.azimut, inclinacion: f.inclinacion, kwh_kwp: r.kwh_kwp, kwh: Math.round(kwp * r.kwh_kwp) };
   });
   const kwpTotal = faldones.reduce((s, f) => s + f.n * panel.wp / 1000, 0);
   return { faldones: lista, kwp: esR(kwpTotal, 2), kwh: falta ? null : Math.round(kwh), kwh_kwp: falta || !kwpTotal ? null : Math.round(kwh / kwpTotal),
-    mensual: falta || !conMeses ? null : mensual.map((m) => Math.round(m)), completa: !falta };
+    mensual: falta || !conMeses ? null : mensual.map((m) => Math.round(m)), completa: !falta,
+    // «tabla»: PVGIS no contestaba y algún faldón sale de la tabla de sol guardada (a `tabla_km` del tejado).
+    origen: deTabla ? 'tabla' : 'pvgis', tabla_km: deTabla ? esR(km, 0) : null };
+}
+
+/* ---------------------------------------------------------------------------
+ * La tabla de sol (Enzo, 23-12-2026: «empieza por la tabla de sol»)
+ *
+ * PVGIS es un servicio de fuera y a veces no contesta (el 23-12-2026 estuvo
+ * caído): sin él, el estudio se quedaba sin producción, sin ahorro y sin
+ * gráficos. La tabla `sol_tabla` (sql/etapa158) guarda, para una rejilla de
+ * puntos de Baleares, lo que PVGIS da en cada uno:
+ *   · `planos`: los kWh por kWp de cada mes para una rejilla de inclinaciones y
+ *     orientaciones (PVcalc, la media de muchos años). Entre dos planos de la
+ *     rejilla se interpola.
+ *   · `directa` y `difusa`: la radiación sobre el suelo, hora a hora, de un año
+ *     real (seriescalc con sus componentes). Con ellas y la posición del sol se
+ *     saca la FORMA del año para cualquier plano; los kWh de cada mes siguen
+ *     saliendo de `planos` (esProduccionHoraria lleva cada mes a su total).
+ * Solo se usa si PVGIS no contesta y la caché no lo tiene. La respuesta dice de
+ * dónde ha salido (`produccion.origen`), para que la app lo enseñe.
+ * SUPUESTOS: vale el punto más cercano (hasta ES_SOL_KM_MAX km), sin mezclar
+ * con los de al lado; difusa repartida por igual en todo el cielo; el suelo
+ * devuelve el ES_SOL_ALBEDO de lo que le llega.
+ * ------------------------------------------------------------------------- */
+const ES_SOL_KM_MAX = 30;
+const ES_SOL_ALBEDO = 0.2;
+/** Kilómetros entre dos puntos cercanos (a esta escala basta la cuenta plana). */
+const esSolKm = (lat1, lng1, lat2, lng2) => { const k = Math.PI / 180, x = (lng2 - lng1) * k * Math.cos((lat1 + lat2) / 2 * k), y = (lat2 - lat1) * k; return 6371 * Math.sqrt(x * x + y * y); };
+/** El punto de la tabla más cercano al tejado, o null si el más cercano queda a más de `kmMax`. */
+function esSolCercano(puntos, lat, lng, kmMax) {
+  let mejor = null;
+  (Array.isArray(puntos) ? puntos : []).forEach((p) => {
+    const la = Number(p && p.lat), lo = Number(p && p.lng);
+    if (!isFinite(la) || !isFinite(lo)) return;
+    const km = esSolKm(lat, lng, la, lo);
+    if (!mejor || km < mejor.km) mejor = { punto: String(p.punto), lat: la, lng: lo, km };
+  });
+  return mejor && mejor.km <= (kmMax == null ? ES_SOL_KM_MAX : kmMax) ? Object.assign(mejor, { km: esR(mejor.km, 1) }) : null;
+}
+/**
+ * Lo que rinde 1 kWp en un plano cualquiera, interpolando entre los cuatro planos de la rejilla que lo rodean.
+ * `planos` = { inc: [0, 10, …], az: [-180, -150, …], mes: { '30_-30': [doce meses], '0_0': […] } }.
+ * En horizontal la orientación no cuenta: vale '0_0'. Fuera de la rejilla de inclinaciones se usa su extremo.
+ */
+function esSolInterpolar(planos, inc, az) {
+  const orden = (l) => (Array.isArray(l) ? l.map(Number).filter((v) => isFinite(v)).sort((a, b) => a - b) : []);
+  const I = orden(planos && planos.inc), A = orden(planos && planos.az), M = (planos && planos.mes) || {};
+  if (!I.length || !A.length) return null;
+  const leer = (i, a) => { const v = M[i + '_' + a] || (i === 0 ? M['0_0'] : null); return Array.isArray(v) && v.length === 12 ? v : null; };
+  const x = Math.min(Math.max(esN(inc), I[0]), I[I.length - 1]);
+  let i1 = I.length - 1; while (i1 > 0 && I[i1] > x) i1--;
+  const i2 = I[i1] < x ? Math.min(I.length - 1, i1 + 1) : i1, ti = i2 === i1 ? 0 : (x - I[i1]) / (I[i2] - I[i1]);
+  const z = (((esN(az) - A[0]) % 360) + 360) % 360 + A[0];           // el azimut, dentro de la vuelta que empieza en A[0]
+  let a1 = A.length - 1; while (a1 > 0 && A[a1] > z) a1--;
+  const a2 = (a1 + 1) % A.length, ancho = a2 === 0 ? A[0] + 360 - A[a1] : A[a2] - A[a1], ta = ancho > 0 ? (z - A[a1]) / ancho : 0;
+  const q = [leer(I[i1], A[a1]), leer(I[i1], A[a2]), leer(I[i2], A[a1]), leer(I[i2], A[a2])];
+  if (q.some((v) => !v)) return null;
+  const mensual = q[0].map((_, m) => esR((esN(q[0][m]) * (1 - ta) + esN(q[1][m]) * ta) * (1 - ti) + (esN(q[2][m]) * (1 - ta) + esN(q[3][m]) * ta) * ti, 1));
+  const anual = mensual.reduce((s, v) => s + v, 0);
+  return anual > 0 ? { kwh_kwp: esR(anual, 1), mensual } : null;
+}
+/** La tabla está hecha con unas pérdidas; el estudio puede usar otras. En PVGIS las pérdidas del sistema son un factor. */
+function esSolPerdidas(r, deTabla, deEstudio) {
+  const k = (1 - esN(deEstudio) / 100) / (1 - esN(deTabla) / 100);
+  if (!r || !(k > 0) || !isFinite(k)) return null;
+  const mensual = r.mensual.map((m) => esR(esN(m) * k, 1));
+  return { kwh_kwp: esR(mensual.reduce((s, v) => s + v, 0), 1), mensual };
+}
+/**
+ * Dónde está el sol: `horas` UTC desde el 1 de enero a las 0:00. Devuelve el seno de la altura (negativo de noche),
+ * la altura y el azimut en radianes, este último como el de los paneles: 0 al sur, positivo hacia el oeste.
+ * Fórmulas de la NOAA (ecuación del tiempo y declinación por serie de Fourier): de sobra para repartir un año en horas.
+ */
+function esSolPosicion(lat, lng, horas) {
+  const rad = Math.PI / 180, g = 2 * Math.PI / 365 * (horas / 24 - 0.5);
+  const eot = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const minutos = (((horas % 24) + 24) % 24) * 60 + eot + 4 * lng, ha = (minutos / 4 - 180) * rad, la = lat * rad;
+  const sen = Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha);
+  return { sen, elev: Math.asin(Math.max(-1, Math.min(1, sen))), azim: Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(dec) * Math.cos(la)) };
+}
+/**
+ * La radiación sobre un plano inclinado, hora a hora (8760 horas UTC), a partir de la directa y la difusa sobre el suelo.
+ * Solo da la FORMA del año: los kWh de cada mes los pone la tabla de planos. null si las series no están enteras.
+ */
+function esSolHorario(directa, difusa, lat, lng, inc, az, minuto) {
+  if (!Array.isArray(directa) || !Array.isArray(difusa) || directa.length !== 8760 || difusa.length !== 8760) return null;
+  const rad = Math.PI / 180, ci = Math.cos(esN(inc) * rad), si = Math.sin(esN(inc) * rad), azp = esN(az) * rad, out = new Array(8760);
+  for (let k = 0; k < 8760; k++) {
+    const bh = Math.max(0, esN(directa[k])), dh = Math.max(0, esN(difusa[k]));
+    if (!(bh + dh > 0)) { out[k] = 0; continue; }
+    let haz = 0;
+    if (bh > 0) {
+      const s = esSolPosicion(lat, lng, k + esN(minuto) / 60);
+      // Con el sol rozando el horizonte la cuenta se dispara: por debajo de 5° de altura se toma 5°.
+      if (s.sen > 0.02) haz = bh * Math.max(0, s.sen * ci + Math.cos(s.elev) * si * Math.cos(s.azim - azp)) / Math.max(s.sen, 0.087);
+    }
+    out[k] = Math.round(haz + dh * (1 + ci) / 2 + (bh + dh) * ES_SOL_ALBEDO * (1 - ci) / 2);
+  }
+  return out;
 }
 /* ---------------------------------------------------------------------------
  * Consumo, autoconsumo, ahorro y amortización (Enzo, 9-12-2026)
@@ -564,9 +665,21 @@ function esTir(neto, flujos) {
   for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (van(m) > 0) lo = m; else hi = m; }
   return esR((lo + hi) / 2 * 100, 1);
 }
-/** Los euros: ahorro del primer año, lo que queda de factura de energía y en cuántos años se paga la instalación. null sin precio del kWh. */
-function esAhorro(balance, e) {
-  const precio = esN(e && e.precio), pexc = e && e.excedentes === 'sin' ? 0 : esN(e && e.precio_exc);
+/**
+ * El precio del kWh del presupuestador (modelo de fotovoltaica, `parametros.precio_kwh`). En el modelo va como
+ * { valor, ud, origen }; hasta el 23-12-2026 se leía como un número suelto y nunca llegaba a la app. 0 si no hay.
+ */
+function esPrecioRef(parametros) {
+  const x = parametros ? parametros.precio_kwh : null, v = Number(x && typeof x === 'object' ? x.valor : x);
+  return isFinite(v) && v > 0 && v <= 5 ? v : 0;
+}
+/**
+ * Los euros: ahorro del primer año, lo que queda de factura de energía y en cuántos años se paga la instalación.
+ * Sin precio del kWh escrito se usa `precioRef`, el del presupuestador (Enzo, 23-12-2026: que el ahorro salga siempre),
+ * y la respuesta lo dice en `precio_de`. null si no hay ninguno de los dos.
+ */
+function esAhorro(balance, e, precioRef) {
+  const escrito = esN(e && e.precio), precio = escrito > 0 ? escrito : esN(precioRef), pexc = e && e.excedentes === 'sin' ? 0 : esN(e && e.precio_exc);
   if (!balance || !(precio > 0)) return null;
   const sub = esN(e.subida_pct) / 100, deg = esN(e.degradacion_pct) / 100;
   // Un año con los paneles a `fp` de su producción y la luz a `fl` de su precio de hoy.
@@ -587,7 +700,7 @@ function esAhorro(balance, e) {
     acum += del; flujo.push(esR(acum, 2)); porAnio.push(del);
   }
   return {
-    precio, precio_exc: pexc, excedentes: e.excedentes === 'sin' ? 'sin' : 'compensacion',
+    precio, precio_de: escrito > 0 ? 'factura' : 'presupuestador', precio_exc: pexc, excedentes: e.excedentes === 'sin' ? 'sin' : 'compensacion',
     gasto_antes: esR(a1.antes, 2), gasto_despues: esR(a1.antes - ahorro, 2), ahorro_auto: esR(a1.auto, 2), ahorro_exc: esR(a1.comp, 2), ahorro: esR(ahorro, 2),
     exc_sin_compensar: pexc > 0 ? Math.round(a1.sinComp) : null,
     coste: esR(coste, 2), iva_pct: esN(e.iva_pct), ayudas: esR(esN(e.ayudas), 2), coste_neto: esR(neto, 2),
@@ -619,30 +732,65 @@ async function pedir(url: string, ms: number) {
  * Lo que ya está en la caché no se vuelve a pedir.
  */
 // deno-lint-ignore no-explicit-any
-async function rendimiento(sb: any, lat: number, lng: number, inc: number, az: number, conHoras = false): Promise<{ kwh_kwp: number; mensual: number[] | null; horario: number[] | null } | null> {
+async function rendimiento(sb: any, lat: number, lng: number, inc: number, az: number, conHoras = false, sol: any = null): Promise<{ kwh_kwp: number; mensual: number[] | null; horario: number[] | null; origen: string; km: number | null; horas_de: string | null } | null> {
   const clave = esPvgisClave(lat, lng, inc, az, ES_PERDIDAS_PCT);
+  let origen = 'pvgis', km: number | null = null, horasDe: string | null = null;
   const { data: hay } = await sb.from('pvgis_cache').select(conHoras ? 'kwh_kwp, mensual, horario, horario_anio' : 'kwh_kwp, mensual').eq('clave', clave).maybeSingle();
   // deno-lint-ignore no-explicit-any
   let base: any = hay && Number(hay.kwh_kwp) > 0 ? { kwh_kwp: Number(hay.kwh_kwp), mensual: hay.mensual || null } : null;
   if (!base) {
     base = esPvgisLeer(await pedir(esPvgisUrl(lat, lng, inc, az, ES_PERDIDAS_PCT), 20000));
-    if (!base) return null;
-    await sb.from('pvgis_cache').upsert({ clave, lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)), inclinacion: inc, azimut: az, perdidas_pct: ES_PERDIDAS_PCT, kwh_kwp: base.kwh_kwp, mensual: base.mensual });
+    if (base) await sb.from('pvgis_cache').upsert({ clave, lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)), inclinacion: inc, azimut: az, perdidas_pct: ES_PERDIDAS_PCT, kwh_kwp: base.kwh_kwp, mensual: base.mensual });
+    else {
+      // PVGIS no contesta: la tabla de sol guardada. No se apunta en la caché, para que la próxima vez se vuelva a pedir.
+      const p = sol ? await sol.punto() : null;
+      base = p ? esSolPerdidas(esSolInterpolar(p.planos, inc, az), p.perdidas_pct, ES_PERDIDAS_PCT) : null;
+      if (!base) return null;
+      origen = 'tabla'; km = p.km;
+    }
   }
   let horario: number[] | null = null;
   if (conHoras) {
-    if (hay && Array.isArray(hay.horario) && hay.horario.length === 8760 && Number(hay.horario_anio) === ES_ANIO_METEO) horario = hay.horario;
-    else {
+    if (hay && Array.isArray(hay.horario) && hay.horario.length === 8760 && Number(hay.horario_anio) === ES_ANIO_METEO) { horario = hay.horario; horasDe = 'pvgis'; }
+    else if (origen !== 'tabla') {
       const j = await pedir(esSerieUrl(lat, lng, inc, az, ES_PERDIDAS_PCT, ES_ANIO_METEO), 25000);
       const filas = j && j.outputs && Array.isArray(j.outputs.hourly) ? j.outputs.hourly : [];
       if (filas.length === 8760) {
         // deno-lint-ignore no-explicit-any
         horario = filas.map((x: any) => Math.round(esN(x.P)));
+        horasDe = 'pvgis';
         await sb.from('pvgis_cache').update({ horario, horario_anio: ES_ANIO_METEO }).eq('clave', clave);
       }
     }
+    if (!horario && sol) {
+      // Sin la serie de PVGIS, la forma del año sale de la radiación guardada del punto más cercano.
+      const p = await sol.punto(), h = p ? await sol.horas() : null;
+      horario = h ? esSolHorario(h.directa, h.difusa, p.lat, p.lng, inc, az, h.minuto) : null;
+      if (horario) horasDe = 'tabla';
+    }
   }
-  return { kwh_kwp: base.kwh_kwp, mensual: base.mensual, horario };
+  return { kwh_kwp: base.kwh_kwp, mensual: base.mensual, horario, origen, km, horas_de: horasDe };
+}
+
+/** La tabla de sol del punto más cercano al tejado. Se lee como mucho una vez por petición, y solo si hace falta. */
+// deno-lint-ignore no-explicit-any
+function tablaSol(sb: any, lat: number, lng: number) {
+  // deno-lint-ignore no-explicit-any
+  let elPunto: Promise<any> | null = null, lasHoras: Promise<any> | null = null;
+  const punto = () => elPunto || (elPunto = (async () => {
+    const { data: puntos } = await sb.from('sol_tabla').select('punto, lat, lng');
+    const c = esSolCercano(puntos || [], lat, lng, ES_SOL_KM_MAX);
+    if (!c) return null;
+    const { data: fila } = await sb.from('sol_tabla').select('punto, lat, lng, perdidas_pct, planos, fuente, cargado_at').eq('punto', c.punto).maybeSingle();
+    return fila && fila.planos ? { ...fila, km: c.km } : null;
+  })().catch(() => null));
+  const horas = () => lasHoras || (lasHoras = (async () => {
+    const p = await punto();
+    if (!p) return null;
+    const { data } = await sb.from('sol_tabla').select('anio, minuto, directa, difusa').eq('punto', p.punto).maybeSingle();
+    return data && Number(data.anio) === ES_ANIO_METEO && Array.isArray(data.directa) ? data : null;
+  })().catch(() => null));
+  return { punto, horas };
 }
 
 /** Lo que la app necesita para la parte de consumo y ahorro: los perfiles que hay y el precio del kWh con que dimensiona el presupuestador. */
@@ -652,8 +800,7 @@ async function datosEconomia(sb: any) {
     sb.from('perfiles_consumo').select('clave, nombre, anio').order('clave'),
     sb.from('motor_modelos').select('datos').eq('categoria', 'solar').is('vigente_hasta', null).order('version', { ascending: false }).limit(1),
   ]);
-  const p = modelo && modelo[0] && modelo[0].datos && modelo[0].datos.parametros;
-  const precio = p ? Number(p.precio_kwh) : 0;
+  const precio = esPrecioRef(modelo && modelo[0] && modelo[0].datos && modelo[0].datos.parametros);
   return { perfiles: perfiles || [], precio_kwh_motor: precio > 0 ? precio : null, anio_meteo: ES_ANIO_METEO, bateria_rendimiento: ES_BAT_RENDIMIENTO, anios: ES_ANIOS_AHORRO };
 }
 
@@ -694,9 +841,12 @@ async function atender(req: Request): Promise<Response> {
   // deno-lint-ignore no-explicit-any
   const rend: Record<string, any> = {};
   // deno-lint-ignore no-explicit-any
-  await Promise.all(e.faldones.filter((f: any) => f.n > 0).map(async (f: any) => { rend[f.id] = await rendimiento(sb, e.lat, e.lng, f.inclinacion, f.azimut, !!e.eco); }));
+  const sol = tablaSol(sb, e.lat, e.lng);
+  // deno-lint-ignore no-explicit-any
+  await Promise.all(e.faldones.filter((f: any) => f.n > 0).map(async (f: any) => { rend[f.id] = await rendimiento(sb, e.lat, e.lng, f.inclinacion, f.azimut, !!e.eco, sol); }));
   const produccion = esProduccion(e.faldones, panel, rend);
-  if (!produccion.completa) avisos.push('PVGIS no ha contestado para algún faldón: la producción está incompleta. Vuelve a calcular en un momento.');
+  if (!produccion.completa) avisos.push('PVGIS no ha contestado para algún faldón y la tabla de sol guardada no cubre este punto: la producción está incompleta. Vuelve a calcular en un momento.');
+  else if (produccion.origen === 'tabla') avisos.push('PVGIS no contesta ahora: la producción sale de la tabla de sol guardada (datos de PVGIS del punto más cercano, a ' + String(produccion.tabla_km).replace('.', ',') + ' km). Es una aproximación: vuelve a calcular cuando PVGIS conteste para tener la de este tejado exacto.');
 
   // Consumo y ahorro: solo si la app manda el consumo del cliente.
   // deno-lint-ignore no-explicit-any
@@ -708,11 +858,16 @@ async function atender(req: Request): Promise<Response> {
     if (!cons) avisos.push('No está cargado el perfil de consumo de la tarifa ' + e.eco.perfil + ': no se puede calcular el autoconsumo.');
     else if (!prod) avisos.push('PVGIS no ha dado la producción hora a hora de algún faldón: el autoconsumo y el ahorro se quedan sin calcular. Vuelve a calcular en un momento.');
     else {
+      // deno-lint-ignore no-explicit-any
+      const horasDeTabla = Object.values(rend).some((x: any) => x && x.horas_de === 'tabla');
       balance = Object.assign(esBalance(prod, cons, e.eco.bateria), {
         consumo: Math.round(e.eco.consumo), con_meses: !!e.eco.mensual, perfil: perfil.clave, perfil_nombre: perfil.nombre, perfil_anio: perfil.anio, perfil_fuente: perfil.fuente,
-        anio_meteo: ES_ANIO_METEO, bateria: e.eco.bateria, bateria_rendimiento: ES_BAT_RENDIMIENTO,
+        anio_meteo: ES_ANIO_METEO, bateria: e.eco.bateria, bateria_rendimiento: ES_BAT_RENDIMIENTO, horas_de: horasDeTabla ? 'tabla' : 'pvgis',
       });
-      ahorro = esAhorro(balance, e.eco);
+      // Sin precio del kWh escrito, el del presupuestador: que el ahorro salga siempre (la respuesta dice cuál se ha usado).
+      const precioRef = e.eco.precio > 0 ? 0 : Number((await datosEconomia(sb)).precio_kwh_motor) || 0;
+      ahorro = esAhorro(balance, e.eco, precioRef);
+      if (!ahorro) avisos.push('Falta el precio del kWh: sin él no se puede poner el ahorro en euros.');
     }
   }
 

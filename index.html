@@ -730,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '39.4'; // versión visible de la app (única fuente)
+const APP_VERSION = '39.5'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -18764,7 +18764,7 @@ function esRamalesHTML(r) {
 // La producción por faldón y por meses. En el informe (`enPapel`) los meses van con su cifra, no solo con la barra.
 function esProduccionHTML(r, enPapel) {
   const P = r.produccion || { faldones: [] }, M = 'EFMAMJJASOND';
-  let h = `<div class="lbl" style="margin-top:18px">Producción (PVGIS, pérdidas del ${esCifra(r.perdidas_pct)} %)</div>
+  let h = `<div class="lbl" style="margin-top:18px">Producción (${P.origen === 'tabla' ? 'tabla de sol guardada, datos de PVGIS' : 'PVGIS'}, pérdidas del ${esCifra(r.perdidas_pct)} %)</div>
     <table class="es-tabla"><tr><th>Faldón</th><th>kWp</th><th>kWh/kWp</th><th>kWh al año</th></tr>
     ${P.faldones.map((x) => `<tr><td>${esc(x.nombre)}<br><span class="tiny">${esc(estudio.nombreOrientacion(x.azimut))} · ${esCifra(x.inclinacion)}°</span></td><td>${esCifra(x.kwp, 2)}</td><td>${x.kwh_kwp == null ? '—' : esCifra(x.kwh_kwp)}</td><td>${x.kwh == null ? '—' : esCifra(x.kwh)}</td></tr>`).join('')}
     <tr><td><b>Total</b></td><td><b>${esCifra(P.kwp, 2)}</b></td><td>${P.kwh_kwp == null ? '—' : esCifra(P.kwh_kwp)}</td><td><b>${P.kwh == null ? '—' : esCifra(P.kwh)}</b></td></tr></table>`;
@@ -18796,7 +18796,7 @@ function esEcoHTML() {
     ${meses ? `<div class="tiny" style="margin-top:12px">Consumo de cada mes (kWh)</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">${ES_MESES.map((m, i) => `<label style="font:400 10px var(--sans);color:var(--t2)">${m}<input class="inp" data-f="es:eco_m${i}" value="${esc(String(x.mensual[i] == null ? '' : x.mensual[i]))}" inputmode="decimal" autocomplete="off" style="padding:8px 8px;margin-top:3px"></label>`).join('')}</div>`
       : `<div class="es-campos">${campo('Consumo al año (kWh)', 'consumo', x.consumo)}${ref ? campo('o factura media al mes (€)', 'factura', x.factura) : ''}</div>`}
     <div class="tiny" style="margin-top:8px;line-height:1.5">${c.de === 'meses' ? `${esCifra(c.kwh)} kWh al año. ` : c.de === 'factura' ? `Sin los kWh se estima como el presupuestador: factura × 12 / ${esCifra(c.ref, 2)} € = <b>${esCifra(c.kwh)} kWh al año</b>. Mejor los kWh de la factura. ` : ''}<span data-a="es_ecoMeses" style="text-decoration:underline;cursor:pointer">${meses ? 'Poner solo el total del año' : 'Poner los doce meses'}</span></div>
-    <div class="es-campos">${campo('Precio del kWh (€, con impuestos)', 'precio', x.precio)}${campo('Batería (kWh útiles)', 'bateria', x.bateria, 'sin batería')}</div>
+    <div class="es-campos">${campo('Precio del kWh (€, con impuestos)', 'precio', x.precio, ref > 0 ? esCifra(ref, 2) : '')}${campo('Batería (kWh útiles)', 'bateria', x.bateria, 'sin batería')}</div>
     <div class="row g8" style="margin-top:10px;flex-wrap:wrap">${chip('es_ecoExc', 'x', 'compensacion', x.excedentes !== 'sin', 'Compensa excedentes')}${chip('es_ecoExc', 'x', 'sin', x.excedentes === 'sin', 'Sin excedentes')}</div>
     ${x.excedentes === 'sin' ? '' : `<div class="es-campos" style="grid-template-columns:1fr">${campo('Lo que le pagan el kWh que vierte (€)', 'precio_exc', x.precio_exc)}</div>`}
     <div class="es-campos">${campo('Coste de la instalación (€, sin IVA)', 'coste', x.coste)}${campo('Ayudas o deducciones (€)', 'ayudas', x.ayudas)}</div>
@@ -18805,7 +18805,76 @@ function esEcoHTML() {
     ${E.ecoPresus ? (E.ecoPresus.length ? `<div class="card" style="margin-top:8px;padding:4px 0;max-height:220px;overflow-y:auto">${E.ecoPresus.map((p, i) => `<div data-a="es_ecoPresu" data-id="${esc(p.id)}" style="padding:9px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--l1);' : ''}${x.presu_id === p.id ? 'background:var(--verde-cl2)' : ''}">
         <div class="row g8"><b style="flex:1;min-width:0;font-size:13px">${esc((p.tl_numero ? p.tl_numero + ' · ' : '') + (p.titulo || nombreCat(p.categoria) || 'Presupuesto'))}</b><span class="num" style="flex:none;font-size:13px">${p.total_venta == null ? '—' : eur(p.total_venta)}</span></div>
         <div class="tiny" style="margin-top:3px">${esc(fechaCorta(p.created_at))}${p.respuesta_cliente === 'aceptado' ? ' · aceptado' : ''} · sin IVA</div></div>`).join('')}</div>` : '<div class="tiny" style="margin-top:8px">Este cliente no tiene presupuestos guardados.</div>') : ''}
-    <div class="es-campos">${campo('Subida de la luz al año (%)', 'subida', x.subida, '0')}${campo('Pérdida de los paneles al año (%)', 'degradacion', x.degradacion, '0')}</div>`;
+    <div class="es-campos">${campo('Subida de la luz al año (%)', 'subida', x.subida, '0')}${campo('Pérdida de los paneles al año (%)', 'degradacion', x.degradacion, '0')}</div>
+    ${esEcoFaltas().length ? `<div class="tiny" id="es-eco-faltas" style="margin-top:10px;line-height:1.6;font-family:var(--sans)">${esEcoFaltas().map((f) => '· ' + esc(f)).join('<br>')}</div>` : ''}`;
+}
+/**
+ * Lo que falta por escribir en «Consumo y ahorro» y qué deja de salir por ello (Enzo, 23-12-2026: que el ahorro
+ * salga siempre). Sin precio del kWh no se queda en blanco: el servidor usa el del presupuestador y lo dice.
+ */
+function esEcoFaltas() {
+  const E = esEstado(), x = esEco(), c = esEcoConsumo(), ref = E.cat && E.cat.economia && Number(E.cat.economia.precio_kwh_motor), f = [];
+  if (!x) return f;
+  if (!(c.kwh > 0)) return ['Sin el consumo del cliente no se calcula el autoconsumo ni el ahorro.'];
+  if (!(esDec(x.precio) > 0)) f.push(ref > 0 ? 'Sin precio del kWh se usa el del presupuestador (' + esPrecioKwh(ref) + '/kWh, un supuesto). Mejor el de su factura.' : 'Falta el precio del kWh: sin él no sale el ahorro en euros.');
+  if (x.excedentes !== 'sin' && !(esDec(x.precio_exc) > 0)) f.push('Sin lo que le pagan el kWh que vierte, los excedentes cuentan 0 €.');
+  if (!(esMiles(x.coste) > 0)) f.push('Sin el coste de la instalación no sale en cuántos años se paga ni la rentabilidad.');
+  return f;
+}
+/* --- Los gráficos del estudio (Enzo, 23-12-2026: «la tabla de sol, el ahorro y los gráficos») ---
+ * Tres dibujos con lo que ya devuelve el servidor: el reparto del año, los meses (lo que producen los paneles
+ * contra lo que consume el cliente) y el ahorro acumulado contra lo que cuesta la instalación. SVG y cajas a
+ * mano, sin librerías, con los colores del tema por variable; valen igual en la pantalla y en el informe. */
+const ES_COLOR = { auto: 'var(--verde)', exc: 'var(--ambar)', red: 'var(--t3)', resto: 'var(--l2)' };
+/** Una escala redonda para un eje que llega a `max`: el tope, el paso y las marcas (cuatro o cinco). */
+function esEscala(max) {
+  const m = Math.max(1, Number(max) || 0), bruto = m / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto))), f = bruto / pot;
+  const paso = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pot, tope = Math.ceil(m / paso - 1e-9) * paso, marcas = [];
+  for (let v = 0; v <= tope + paso / 1000; v += paso) marcas.push(Math.round(v * 100) / 100);
+  return { tope, paso, marcas };
+}
+const esLeyenda = (items) => `<div class="row es-leyenda" style="gap:12px;flex-wrap:wrap;margin-top:6px">${items.map(([c, n]) => `<span class="tiny" style="display:inline-flex;align-items:center;gap:5px;font-family:var(--sans)"><i style="width:10px;height:10px;border-radius:2px;background:${c};flex:none"></i>${n}</span>`).join('')}</div>`;
+const esEjeSVG = (e, x0, x1, y) => e.marcas.map((v) => `<line x1="${x0}" x2="${x1}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" style="stroke:var(--l1)"/><text x="${x0 - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" style="fill:var(--t3);font:400 9px var(--sans)">${esCifra(v)}</text>`).join('');
+/** El año de un vistazo: de lo que producen los paneles, cuánto se aprovecha; de lo que consume el cliente, cuánto ponen. */
+function esGrafReparto(B) {
+  const a = B.anual;
+  const barra = (titulo, total, partes) => {
+    const tot = total > 0 ? total : 1, vivas = partes.filter((p) => p[1] / tot >= 0.005);
+    return `<div class="tiny" style="margin-top:12px;font-family:var(--sans)">${titulo}</div>
+      <div class="es-reparto" style="display:flex;gap:2px;height:14px;margin-top:4px;border-radius:4px;overflow:hidden">${vivas.map(([c, v, n]) => `<i title="${n}: ${esCifra(v)} kWh" style="flex:${Math.max(1, Math.round(v))} 0 0;min-width:3px;background:${c}"></i>`).join('')}</div>
+      <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:5px">${vivas.map(([c, v, n]) => `<span class="tiny" style="display:inline-flex;align-items:center;gap:5px;font-family:var(--sans)"><i style="width:10px;height:10px;border-radius:2px;background:${c};flex:none"></i>${n} · <b style="color:var(--tinta)">${esCifra(v / tot * 100)} %</b></span>`).join('')}</div>`;
+  };
+  return barra('De lo que producen los paneles · ' + esCifra(a.prod) + ' kWh', a.prod, [[ES_COLOR.auto, a.auto, 'se aprovecha'], [ES_COLOR.exc, a.exc, 'se vierte'], [ES_COLOR.resto, Math.max(0, a.prod - a.auto - a.exc), 'se pierde en la batería']])
+    + barra('De lo que consume el cliente · ' + esCifra(a.cons) + ' kWh', a.cons, [[ES_COLOR.auto, a.auto, 'sale de los paneles'], [ES_COLOR.red, a.red, 'se compra a la red']]);
+}
+/** Mes a mes: a la izquierda lo que producen los paneles (lo aprovechado y lo vertido); a la derecha lo que consume el cliente (lo de los paneles y lo de la red). */
+function esGrafMeses(B) {
+  const W = 340, x0 = 36, y0 = 8, alto = 126, ancho = W - x0 - 4, paso = ancho / 12, bw = 9, M = 'EFMAMJJASOND';
+  const e = esEscala(Math.max.apply(null, B.mensual.map((m) => Math.max(m.prod, m.cons)))), y = (v) => y0 + alto - v / e.tope * alto;
+  const trozo = (x, de, a, color, txt) => { const h = y(de) - y(a) - (de > 0 ? 1.5 : 0); return h > 0.4 ? `<rect x="${x.toFixed(1)}" y="${y(a).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="1.5" style="fill:${color}"><title>${txt}</title></rect>` : ''; };
+  const barras = B.mensual.map((m, i) => {
+    const x = x0 + i * paso + (paso - 2 * bw - 2) / 2, n = ES_MESES[i];
+    return trozo(x, 0, Math.min(m.auto, m.prod), ES_COLOR.auto, `${n} · se aprovecha: ${esCifra(m.auto)} kWh`) + trozo(x, Math.min(m.auto, m.prod), m.prod, ES_COLOR.exc, `${n} · no se aprovecha al momento: ${esCifra(m.prod - Math.min(m.auto, m.prod))} kWh`)
+      + trozo(x + bw + 2, 0, m.auto, ES_COLOR.auto, `${n} · de los paneles: ${esCifra(m.auto)} kWh`) + trozo(x + bw + 2, m.auto, m.cons, ES_COLOR.red, `${n} · de la red: ${esCifra(m.red)} kWh`)
+      + `<text x="${(x + bw + 1).toFixed(1)}" y="${y0 + alto + 12}" text-anchor="middle" style="fill:var(--t3);font:400 9px var(--sans)">${M[i]}</text>`;
+  }).join('');
+  return `<div class="tiny" style="margin-top:14px;font-family:var(--sans)">Mes a mes, en kWh: a la izquierda lo que producen los paneles; a la derecha lo que consume el cliente.</div>
+    <svg class="es-graf es-graf-meses" viewBox="0 0 ${W} ${y0 + alto + 18}" role="img" aria-label="Producción y consumo de cada mes" style="display:block;width:100%;height:auto;margin-top:6px">${esEjeSVG(e, x0, W - 4, y)}${barras}</svg>
+    ${esLeyenda([[ES_COLOR.auto, 'Se aprovecha'], [ES_COLOR.exc, 'Sobra (se vierte o va a la batería)'], [ES_COLOR.red, 'Se compra a la red']])}`;
+}
+/** El ahorro que se va juntando año a año, contra lo que cuesta la instalación. */
+function esGrafAhorro(A) {
+  const F = Array.isArray(A.flujo) ? A.flujo : [];
+  if (F.length < 2) return '';
+  const W = 340, x0 = 40, y0 = 8, alto = 120, ancho = W - x0 - 6, paso = ancho / F.length, bw = Math.max(3, Math.min(9, paso - 3)), neto = A.coste > 0 ? Number(A.coste_neto) || 0 : 0;
+  const e = esEscala(Math.max(F[F.length - 1], neto)), y = (v) => y0 + alto - v / e.tope * alto;
+  const barras = F.map((v, i) => { const h = y(0) - y(v), x = x0 + i * paso + (paso - bw) / 2, pagada = !(neto > 0) || v >= neto;
+    return (h > 0.4 ? `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" style="fill:${pagada ? ES_COLOR.auto : ES_COLOR.red}"><title>Año ${i + 1} · ahorro acumulado: ${esEur(v)}</title></rect>` : '')
+      + ((i + 1) % 5 === 0 || i === 0 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${y0 + alto + 12}" text-anchor="middle" style="fill:var(--t3);font:400 9px var(--sans)">${i + 1}</text>` : ''); }).join('');
+  const linea = neto > 0 ? `<line x1="${x0}" x2="${W - 6}" y1="${y(neto).toFixed(1)}" y2="${y(neto).toFixed(1)}" stroke-dasharray="4 3" style="stroke:var(--tinta);stroke-width:1"/><text x="${x0 + 4}" y="${(y(neto) - 4).toFixed(1)}" style="fill:var(--tinta);font:600 9px var(--sans)">Coste: ${esCifra(neto)} €</text>` : '';
+  return `<div class="tiny" style="margin-top:14px;font-family:var(--sans)">Ahorro acumulado año a año, en euros${neto > 0 ? ', contra lo que cuesta la instalación' : ''}.</div>
+    <svg class="es-graf es-graf-ahorro" viewBox="0 0 ${W} ${y0 + alto + 18}" role="img" aria-label="Ahorro acumulado año a año" style="display:block;width:100%;height:auto;margin-top:6px">${esEjeSVG(e, x0, W - 6, y)}${barras}${linea}</svg>
+    ${neto > 0 ? esLeyenda([[ES_COLOR.red, 'Aún sin recuperar'], [ES_COLOR.auto, A.amortizacion == null ? 'Recuperada' : 'Recuperada: a los ' + esCifra(A.amortizacion, 1) + ' años']]) : ''}`;
 }
 const ES_MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const esEur = (x) => esCifra(x, 2) + ' €';
@@ -18814,8 +18883,9 @@ const esPrecioKwh = (x) => (Number(x) || 0).toLocaleString('es-ES', { minimumFra
 function esAhorroHTML(r, enPapel) {
   const B = r && r.firma_eco === esFirmaEco() ? r.balance : null, A = B ? r.ahorro : null;
   if (!B) {
-    if (enPapel || !esEcoEnvio()) return '';
-    return r && r.balance ? esAviso('Has cambiado el consumo, los precios o el coste: vuelve a calcular para ver el ahorro.') : '';
+    if (enPapel) return '';
+    if (!esEcoEnvio()) return '<div class="tiny" id="es-sin-consumo" style="margin-top:14px;line-height:1.5;font-family:var(--sans)">Para ver el autoconsumo, el ahorro y en cuántos años se paga, pon el consumo del cliente en «Consumo y ahorro» y vuelve a calcular.</div>';
+    return esAviso(r && r.balance ? 'Has cambiado el consumo, los precios o el coste: vuelve a calcular para ver el ahorro.' : 'Hay consumo escrito pero este cálculo no lo lleva: vuelve a calcular para ver el autoconsumo y el ahorro.');
   }
   const fila = (k, v, sub, gordo) => `<tr><td style="text-align:left">${k}${sub ? `<br><span class="tiny">${sub}</span>` : ''}</td><td style="white-space:nowrap">${gordo ? '<b>' + v + '</b>' : v}</td></tr>`;
   let h = `<div class="lbl" style="margin-top:18px">Consumo y autoconsumo</div>
@@ -18829,10 +18899,11 @@ function esAhorroHTML(r, enPapel) {
   if (enPapel) h += `<table class="es-tabla" style="margin-top:10px"><tr><th>kWh</th><th>Producción</th><th>Consumo</th><th>Autoconsumo</th><th>Excedentes</th><th>De la red</th></tr>
       ${B.mensual.map((m, i) => `<tr><td>${ES_MESES[i]}</td><td>${esCifra(m.prod)}</td><td>${esCifra(m.cons)}</td><td>${esCifra(m.auto)}</td><td>${esCifra(m.exc)}</td><td>${esCifra(m.red)}</td></tr>`).join('')}
       <tr><td><b>Año</b></td><td><b>${esCifra(B.anual.prod)}</b></td><td><b>${esCifra(B.anual.cons)}</b></td><td><b>${esCifra(B.anual.auto)}</b></td><td><b>${esCifra(B.anual.exc)}</b></td><td><b>${esCifra(B.anual.red)}</b></td></tr></table>`;
+  h += esGrafReparto(B) + esGrafMeses(B);
   if (A) {
     h += `<div class="lbl" style="margin-top:18px">Ahorro y amortización</div>
     <table class="es-tabla">
-      ${fila('Energía que paga hoy', esEur(A.gasto_antes), esCifra(B.anual.cons) + ' kWh a ' + esPrecioKwh(A.precio))}
+      ${fila('Energía que paga hoy', esEur(A.gasto_antes), esCifra(B.anual.cons) + ' kWh a ' + esPrecioKwh(A.precio) + (A.precio_de === 'presupuestador' ? ' · <b style="color:var(--ambar-t)">precio supuesto, el del presupuestador</b>: pon el de su factura' : ''))}
       ${fila('Ahorro por lo que deja de comprar', esEur(A.ahorro_auto))}
       ${A.excedentes === 'sin' ? '' : fila('Ahorro por los excedentes', esEur(A.ahorro_exc), A.precio_exc > 0 ? 'a ' + esPrecioKwh(A.precio_exc) + ' el kWh' + (A.exc_sin_compensar > 0 ? ' · ' + esCifra(A.exc_sin_compensar) + ' kWh no se cobran: la compensación de cada mes no pasa de lo comprado' : '') : 'falta lo que le pagan el kWh que vierte')}
       ${fila('Ahorro el primer año', esEur(A.ahorro), '', true)}
@@ -18844,9 +18915,10 @@ function esAhorroHTML(r, enPapel) {
       ${fila('Ahorro en ' + A.anios + ' años', esEur(A.ahorro_total), (A.subida_pct || A.degradacion_pct) ? 'con la luz subiendo un ' + esCifra(A.subida_pct, 1) + ' % al año y los paneles perdiendo un ' + esCifra(A.degradacion_pct, 1) + ' %' : 'con la luz y los paneles como el primer año')}
       ${A.beneficio == null ? '' : fila('Lo que queda después de pagarla', esEur(A.beneficio))}
     </table>
-    ${A.coste > 0 ? '' : '<div class="tiny" style="margin-top:8px">Pon el coste de la instalación (o coge el importe de un presupuesto) para ver en cuántos años se paga.</div>'}`;
+    ${A.coste > 0 ? '' : '<div class="tiny" style="margin-top:8px">Pon el coste de la instalación (o coge el importe de un presupuesto) para ver en cuántos años se paga.</div>'}
+    ${esGrafAhorro(A)}`;
   } else h += '<div class="tiny" style="margin-top:8px">Pon el precio del kWh de la factura y vuelve a calcular para ver el ahorro en euros.</div>';
-  h += `<div class="tiny" style="margin-top:8px;line-height:1.5">Estimación hora a hora: la producción de PVGIS en un año real (${esCifra0(B.anio_meteo)}) llevada a la media, contra el consumo repartido como el cliente medio de la tarifa ${esc(B.perfil)} (perfiles de Red Eléctrica para ${esCifra0(B.perfil_anio)}). Si este cliente consume a otras horas, el autoconsumo cambia.${B.bateria > 0 ? ' La batería se cuenta con un rendimiento de ida y vuelta del ' + esCifra(B.bateria_rendimiento * 100) + ' % y sin límite de potencia.' : ''}</div>`;
+  h += `<div class="tiny" style="margin-top:8px;line-height:1.5">Estimación hora a hora: la producción de ${B.horas_de === 'tabla' ? 'la tabla de sol guardada (datos de PVGIS)' : 'PVGIS'} en un año real (${esCifra0(B.anio_meteo)}) llevada a la media, contra el consumo repartido como el cliente medio de la tarifa ${esc(B.perfil)} (perfiles de Red Eléctrica para ${esCifra0(B.perfil_anio)}). Si este cliente consume a otras horas, el autoconsumo cambia.${B.bateria > 0 ? ' La batería se cuenta con un rendimiento de ida y vuelta del ' + esCifra(B.bateria_rendimiento * 100) + ' % y sin límite de potencia.' : ''}</div>`;
   return h;
 }
 const esCifra0 = (x) => String(Math.round(Number(x) || 0));

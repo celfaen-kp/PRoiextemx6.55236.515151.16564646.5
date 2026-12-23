@@ -142,6 +142,43 @@ comprueba('con batería, se dice cómo se ha contado', esAhorroHTML(conBat).inde
 var tope = Object.assign({}, r, { ahorro: Object.assign({}, AHO, { exc_sin_compensar: 3500 }) });
 comprueba('si hay excedentes que no se cobran, se avisa', esAhorroHTML(tope).indexOf('3500 kWh no se cobran') > 0);
 
+titulo('los gráficos (V39.5)');
+var cuenta = function (txt, trozo) { return txt.split(trozo).length - 1; };
+var e1 = esEscala(1000), e2 = esEscala(23), e3 = esEscala(10890), e4 = esEscala(0);
+igual('la escala del eje, en números redondos', e1.tope + ' · ' + e1.marcas.join(' '), '1000 · 0 250 500 750 1000');
+igual('nunca se queda corta', e2.tope >= 23 && e3.tope >= 10890, true);
+igual('ni con ceros se rompe', e4.tope > 0 && e4.marcas.length >= 2, true);
+var FL = []; for (var a = 1; a <= 25; a++) FL.push(990 * a);
+var conGraf = Object.assign({}, r, { ahorro: Object.assign({}, AHO, { flujo: FL }) }), hg = esAhorroHTML(conGraf);
+comprueba('el reparto del año: lo que se aprovecha y lo que se vierte', hg.indexOf('De lo que producen los paneles · 12.000 kWh') > 0 && hg.indexOf('se aprovecha · <b style="color:var(--tinta)">22 %</b>') > 0 && hg.indexOf('se vierte · <b style="color:var(--tinta)">78 %</b>') > 0);
+comprueba('y de lo que consume, cuánto ponen los paneles', hg.indexOf('De lo que consume el cliente · ' + esCifra(6000) + ' kWh') > 0 && hg.indexOf('sale de los paneles · <b style="color:var(--tinta)">43 %</b>') > 0 && hg.indexOf('se compra a la red · <b style="color:var(--tinta)">57 %</b>') > 0);
+comprueba('sin batería no se pinta «se pierde en la batería»', hg.indexOf('se pierde en la batería') < 0);
+var mesesG = hg.slice(hg.indexOf('es-graf-meses'), hg.indexOf('</svg>', hg.indexOf('es-graf-meses')));
+igual('el de los meses: cuatro trozos por mes (aprovechado, sobrante, de los paneles, de la red)', cuenta(mesesG, '<rect'), 48);
+comprueba('cada trozo dice lo que es al pasar por encima', mesesG.indexOf('<title>Ene · se aprovecha: 217 kWh</title>') > 0 && mesesG.indexOf('<title>Dic · de la red: 283 kWh</title>') > 0);
+comprueba('con su leyenda', hg.indexOf('Se compra a la red') > 0 && hg.indexOf('Sobra (se vierte o va a la batería)') > 0);
+comprueba('un solo eje, en kWh', cuenta(mesesG, 'text-anchor="end"') === esEscala(1000).marcas.length);
+var ahoG = hg.slice(hg.indexOf('es-graf-ahorro'), hg.indexOf('</svg>', hg.indexOf('es-graf-ahorro')));
+igual('el del ahorro: una barra por año', cuenta(ahoG, '<rect'), 25);
+comprueba('con la raya de lo que cuesta la instalación', ahoG.indexOf('stroke-dasharray') > 0 && ahoG.indexOf('Coste: 10.890 €') > 0);
+igual('los años sin recuperar, en gris: diez (9.900 € no llegan a 10.890)', cuenta(ahoG, 'fill:var(--t3)"><title>'), 10);
+igual('y los ya recuperados, en verde: quince', cuenta(ahoG, 'fill:var(--verde)"><title>'), 15);
+comprueba('la leyenda dice a los cuántos años', hg.indexOf('Recuperada: a los 11,0 años') > 0);
+comprueba('los colores van por variable del tema, ninguno a mano', !/#[0-9a-f]{3,6}/i.test(mesesG + ahoG));
+var sinCosteG = esAhorroHTML(Object.assign({}, r, { ahorro: Object.assign({}, AHO, { flujo: FL, coste: 0, coste_neto: 0, amortizacion: null }) }));
+comprueba('sin coste: el ahorro acumulado sí, la raya del coste no', sinCosteG.indexOf('es-graf-ahorro') > 0 && sinCosteG.indexOf('stroke-dasharray') < 0);
+comprueba('un estudio de antes, sin los años guardados, no pinta ese gráfico', esAhorroHTML(r).indexOf('es-graf-ahorro') < 0 && esAhorroHTML(r).indexOf('es-graf-meses') > 0);
+comprueba('sin precio, los dos de energía siguen saliendo', esAhorroHTML(sinPrecio).indexOf('es-graf-meses') > 0 && esAhorroHTML(sinPrecio).indexOf('es-reparto') > 0);
+var conBatG = esAhorroHTML(Object.assign({}, r, { balance: Object.assign({}, BAL, { bateria: 10, anual: { prod: 12000, cons: 6000, auto: 4000, exc: 7600, red: 2000 } }) }));
+comprueba('con batería, lo que se pierde en ella también se ve', conBatG.indexOf('se pierde en la batería · <b style="color:var(--tinta)">3 %</b>') > 0);
+
+titulo('de dónde sale la producción (V39.5)');
+var rTabla = { perdidas_pct: 14, produccion: { faldones: [{ id: 'S', nombre: 'Faldón sur', n: 12, kwp: 6.12, azimut: 0, inclinacion: 30, kwh_kwp: 1500, kwh: 9180 }], kwp: 6.12, kwh: 9180, kwh_kwp: 1500, mensual: [400, 500, 700, 850, 950, 1000, 1050, 980, 800, 650, 450, 350], completa: true, origen: 'tabla', tabla_km: 6 } };
+comprueba('con la tabla de sol, el rótulo lo dice', esProduccionHTML(rTabla).indexOf('Producción (tabla de sol guardada, datos de PVGIS, pérdidas del 14 %)') > 0);
+comprueba('con PVGIS, como siempre', esProduccionHTML(Object.assign({}, rTabla, { produccion: Object.assign({}, rTabla.produccion, { origen: 'pvgis' }) })).indexOf('Producción (PVGIS, pérdidas del 14 %)') > 0);
+comprueba('y un estudio de antes, que no lo trae, también', esProduccionHTML(Object.assign({}, rTabla, { produccion: Object.assign({}, rTabla.produccion, { origen: undefined }) })).indexOf('Producción (PVGIS, pérdidas del 14 %)') > 0);
+comprueba('el pie del balance dice de dónde salen las horas', esAhorroHTML(Object.assign({}, r, { balance: Object.assign({}, BAL, { horas_de: 'tabla' }) })).indexOf('la producción de la tabla de sol guardada (datos de PVGIS) en un año real') > 0);
+
 titulo('guardar y el informe');
 esGuardar(); drainMicrotasks();
 igual('las casillas se guardan con el estudio', guardado.datos.economia.consumo + ' · ' + guardado.datos.economia.precio + ' · ' + guardado.datos.economia.coste, '6.000 · 0,20 · 9.000');
@@ -154,5 +191,30 @@ comprueba('la tabla mes a mes', inf.indexOf('<th>De la red</th>') > 0);
 comprueba('y avisa de que es una estimación, no una oferta', inf.indexOf('no son una oferta ni una garantía') > 0);
 E.d.eco.precio = '0,30';
 comprueba('con el ahorro sin recalcular, el informe no lo lleva', esInformeHTML({ plano: '', vista: '' }).indexOf('el primer año') < 0);
+
+titulo('el precio cuando no se escribe y lo que falta (V39.5)');
+var rHoy = Object.assign({}, r, { firma_eco: esFirmaEco() });   // el último paso de arriba cambió el precio: se pone al día
+var supuesto = esAhorroHTML(Object.assign({}, rHoy, { ahorro: Object.assign({}, AHO, { precio: 0.25, precio_de: 'presupuestador' }) }));
+comprueba('si el precio es el del presupuestador, se dice que es un supuesto', supuesto.indexOf('precio supuesto, el del presupuestador') > 0 && supuesto.indexOf('pon el de su factura') > 0);
+comprueba('con el de la factura, no', esAhorroHTML(Object.assign({}, rHoy, { ahorro: Object.assign({}, AHO, { precio_de: 'factura' }) })).indexOf('precio supuesto') < 0);
+abrir(null);
+igual('sin consumo: una sola falta, la que lo para todo', esEcoFaltas().join(' | '), 'Sin el consumo del cliente no se calcula el autoconsumo ni el ahorro.');
+comprueba('y bajo la producción se dice qué hay que poner', esAhorroHTML({ produccion: { kwh: 1 } }).indexOf('pon el consumo del cliente en «Consumo y ahorro»') > 0);
+E.d.eco.consumo = '6.000';
+var faltas = esEcoFaltas();
+igual('con consumo y nada más: precio, excedentes y coste', faltas.length, 3);
+comprueba('el precio que se usará, a la vista', faltas[0].indexOf('se usa el del presupuestador (0,25 €/kWh, un supuesto)') > 0);
+comprueba('los excedentes, a 0 €', faltas[1].indexOf('los excedentes cuentan 0 €') > 0);
+comprueba('y sin coste no hay años', faltas[2].indexOf('Sin el coste de la instalación') === 0);
+comprueba('la casilla del precio enseña el del presupuestador de fondo', esEcoHTML().indexOf('data-f="es:eco_precio" value="" inputmode="decimal" placeholder="0,25"') > 0 && esEcoHTML().indexOf('id="es-eco-faltas"') > 0);
+comprueba('con consumo escrito y sin calcular, se avisa', esAhorroHTML({ produccion: { kwh: 1 } }).indexOf('este cálculo no lo lleva') > 0);
+E.d.eco.precio = '0,20'; E.d.eco.precio_exc = '0,05'; E.d.eco.coste = '9.000';
+igual('con todo puesto, no falta nada', esEcoFaltas().length, 0);
+comprueba('y la lista desaparece', esEcoHTML().indexOf('id="es-eco-faltas"') < 0);
+E.d.eco.excedentes = 'sin'; E.d.eco.precio_exc = '';
+igual('sin compensación no se pide el precio de los excedentes', esEcoFaltas().length, 0);
+E.cat.economia.precio_kwh_motor = null; E.d.eco.precio = '';
+comprueba('si el presupuestador no tiene precio, se pide', esEcoFaltas()[0].indexOf('Falta el precio del kWh') === 0);
+E.cat.economia.precio_kwh_motor = 0.25;
 
 resultado();
