@@ -730,7 +730,7 @@ import * as estudio from './estudio-solar.js';
 window.Sysefen = { supabase, auth: sysAuth, db: sysDB };
 
 const KEY = 'ch_v1';
-const APP_VERSION = '39.6'; // versión visible de la app (única fuente)
+const APP_VERSION = '39.7'; // versión visible de la app (única fuente)
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -10350,7 +10350,7 @@ function facAbonadas(lista) {
 function facEstado(f, abonadas) {
   const ab = (abonadas || {})[f.tl_id];
   if (f.tipo === 'abono') return { k: 'abono', txt: 'Abono', bg: 'var(--lila-cl)', color: 'var(--lila)' };
-  if (ab && ab >= fac2(f.base) - 0.005) return { k: 'abonada', txt: 'Abonada', bg: 'var(--lila-cl)', color: 'var(--lila)' };
+  if (ab && ab >= fac2(f.base) - 0.005) return { k: 'abonada', txt: 'Anulada · abono', bg: 'var(--lila-cl)', color: 'var(--lila)' };   // «Abonada» se leía como «pagada» (Enzo, 23-12-2026)
   if (f.estado === 'borrador') return { k: 'borrador', txt: 'Borrador', bg: 'rgba(var(--tinta-rgb),.06)', color: 'var(--t2)' };
   if (f.estado === 'pagada' || f.pagada) return { k: 'pagada', txt: 'Pagado', bg: 'var(--teal-cl)', color: 'var(--teal)' };
   if (f.vence && f.vence < hoyISO()) { const dias = Math.round((new Date(hoyISO() + 'T12:00') - new Date(f.vence + 'T12:00')) / 864e5); return { k: 'vencida', txt: 'Vencido (' + dias + ' d)', bg: 'var(--rojo-cl2)', color: 'var(--rojo-v)' }; }
@@ -10835,6 +10835,12 @@ function facVerSheetHTML(s) {
   const secciones = []; (f.lineas || []).forEach((l) => { let g = secciones[secciones.length - 1]; if (!g || g.t !== (l.seccion || '')) { g = { t: l.seccion || '', ls: [] }; secciones.push(g); } g.ls.push(l); });
   const dato = (k, v) => (v ? `<div class="row g8" style="padding:4px 0;align-items:baseline"><span class="tiny" style="width:104px;flex:none">${k}</span><span style="font:500 13px/1.3 var(--sans)">${v}</span></div>` : '');
   const c = s.confirmar;
+  // Marcar como pagada y quitar el cobro (Enzo, 23-12-2026: «le puse abonada por error… quiero poder decir que está
+  // pagada también»). Pagada se puede poner a toda factura contabilizada que no lo esté, tenga o no un abono;
+  // el cobro se quita de la que lo tenga.
+  const cobrada = f.estado === 'pagada' || f.pagada === true;
+  const puedeCobro = !esAbono && f.estado !== 'borrador' && !cobrada;
+  const puedeQuitarCobro = !esAbono && f.estado !== 'borrador' && (cobrada || (f.cobros || []).length > 0);
   const acciones = c === 'contabilizar' ? `<div style="margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--ambar-cl2)">
         <div style="font:600 15px var(--sans)">Contabilizar la factura</div>
         <div class="sub" style="font-size:12px;margin-top:4px">Teamleader le pone el siguiente número de la serie y ya no se puede cambiar ni borrar: si luego hay un error, se rectifica con un abono. Comprueba el cliente, las líneas y el total (${eur(f.total)} con IVA).</div>
@@ -10844,9 +10850,18 @@ function facVerSheetHTML(s) {
         <div style="font:600 15px var(--sans)">Borrar el borrador</div><div class="sub" style="font-size:12px;margin-top:4px">Se borra también en Teamleader. No ha gastado número.</div>
         <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">No borrar</button><button class="btn btn-rojo" data-a="fac_borrar" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Borrando…' : 'Borrar'}</button></div></div>`
     : c === 'cobro' ? `<div style="margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--teal-cl2)">
-        <div style="font:600 15px var(--sans)">Apuntar un cobro</div>
+        <div style="font:600 15px var(--sans)">Marcar como pagada</div>
+        <div class="sub" style="font-size:12px;margin-top:4px">Apunta el cobro en Teamleader. Con el importe entero queda pagada; con una parte, sigue por cobrar el resto. Si te equivocas, se quita con «Quitar el cobro».</div>
         <div class="row g8" style="margin-top:10px;align-items:center;flex-wrap:wrap"><span class="tiny">Importe (con IVA)</span><input class="inp" data-f="fac:v:importe" value="${esc(s.v.importe)}" inputmode="decimal" style="width:120px;padding:9px;text-align:right"><span class="tiny">€ · el</span><input class="inp" type="date" data-f="fac:v:fecha" value="${esc(s.v.fecha)}" style="width:170px;padding:9px"></div>
-        <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">Cancelar</button><button class="btn" data-a="fac_cobro" style="background:#76923c" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Guardando…' : 'Apuntar cobro'}</button></div></div>`
+        <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">Cancelar</button><button class="btn" data-a="fac_cobro" style="background:#76923c" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Guardando…' : 'Marcar como pagada'}</button></div></div>`
+    : c === 'quitarCobro' ? `<div style="margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--ambar-cl2)">
+        <div style="font:600 15px var(--sans)">Quitar el cobro</div>
+        <div class="sub" style="font-size:12px;margin-top:4px">Quita en Teamleader ${(f.cobros || []).length > 1 ? 'los ' + f.cobros.length + ' cobros apuntados' : 'el cobro apuntado'} en esta factura y la deja <b>por cobrar</b>. Es para deshacer un cobro puesto por error; la factura no cambia.</div>
+        <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">Dejarlo como está</button><button class="btn btn-rojo" data-a="fac_quitarCobro" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Quitando…' : 'Quitar el cobro'}</button></div></div>`
+    : c === 'borrarAbono' ? `<div style="margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--rojo-cl)">
+        <div style="font:600 15px var(--sans)">Borrar este abono</div>
+        <div class="sub" style="font-size:12px;margin-top:4px">Teamleader no deja borrar un abono desde la app: solo desde su web, y solo si es el <b>último</b> de su serie. Ábrelo en Teamleader, elimínalo allí y vuelve aquí: la app comprueba que ya no está y lo quita también de su lista. Si ya no es el último, Teamleader no lo borra.</div>
+        <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">Cancelar</button><button class="btn btn-rojo" data-a="fac_refrescar" ${s.busy ? 'disabled' : ''}>Ya lo he borrado allí</button></div></div>`
     : c === 'correo' ? `<div style="margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(var(--tinta-rgb),.045)">
         <div style="font:600 15px var(--sans)">Enviar al cliente por correo</div>
         <div class="sub" style="font-size:12px;margin-top:4px">Sale desde contacto@sysefen.com con el PDF adjunto. Si el cliente contesta, la respuesta llega a ese buzón.</div>
@@ -10856,18 +10871,21 @@ function facVerSheetHTML(s) {
         <div class="lbl" style="margin:10px 0 5px">Mensaje</div><textarea class="inp" data-f="fac:v:texto" rows="9" style="padding:10px;font-size:13px;line-height:1.45">${esc(s.v.texto || '')}</textarea>
         <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">Cancelar</button><button class="btn" data-a="fac_correo" style="background:#76923c" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Enviando…' : 'Enviar'}</button></div></div>`
     : c === 'abonar' ? `<div style="margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--lila-cl)">
-        <div style="font:600 15px var(--sans)">Abonar la factura</div>
-        <div class="sub" style="font-size:12px;margin-top:4px">Crea en Teamleader una nota de abono (factura rectificativa) con su propio número. Deja el importe en blanco para abonarla entera, o pon una parte sin IVA.</div>
+        <div style="font:600 15px var(--sans)">Hacer un abono (factura rectificativa)</div>
+        <div class="sub" id="fac-abono-ojo" style="font-size:12px;margin-top:4px;color:var(--tinta)"><b>Esto no es marcarla como pagada.</b> Un abono anula la factura, entera o en parte. Para decir que está cobrada: «Marcar como pagada».</div>
+        <div class="sub" style="font-size:12px;margin-top:4px">Crea en Teamleader una nota de abono (factura rectificativa) con su propio número, que desde la app no se puede borrar. Deja el importe en blanco para abonarla entera, o pon una parte sin IVA.</div>
         <div class="row g8" style="margin-top:10px;align-items:center;flex-wrap:wrap"><span class="tiny">Importe sin IVA</span><input class="inp" data-f="fac:v:importe" value="${esc(s.v.importe)}" placeholder="toda" inputmode="decimal" style="width:120px;padding:9px;text-align:right"><span class="tiny">€ · el</span><input class="inp" type="date" data-f="fac:v:fecha" value="${esc(s.v.fecha)}" style="width:170px;padding:9px"></div>
         <input class="inp" data-f="fac:v:concepto" value="${esc(s.v.concepto || '')}" placeholder="Concepto del abono parcial (opcional)" style="margin-top:8px">
         <div class="row g8" style="margin-top:12px"><button class="btn btn-gris" data-a="fac_confirmar" data-k="" style="border-radius:99px">Cancelar</button><button class="btn" data-a="fac_abonar" style="background:#5b3f99" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Abonando…' : 'Crear el abono'}</button></div></div>`
     : `<div class="row g8" style="margin-top:14px;flex-wrap:wrap">
         ${!esAbono && e.k === 'borrador' ? '<button class="pill" data-a="fac_confirmar" data-k="contabilizar" style="background:#76923c;color:#fff;padding:12px 15px">Contabilizar</button>' : ''}
-        ${!esAbono && (e.k === 'pendiente' || e.k === 'vencida') ? '<button class="pill" data-a="fac_confirmar" data-k="cobro" style="background:#76923c;color:#fff;padding:12px 15px">Apuntar cobro</button>' : ''}
+        ${puedeCobro ? '<button class="pill" data-a="fac_confirmar" data-k="cobro" style="background:#76923c;color:#fff;padding:12px 15px">Marcar como pagada</button>' : ''}
+        ${puedeQuitarCobro ? '<button class="pill" data-a="fac_confirmar" data-k="quitarCobro" style="padding:12px 15px">Quitar el cobro</button>' : ''}
         ${!esAbono && e.k === 'borrador' ? '<button class="pill" data-a="fac_editar" style="padding:12px 15px">Editar</button>' : ''}
         <button class="pill" data-a="fac_pdf" style="padding:12px 15px" ${s.busy ? 'disabled' : ''}>${s.busy === 'pdf' ? 'Abriendo…' : 'Ver PDF'}</button>
         ${f.numero ? `<button class="pill" data-a="fac_correoAbrir" style="padding:12px 15px" ${s.busy ? 'disabled' : ''}>${s.busy === 'correo' ? 'Preparando…' : f.enviada_app_at ? 'Volver a enviar' : 'Enviar al cliente'}</button>` : ''}
-        ${!esAbono && e.k !== 'borrador' && e.k !== 'abonada' ? '<button class="pill" data-a="fac_confirmar" data-k="abonar" style="padding:12px 15px">Abonar</button>' : ''}
+        ${!esAbono && e.k !== 'borrador' && e.k !== 'abonada' ? '<button class="pill" data-a="fac_confirmar" data-k="abonar" style="padding:12px 15px">Hacer abono (rectificativa)</button>' : ''}
+        ${esAbono && f.numero ? '<button class="pill pill-rojo" data-a="fac_confirmar" data-k="borrarAbono" style="padding:12px 15px">Borrar este abono</button>' : ''}
         ${!esAbono && e.k === 'borrador' ? '<button class="pill pill-rojo" data-a="fac_confirmar" data-k="borrar" style="padding:12px 15px">Borrar</button>' : ''}
         ${f.presupuesto_id && V.view !== 'presupuestoVer' ? `<button class="pill" data-a="fac_irPresu" data-id="${f.presupuesto_id}" style="padding:12px 15px">Ver presupuesto</button>` : ''}
       </div>`;
@@ -11193,7 +11211,16 @@ A.fac = async (a, d) => {
   /* --- la hoja de una factura --- */
   if (s.tipo === 'facVer') {
     if (a === 'fac_confirmar') { s.confirmar = d.k || ''; if (d.k === 'cobro') s.v.importe = s.f.pendiente != null ? String(s.f.pendiente).replace('.', ',') : String(s.f.total).replace('.', ','); if (d.k === 'abonar') s.v.importe = ''; if (d.k === 'contabilizar') s.v.fecha = s.f.fecha || hoyISO(); else s.v.fecha = hoyISO(); render(); return; }
-    if (a === 'fac_refrescar') { try { const r = await visitasDB.facturar({ accion: 'refrescar', id: s.id }); facTrasCambio(r.factura); toast('Factura al día.'); } catch (e) { avisar('No se pudo actualizar: ' + msgError(e)); } render(); return; }
+    if (a === 'fac_refrescar') {
+      const eraBorrar = s.confirmar === 'borrarAbono';
+      try {
+        const r = await visitasDB.facturar({ accion: 'refrescar', id: s.id });
+        // Ya no está en Teamleader (la borraron allí): fuera también de la app.
+        if (r && r.borrada) { V.sheet = null; toast((s.f && s.f.tipo === 'abono' ? 'Ese abono' : 'Esa factura') + ' ya no está en Teamleader: quitado también de la app.'); facTrasCambio(null); }
+        else { facTrasCambio(r.factura); if (eraBorrar) avisar('Teamleader lo sigue teniendo: ' + (r.factura.numero || 'el abono') + ' no se ha borrado allí todavía.'); else toast('Factura al día.'); }
+      } catch (e) { avisar('No se pudo actualizar: ' + msgError(e)); }
+      render(); return;
+    }
     if (a === 'fac_pdf') {
       // Se abre en otra pestaña, para verlo antes de descargarlo: el enlace es de
       // la copia que guarda la app, que el navegador enseña en vez de bajarlo.
@@ -11224,7 +11251,7 @@ A.fac = async (a, d) => {
       render(); return;
     }
     const llamadas = { fac_contabilizar: () => ({ accion: 'contabilizar', id: s.id, fecha: s.v.fecha }), fac_borrar: () => ({ accion: 'borrar', id: s.id }),
-      fac_cobro: () => ({ accion: 'cobro', id: s.id, importe: s.v.importe, fecha: s.v.fecha }), fac_abonar: () => ({ accion: 'abonar', id: s.id, importe: s.v.importe, fecha: s.v.fecha, concepto: s.v.concepto }) };
+      fac_cobro: () => ({ accion: 'cobro', id: s.id, importe: s.v.importe, fecha: s.v.fecha }), fac_quitarCobro: () => ({ accion: 'quitar_cobro', id: s.id }), fac_abonar: () => ({ accion: 'abonar', id: s.id, importe: s.v.importe, fecha: s.v.fecha, concepto: s.v.concepto }) };
     if (llamadas[a]) {
       if (s.busy) return;
       if (a === 'fac_cobro') { const n = facNum(s.v.importe); if (n == null || Number.isNaN(n) || !(n > 0)) { avisar('Pon el importe cobrado.'); return; } }
@@ -11235,7 +11262,7 @@ A.fac = async (a, d) => {
         if (a === 'fac_borrar') { V.sheet = null; toast('Borrador borrado, también en Teamleader.'); facTrasCambio(null); }
         else {
           facTrasCambio(r.factura);
-          toast(a === 'fac_contabilizar' ? 'Contabilizada: es la factura ' + (r.factura.numero || '') + '.' : a === 'fac_cobro' ? 'Cobro apuntado.' : 'Abono creado' + (r.abono && r.abono.numero ? ': ' + r.abono.numero : '') + '.');
+          toast(a === 'fac_contabilizar' ? 'Contabilizada: es la factura ' + (r.factura.numero || '') + '.' : a === 'fac_cobro' ? (r.factura.estado === 'pagada' || r.factura.pagada ? 'Marcada como pagada.' : 'Cobro apuntado: queda una parte por cobrar.') : a === 'fac_quitarCobro' ? 'Cobro quitado: vuelve a estar por cobrar.' : 'Abono creado' + (r.abono && r.abono.numero ? ': ' + r.abono.numero : '') + '.');
           if (a === 'fac_abonar' && r.abono) s.abonadas = facAbonadas([r.abono]);
         }
       } catch (e) { s.busy = false; avisar('No se pudo: ' + msgError(e)); }

@@ -974,8 +974,10 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
       <li><b>Contabilizar</b>: Teamleader le pone el siguiente número de la serie. Desde ahí ya no se cambia ni se borra; un error se corrige con un abono. La app pide confirmación.</li>
       <li><b>Ver PDF</b> lo abre en otra pestaña, para verlo antes de descargarlo.</li>
       <li><b>Enviar al cliente</b>: un correo con el PDF adjunto; el destinatario, el asunto y el mensaje vienen propuestos y se pueden cambiar. Queda apuntado a quién y cuándo se envió.</li>
-      <li><b>Apuntar cobro</b>, con fecha e importe (entero o una parte).</li>
-      <li><b>Abonar</b>: la factura entera o una parte.</li>
+      <li><b>Marcar como pagada</b>: apunta el cobro, con fecha e importe. Con el importe entero queda pagada; con una parte, sigue por cobrar el resto.</li>
+      <li><b>Quitar el cobro</b>: deshace un cobro apuntado por error. Quita todos los cobros de esa factura y la deja por cobrar.</li>
+      <li><b>Hacer abono (rectificativa)</b>: anula la factura, entera o una parte, con una nota de abono que gasta número. <b>No es marcarla como pagada.</b> La factura con un abono por todo sale como <i>Anulada · abono</i>.</li>
+      <li><b>Borrar este abono</b> (en la ficha del abono): Teamleader solo deja borrarlo desde su web, y solo si es el último de su serie. Se borra allí y en la app se pulsa <i>Ya lo he borrado allí</i>: comprueba que ya no está y lo quita de la lista.</li>
     </ul>
   </div>
 </div>
@@ -1360,7 +1362,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--l1);color:var
   <tr><td>Un cliente no está en la hoja de clientes</td><td>En su ficha, <b>Apuntarlo en la hoja</b>. Los que se crean desde la app van solos.</td></tr>
 </table>
 
-<footer>Manual de la app Sysefen · al día con la versión 39.6 (23-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
+<footer>Manual de la app Sysefen · al día con la versión 39.7 (23-12-2026) · las pantallas son de ejemplo, con datos inventados · se regenera con <code>herramientas/manual/capturar.py</code></footer>
 </main>
 </div>
 </body>

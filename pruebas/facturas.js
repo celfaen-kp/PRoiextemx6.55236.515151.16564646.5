@@ -32,6 +32,7 @@ igual('pagada', facEstado(F1, ab).txt, 'Pagado');
 igual('con el vencimiento pasado, vencida con sus días', facEstado(F2, ab).txt, 'Vencido (5 d)');
 igual('sin vencer, por cobrar', facEstado(F5, ab).k, 'pendiente');
 igual('la que tiene un abono por todo, abonada', facEstado(F4, ab).k, 'abonada');
+igual('y se rotula «anulada», que «abonada» se leía como «pagada»', facEstado(F4, ab).txt, 'Anulada · abono');
 igual('un abono parcial no la da por abonada', facEstado(F4, { t4: 500 }).k, 'pagada');
 igual('el abono', facEstado(A4, ab).k, 'abono');
 
@@ -110,7 +111,38 @@ comprueba('una por cobrar: apuntar cobro y abonar, no borrar', hp.indexOf('data-
 var hpg = ver(F1);
 comprueba('una pagada enseña el cobro y deja abonar', hpg.indexOf('Cobrado 6817,14') > 0 && hpg.indexOf('data-k="abonar"') > 0 && hpg.indexOf('data-k="cobro"') < 0);
 comprueba('una ya abonada no se abona otra vez', ver(F4, { abonadas: { t4: 2000 } }).indexOf('data-k="abonar"') < 0);
-comprueba('un abono solo tiene PDF', ver(A4).indexOf('data-a="fac_pdf"') > 0 && ver(A4).indexOf('data-k="abonar"') < 0 && ver(A4).indexOf('Abono R2026 / 9') > 0);
+comprueba('un abono tiene su PDF y no se abona ni se cobra', ver(A4).indexOf('data-a="fac_pdf"') > 0 && ver(A4).indexOf('data-k="abonar"') < 0 && ver(A4).indexOf('data-k="cobro"') < 0 && ver(A4).indexOf('data-k="quitarCobro"') < 0 && ver(A4).indexOf('Abono R2026 / 9') > 0);
+
+titulo('marcar como pagada, quitar el cobro y no confundir el abono (Enzo, 23-12-2026)');
+comprueba('el botón dice «Marcar como pagada»', />Marcar como pagada<\/button>/.test(hp) && hp.indexOf('Apuntar cobro') < 0);
+var hk = ver(F2, { confirmar: 'cobro', v: { fecha: HOY, importe: '363,00', concepto: '' } });
+comprueba('y su hoja explica que es apuntar el cobro, entero o una parte', hk.indexOf('Marcar como pagada</div>') > 0 && hk.indexOf('con una parte, sigue por cobrar el resto') > 0 && /data-a="fac_cobro"[^>]*>Marcar como pagada</.test(hk));
+comprueba('una por cobrar no tiene cobro que quitar', hp.indexOf('data-k="quitarCobro"') < 0);
+comprueba('una pagada sí: «Quitar el cobro»', hpg.indexOf('data-k="quitarCobro"') > 0 && />Quitar el cobro<\/button>/.test(hpg));
+var hq = ver(F1, { confirmar: 'quitarCobro' });
+comprueba('pide confirmación y dice lo que hace', hq.indexOf('la deja <b>por cobrar</b>') > 0 && /data-a="fac_quitarCobro"[^>]*>Quitar el cobro</.test(hq) && hq.indexOf('Dejarlo como está') > 0);
+var FP = Object.assign({}, F2, { cobros: [{ importe: 100, fecha: HOY }, { importe: 50, fecha: HOY }] });
+comprueba('una cobrada a medias: se puede acabar de pagar o quitar lo apuntado', ver(FP).indexOf('data-k="cobro"') > 0 && ver(FP).indexOf('data-k="quitarCobro"') > 0 && ver(FP, { confirmar: 'quitarCobro' }).indexOf('los 2 cobros apuntados') > 0);
+comprueba('un borrador, ni lo uno ni lo otro', hb.indexOf('data-k="quitarCobro"') < 0 && hb.indexOf('Marcar como pagada') < 0);
+var F6 = Object.assign({}, F5, { id: 'f6', tl_id: 't6', numero: '2026 / 145' });
+var h6 = ver(F6, { abonadas: { t6: 100 } });
+comprueba('una con un abono puesto por error se puede marcar como pagada igualmente', h6.indexOf('Anulada · abono') > 0 && h6.indexOf('data-k="cobro"') > 0 && h6.indexOf('data-k="abonar"') < 0);
+comprueba('el botón del abono ya no se llama «Abonar»', />Hacer abono \(rectificativa\)<\/button>/.test(hp) && !/>Abonar<\/button>/.test(hp));
+var ha = ver(F2, { confirmar: 'abonar' });
+comprueba('y su hoja avisa de que no es marcarla como pagada', /id="fac-abono-ojo"[^>]*><b>Esto no es marcarla como pagada\.<\/b>/.test(ha) && ha.indexOf('desde la app no se puede borrar') > 0 && ha.indexOf('data-a="fac_abonar"') > 0);
+comprueba('un abono contabilizado tiene «Borrar este abono»', ver(A4).indexOf('data-k="borrarAbono"') > 0 && ver(F1).indexOf('data-k="borrarAbono"') < 0);
+var hx = ver(A4, { confirmar: 'borrarAbono' });
+comprueba('que explica que se borra en la web de Teamleader, solo el último, y luego se comprueba', hx.indexOf('solo desde su web') > 0 && hx.indexOf('<b>último</b> de su serie') > 0 && /data-a="fac_refrescar"[^>]*>Ya lo he borrado allí</.test(hx));
+var fnT = read(RUTA_TMP + '/teamleader-factura.ts');
+var trozoT = (function () { var a = fnT.indexOf('// --- PURO: inicio (cobros y borrados)'), b = fnT.indexOf('// --- PURO: fin (cobros y borrados)'); return fnT.slice(a, b).replace(/: any\b/g, ''); })();
+var FT = new Function(trozoT + '\n return { tieneCobro: tieneCobro, yaNoExiste: yaNoExiste };')();
+comprueba('la función: tiene cobro la pagada y la cobrada a medias', FT.tieneCobro({ pagada: true }) && FT.tieneCobro({ estado: 'pagada' }) && FT.tieneCobro({ estado: 'pendiente', cobros: [{ importe: 1 }] }));
+comprueba('y no la que está por cobrar', !FT.tieneCobro({ estado: 'pendiente', pagada: false, cobros: [] }) && !FT.tieneCobro(null));
+comprueba('quitar el cobro llama a invoices.removePayments, mirando antes en Teamleader', /if \(a === 'quitar_cobro'\) \{[\s\S]{0,420}const hoy = await otraVez\(\);\s+if \(!tieneCobro\(hoy\)\) throw new Aviso[\s\S]{0,160}await crm\(token, 'invoices\.removePayments', \{ id: f\.tl_id \}\);/.test(fnT));
+comprueba('un documento que Teamleader ya no tiene: solo con su 404 y su texto', FT.yaNoExiste(404, 'creditNotes.info: No CreditNote found for id: x') && FT.yaNoExiste(404, 'invoices.info: No Invoice found for id: x'));
+comprueba('un 404 de ruta, un 500 o un corte no borran nada', !FT.yaNoExiste(404, 'creditNotes.info: 404 page not found') && !FT.yaNoExiste(500, 'No Invoice found') && !FT.yaNoExiste(undefined, 'Failed to fetch') && !FT.yaNoExiste(429, ''));
+comprueba('al actualizar, lo que ya no está en Teamleader se quita del espejo', /if \(a === 'refrescar'\) \{[\s\S]{0,420}if \(!yaNoExiste\(\(e as any\)\.status, \(e as Error\)\.message\)\) throw e;\s+await sb\.from\('facturas'\)\.delete\(\)\.eq\('id', f\.id\);[\s\S]{0,260}borrada: true/.test(fnT));
+comprueba('la función no intenta borrar abonos en Teamleader: su API no lo tiene', fnT.indexOf('creditNotes.delete') < 0);
 titulo('editar un borrador');
 var sE = { tipo: 'facEditar', id: 'f3', cargando: false, err: null, busy: false, f: F3, ivas: [{ id: 'i21', nombre: 'Ventas 21% IVA', pct: 21 }, { id: 'i10', nombre: 'Ventas 10% IVA', pct: 10 }, { id: 'iue', nombre: 'Ventas dentro de la UE', pct: 0 }], pagos: [{ type: 'cash', days: 0 }, { type: 'after_invoice_date', days: 30 }],
   v: { fecha: HOY, pago: 'cash:0', nota: '', lineas: [{ seccion: 'Equipos', descripcion: 'Bomba', detalle: 'Detalle largo', cantidad: '2', precio: '500', dto: '10', iva: 'i21' }, { seccion: 'Equipos', descripcion: 'Montaje', detalle: '', cantidad: '1', precio: '100', dto: '', iva: 'i10' }] } };
@@ -142,6 +174,33 @@ var hg = facGestoriaSheetHTML({ tipo: 'facGestoria', anio: '2026', k: 'T4', enti
 comprueba('la hoja: empresa, año, trimestres, meses y el resumen del periodo', hg.indexOf('data-a="fac_gesEmp"') > 0 && hg.indexOf('data-k="T4"') > 0 && hg.indexOf('data-k="11"') > 0 && hg.indexOf('2 facturas y 1 abono') > 0 && hg.indexOf('1100,00') > 0 && hg.indexOf('Descargar el ZIP') > 0);
 comprueba('sin facturas en el periodo no deja descargar', /fac_gesDescargar"[^>]*disabled/.test(facGestoriaSheetHTML({ tipo: 'facGestoria', anio: '2026', k: 'T1', entidad: 'SYSEFEN GROUP 2024 SL', empresas: ['SYSEFEN GROUP 2024 SL'], busy: false, txt: '' })));
 comprueba('la lista tiene el botón de la gestoría', (V.view = 'facturas', vFacturas().indexOf('data-a="fac_gestoria"') > 0));
-V.user = null; V.fac = null; V.presuVer = null; V.view = 'login';
-
-resultado();
+titulo('marcar como pagada y quitar el cobro: lo que se le pide al servidor');
+var pedF = [], dbF = visitasDB, respF = null;
+visitasDB = new Proxy({}, { get: function (t, k) {
+  if (k !== 'facturar') return function () { return Promise.resolve([]); };
+  return function (c) { pedF.push(JSON.parse(JSON.stringify(c))); return typeof respF === 'function' ? respF(c) : Promise.resolve(respF); };
+} });
+var hoja = function (f, confirmar, v) { V.user = { id: 'u0' }; V.view = 'facturas'; V.sheet = { tipo: 'facVer', id: f.id, f: f, err: null, busy: false, confirmar: confirmar || '', v: Object.assign({ fecha: HOY, importe: '', concepto: '' }, v || {}), abonadas: {} }; return V.sheet; };
+V.user = { id: 'u0' }; V.view = 'facturas';
+hoja(F1, 'quitarCobro'); respF = { ok: true, factura: Object.assign({}, F1, { estado: 'pendiente', pagada: false, pendiente: 6817.14, cobros: [] }) };
+var finF = A.fac('fac_quitarCobro', {}).then(function () {
+  comprueba('quitar el cobro pide «quitar_cobro» de esa factura', pedF.length === 1 && pedF[0].accion === 'quitar_cobro' && pedF[0].id === 'f1');
+  comprueba('y la hoja queda con la factura por cobrar, lista para marcarla otra vez', V.sheet && V.sheet.f.pagada === false && V.sheet.confirmar === '' && facVerSheetHTML(V.sheet).indexOf('data-k="cobro"') > 0 && facVerSheetHTML(V.sheet).indexOf('data-k="quitarCobro"') < 0);
+  pedF = []; hoja(F2, 'cobro', { importe: '363,00' }); respF = { ok: true, factura: Object.assign({}, F2, { estado: 'pagada', pagada: true, pendiente: 0, cobros: [{ importe: 363, fecha: HOY }] }) };
+  return A.fac('fac_cobro', {});
+}).then(function () {
+  comprueba('marcar como pagada pide «cobro» con el importe y la fecha', pedF.length === 1 && pedF[0].accion === 'cobro' && pedF[0].id === 'f2' && pedF[0].importe === '363,00' && pedF[0].fecha === HOY);
+  comprueba('y después se puede quitar', facVerSheetHTML(V.sheet).indexOf('data-k="quitarCobro"') > 0);
+  pedF = []; hoja(A4, 'borrarAbono'); respF = { ok: true, borrada: true, tipo: 'abono', numero: 'R2026 / 9' };
+  return A.fac('fac_refrescar', {});
+}).then(function () {
+  comprueba('«ya lo he borrado allí» lo comprueba con Teamleader', pedF.length === 1 && pedF[0].accion === 'refrescar' && pedF[0].id === 'a4');
+  comprueba('y si ya no está, la hoja se cierra', V.sheet === null);
+  pedF = []; hoja(A4, 'borrarAbono'); respF = { ok: true, factura: A4 };
+  return A.fac('fac_refrescar', {});
+}).then(function () {
+  comprueba('si Teamleader lo sigue teniendo, la hoja sigue abierta con el abono', V.sheet && V.sheet.f.id === 'a4' && V.sheet.confirmar === '');
+  visitasDB = dbF; V.sheet = null;
+  V.user = null; V.fac = null; V.presuVer = null; V.view = 'login';
+  resultado();
+}).catch(function (e) { visitasDB = dbF; print('ERROR: ' + e + '\n' + (e.stack || '')); });

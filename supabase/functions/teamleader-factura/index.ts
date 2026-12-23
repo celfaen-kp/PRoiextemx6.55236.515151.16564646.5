@@ -38,8 +38,12 @@
 //   { accion: 'paquete', desde, hasta, entidad_id }     para la gestoría: un ZIP con el
 //                                        listado en Excel y los PDF de ese periodo.
 //   { accion: 'cobro', id, importe?, fecha? }
+//   { accion: 'quitar_cobro', id }       quita TODOS los cobros apuntados y la deja por cobrar
+//                                        (invoices.removePayments; Enzo, 23-12-2026).
 //   { accion: 'abonar', id, fecha?, importe?, concepto? }   total, o parcial si hay importe.
-//   { accion: 'refrescar', id }          vuelve a traer una.
+//   { accion: 'refrescar', id }          vuelve a traer una. Si ya no está en Teamleader (un abono
+//                                        borrado allí: la API no deja borrarlo desde aquí), la quita
+//                                        del espejo y devuelve { borrada: true }.
 //
 // QUIÉN PUEDE: presupuestos y Administración.
 // SECRETOS: TEAMLEADER_CLIENT_ID, TEAMLEADER_CLIENT_SECRET, AVISOS_CLAVE, RESEND_API_KEY.
@@ -203,6 +207,15 @@ async function presupuestoDeDeal(token: string, ctx: Ctx, dealId: string): Promi
 }
 
 const ESTADO: Record<string, string> = { draft: 'borrador', outstanding: 'pendiente', matched: 'pagada', booked: 'emitido' };
+// --- PURO: inicio (cobros y borrados) ---
+// ¿Tiene algún cobro apuntado? (la fila del espejo recién traída)
+// deno-lint-ignore no-explicit-any
+const tieneCobro = (f: any) => !!f && (f.pagada === true || f.estado === 'pagada' || (Array.isArray(f.cobros) && f.cobros.length > 0));
+// ¿Dice Teamleader que esa factura o ese abono ya no existe? (404 con «No Invoice found…» / «No CreditNote found…»)
+// Un 404 sin ese texto es una ruta mal escrita, no un documento borrado: no se toca nada.
+// deno-lint-ignore no-explicit-any
+const yaNoExiste = (status: any, mensaje: any) => Number(status) === 404 && /No (Invoice|CreditNote) found|Could not find (Invoice|CreditNote)/i.test(String(mensaje || ''));
+// --- PURO: fin (cobros y borrados) ---
 /** De la factura (o el abono) de Teamleader a la fila de `facturas`. */
 // deno-lint-ignore no-explicit-any
 function filaDe(d: any, tipo: 'factura' | 'abono', ctx: Ctx) {
@@ -742,7 +755,17 @@ async function accion(sb: any, yo: any, b: any) {
   const ctx = await contexto(sb, token);
   const otraVez = async () => await traer(sb, token, ctx, f.tipo, f.tl_id);
 
-  if (a === 'refrescar') return { ok: true, factura: await otraVez() };
+  if (a === 'refrescar') {
+    try { return { ok: true, factura: await otraVez() }; }
+    catch (e) {
+      // Ya no existe en Teamleader (la borraron allí): fuera también del espejo, con su copia del PDF.
+      // deno-lint-ignore no-explicit-any
+      if (!yaNoExiste((e as any).status, (e as Error).message)) throw e;
+      await sb.from('facturas').delete().eq('id', f.id);
+      try { await sb.storage.from(BUCKET).remove([f.pdf_ruta || 'borradores/' + f.id + '.pdf']); } catch (_) { /* no había copia */ }
+      return { ok: true, borrada: true, tipo: f.tipo, numero: f.numero || null };
+    }
+  }
   if (a === 'pdf') {
     const ruta = pdfAlDia(f) ? f.pdf_ruta : (await archivarPdf(sb, token, f)).ruta;
     const { data: su, error } = await sb.storage.from(BUCKET).createSignedUrl(ruta, 3600);
@@ -830,6 +853,14 @@ async function accion(sb: any, yo: any, b: any) {
     if (!(importe > 0)) throw new Aviso('Pon el importe cobrado.');
     const dia = esFecha(b.fecha) ? String(b.fecha) : hoyMadrid();
     await crm(token, 'invoices.registerPayment', { id: f.tl_id, payment: { amount: importe, currency: 'EUR' }, paid_at: dia + 'T12:00:00+00:00' });
+    return { ok: true, factura: await otraVez() };
+  }
+  if (a === 'quitar_cobro') {
+    if (f.estado === 'borrador') throw new Aviso('Un borrador no tiene cobros.');
+    // Se mira en Teamleader, no en el espejo: el cobro pudo apuntarse o quitarse allí hace un momento.
+    const hoy = await otraVez();
+    if (!tieneCobro(hoy)) throw new Aviso('Esa factura no tiene ningún cobro apuntado: ya está por cobrar.');
+    await crm(token, 'invoices.removePayments', { id: f.tl_id });
     return { ok: true, factura: await otraVez() };
   }
   if (a === 'abonar') {
